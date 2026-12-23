@@ -34,6 +34,8 @@ export function createSurvivor(opts) {
     hookTimer: 0,
     selfUnhookAttempts: 0,
     bleedoutTimer: 90,
+    bleedoutStarted: false,
+    unbreakableUsed: false,
     hookId: null,
     hookedBy: null,
     carryingId: null, // killer id carrying this survivor
