@@ -354,11 +354,11 @@ export const ADDON_CATALOGUE = sourceCatalogue.ADDONS.map((addon) => ({
     rusted_key: "The first Generator you repair starts with 25% progress.",
     map_fragment: "Pallet and Hook Auras are revealed. The nearest unfinished Generator is highlighted.",
     styptic: "Gain a 15% chance to avoid a hit.",
-    gauze: "Your self-healing speed is increased by 15%.",
+    gauze: "Your self-healing speed is increased by 25%.",
     syringe: "Your self-healing speed is increased by 50%.",
     spring_insert: "Sprint Burst's cooldown is reduced by 3 seconds.",
     worn_leather: "Your movement speed is increased by 10%.",
-    lucky_coin: "Gain a 15% chance to avoid a hit.",
+    lucky_coin: "Gain a 20% chance to avoid a hit.",
     cracked_watch: "The progress penalty for a failed Skill Check is reduced by 5%.",
     polished_lens: "Skill Check needles move 15% slower.",
     greased_gears: "Good Skill Checks grant +2 additional Generator progress.",
@@ -532,6 +532,95 @@ function normalizeEffectBullets(item) {
 }
 [...SURVIVOR_PERKS, ...KILLER_PERKS, ...ADDON_CATALOGUE, ...KILLER_ADDONS].forEach(normalizeEffectBullets);
 export const ALL_PERKS = [...SURVIVOR_PERKS, ...KILLER_PERKS];
+
+// Explicit side-benefit metadata. Every mapped effect is classified independently,
+// so mixed perks/add-ons expose both their upside and their drawback.
+const LOWER_IS_BETTER_FOR_OWNER = new Set([
+  "attackCooldown", "attackWindupMult", "abilityCooldownMult", "trapPlaceTimeMult",
+  "skillFailPenaltyMult", "skillZonePressure", "sporeChargeDrainMult", "sporeRechargeMult",
+  "implantMoveMult", "implantActionMult", "trapArmTimeMult"
+]);
+const LOWER_IS_BETTER_FOR_SURVIVOR = new Set(["skillSweepSpeed"]);
+const HIGHER_IS_BETTER_FOR_KILLER = new Set([
+  "passiveRegression", "kickDamage", "stunResist", "clueRange", "auraRange",
+  "endgameAuraRange", "genHitPenalty", "deadlockDuration", "gateSlow",
+  "speedPerGen", "speedPerHook", "skillFailSpeedBoost", "trapPinBonus",
+  "auraRangeBonus", "implantTimerMult", "implantRemovalTimeMult",
+  "sporeDecayDelayMult", "sporeInfectionMult", "sporeRangeMult", "sporeWidthMult",
+  "sporeProjectileSpeedMult", "sporeProjectileLifeMult", "sporeCorruptDurationMult"
+]);
+const SURVIVOR_BOOLEAN_BENEFITS = new Set([
+  "silentSkillFail", "extraHit", "unbreakable", "selfUnhookGuaranteed",
+  "resilience", "wellMakeIt", "avoidHitChance", "showPalletAuras", "showHookAuras",
+  "showStartedGenerators", "nearestGeneratorAura", "quietFootsteps"
+]);
+const KILLER_BOOLEAN_BENEFITS = new Set(["corruptBlock", "trackHealing", "resetGenOnHit", "oneHitDown"]);
+function ownerEffectIsBeneficial(key, value, owner) {
+  if (typeof value === "boolean") {
+    if (owner === "survivor") return SURVIVOR_BOOLEAN_BENEFITS.has(key) ? value : (key === "oneHitDown" ? !value : false);
+    return KILLER_BOOLEAN_BENEFITS.has(key) ? value : false;
+  }
+  if (typeof value !== "number") return false;
+  if (owner === "survivor") {
+    if (LOWER_IS_BETTER_FOR_SURVIVOR.has(key)) return value < 1;
+    if (key === "oneHitDown") return value < 1;
+    if (key === "bleedoutDurationMult") return value > 1;
+    if (key === "postVaultCooldown" || key === "chaseCooldown") return value < 1;
+    if (key === "gateSlow" || key === "skillZonePressure" || key === "skillFailPenaltyMult") return value < 1;
+    if (key === "sporeDecayMult") return value > 1;
+    return value > 0 && value >= 1 || (key === "palletStunBonus" || key === "bonusSkillProgress" || key === "skillBonus" || key === "firstGenBonus" || key === "survivorAuraRange" || key === "unhookProtectionTime" || key === "avoidHitChance" || key === "endgameAuraRange" ? value > 0 : false);
+  }
+  if (LOWER_IS_BETTER_FOR_OWNER.has(key)) return value < 1;
+  if (HIGHER_IS_BETTER_FOR_KILLER.has(key)) return value > 0;
+  if (key === "sporeDecayMult") return value < 1;
+  if (key === "implantDrainMult") return value < 1;
+  return value > 1;
+}
+function annotateSideFlags(item, owner) {
+  const opponent = owner === "survivor" ? "killer" : "survivor";
+  const effectFlags = Object.entries(item.effects || {}).map(([key, value]) => {
+    const ownerBenefits = ownerEffectIsBeneficial(key, value, owner);
+    return { condition: key, value, beneficialTo: ownerBenefits ? [owner] : [opponent], harmfulTo: ownerBenefits ? [opponent] : [owner] };
+  });
+  const implemented = item.implemented !== false && effectFlags.length > 0;
+  item.effectFlags = effectFlags;
+  item.sideFlags = {
+    survivor: { beneficial: implemented && effectFlags.some((flag) => flag.beneficialTo.includes("survivor")), harmful: effectFlags.some((flag) => flag.harmfulTo.includes("survivor")) },
+    killer: { beneficial: implemented && effectFlags.some((flag) => flag.beneficialTo.includes("killer")), harmful: effectFlags.some((flag) => flag.harmfulTo.includes("killer")) },
+  };
+  item.beneficialTo = ["survivor", "killer"].filter((side) => item.sideFlags[side].beneficial);
+  item.harmfulTo = ["survivor", "killer"].filter((side) => item.sideFlags[side].harmful);
+  item.conditionFlags = (item.description || "").split(/\\n|[;]+/).map((condition) => condition.replace(/^\\s*[•-]\\s*/, "").trim()).filter(Boolean).map((condition, index) => ({
+    index, condition, implemented: item.implemented !== false,
+    beneficialTo: item.beneficialTo, harmfulTo: item.harmfulTo,
+  }));
+}
+for (const perk of SURVIVOR_PERKS) annotateSideFlags(perk, "survivor");
+for (const perk of KILLER_PERKS) annotateSideFlags(perk, "killer");
+for (const addon of ADDON_CATALOGUE) annotateSideFlags(addon, "survivor");
+for (const addon of KILLER_ADDONS) annotateSideFlags(addon, "killer");
+
+// Surface exact-effect duplicates as explicit similarity groups for the loadout UI/audit.
+function buildSimilarityFlags(items) {
+  const signatures = new Map();
+  for (const item of items) {
+    const entries = Object.entries(item.effects || {}).sort(([a], [b]) => a.localeCompare(b));
+    if (!entries.length) continue;
+    const signature = JSON.stringify(entries);
+    if (!signatures.has(signature)) signatures.set(signature, []);
+    signatures.get(signature).push(item.id);
+  }
+  for (const item of items) {
+    const signature = JSON.stringify(Object.entries(item.effects || {}).sort(([a], [b]) => a.localeCompare(b)));
+    const matches = signatures.get(signature) || [];
+    item.similarPerksOrAddons = matches.length > 1 ? matches.filter((id) => id !== item.id) : [];
+    item.hasSimilarEffect = item.similarPerksOrAddons.length > 0;
+  }
+}
+buildSimilarityFlags(SURVIVOR_PERKS);
+buildSimilarityFlags(KILLER_PERKS);
+buildSimilarityFlags(ADDON_CATALOGUE);
+buildSimilarityFlags(KILLER_ADDONS);
 
 export function emptyModifiers() {
   return {
@@ -707,11 +796,11 @@ export function computeModifiers(perkIds, addonIds = []) {
     silent_solder: { silentSkillFail: true, repairSpeed: 0.95 },
     worn_leather: { runSpeed: 1.1 },
     polished_lens: { skillSweepSpeed: 0.85 },
-    gauze: { selfHealSpeed: 1.15 },
+    gauze: { selfHealSpeed: 1.25 },
     cracked_watch: { skillFailPenaltyMult: 0.95 },
     greased_gears: { skillBonus: 2 },
     spring_insert: { chaseCooldown: -3 },
-    lucky_coin: { avoidHitChance: 0.15 },
+    lucky_coin: { avoidHitChance: 0.2 },
   };
   for (const addon of ADDON_CATALOGUE) {
     addon.implemented = !!addonEffects[addon.id];
