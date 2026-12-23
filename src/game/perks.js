@@ -181,10 +181,10 @@ const sourceSurvivorPerks = sourceCatalogue.PERKS.map((perk) => {
     all_or_nothing: { skillZone: 1.2, bonusSkillZone: 1.2 },
     nimble_fingers: { skillSweepSpeed: 0.85 },
     streetwise: { skillBonus: 2 },
-    adrenaline_rush: { endgameHaste: 1.35, endgameHasteTime: 4 },
+    adrenaline_rush: { endgameHaste: 1.5, endgameHasteTime: 4 },
     marathoner: { outsideTerrorSpeed: 1.08 },
-    sprint_burst: { chaseHaste: 1.35, chaseHasteTime: 2.5, chaseCooldown: 45 },
-    lithe: { postVaultHaste: 1.35, postVaultHasteTime: 2.5, postVaultCooldown: 45 },
+    sprint_burst: { chaseHaste: 1.5, chaseHasteTime: 2, chaseCooldown: 40 },
+    lithe: { postVaultHaste: 1.5, postVaultHasteTime: 3, postVaultCooldown: 40 },
     dead_hard: { deadHard: true },
     iron_skin: { extraHit: true },
     last_stand: { crawlSpeed: 1.6 },
@@ -218,7 +218,7 @@ const sourceSurvivorPerks = sourceCatalogue.PERKS.map((perk) => {
     safe_harbor: { selfRecoverSpeed: 1.15 },
     no_mither: { runSpeed: 1.05, survivorAuraRange: 640 },
     kindred: { survivorAuraRange: 320 },
-    unbreakable: { selfRecoverSpeed: 1.35 },
+    unbreakable: { selfRecoverSpeed: 1.35, unbreakable: true },
     second_wind: { selfHealSpeed: 1.15 },
     self_medicate: { selfHealSpeed: 1.25 },
 
@@ -239,6 +239,17 @@ const sourceSurvivorPerks = sourceCatalogue.PERKS.map((perk) => {
 });
 
 for (const perk of sourceSurvivorPerks) {
+  if (!SURVIVOR_PERKS.some((existing) => existing.id === perk.id)) SURVIVOR_PERKS.push(perk);
+}
+
+// Original perks are built around clear choices, useful synergies and a real gameplay trade-off.
+const ORIGINAL_SURVIVOR_PERKS = [
+  { id: "last_breath", name: "Last Breath", role: "survivor", icon: "Wind", description: "While Downed, crawl 35% faster, but your bleed-out timer is 10% shorter.", effects: { crawlSpeed: 1.35, bleedoutDurationMult: 0.9 }, implemented: true, source: "original" },
+  { id: "rally_cry", name: "Rally Cry", role: "survivor", icon: "HeartPulse", description: "When you unhook a Survivor, both of you gain 8% Haste for 4 seconds. Your unhooking speed is also increased by 10%.", effects: { rescueSpeed: 1.1, rescueHaste: 1.08, rescueHasteTime: 4 }, implemented: true, source: "original" },
+  { id: "circuit_medic", name: "Circuit Medic", role: "survivor", icon: "HeartPulse", description: "You heal other Survivors 20% faster, but heal yourself 10% slower.", effects: { healSpeed: 1.2, selfHealSpeed: 0.9 }, implemented: true, source: "original" },
+  { id: "quick_repair", name: "Quick Repair", role: "survivor", icon: "Wrench", description: "Repair Generators 10% faster, but Skill Check needles move 10% faster.", effects: { repairSpeed: 1.1, skillSweepSpeed: 1.1 }, implemented: true, source: "original" },
+];
+for (const perk of ORIGINAL_SURVIVOR_PERKS) {
   if (!SURVIVOR_PERKS.some((existing) => existing.id === perk.id)) SURVIVOR_PERKS.push(perk);
 }
 
@@ -569,6 +580,10 @@ export function emptyModifiers() {
     endgameRunSpeed: 1,
     extraHit: false,
     crawlSpeed: 1,
+    bleedoutDurationMult: 1,
+    unbreakable: false,
+    rescueHaste: 1,
+    rescueHasteTime: 0,
     allActionSpeed: 1,
     gateSpeed: 1,
     carrySpeedMult: 1,
@@ -646,6 +661,12 @@ export function computeModifiers(perkIds, addonIds = []) {
     mods.endgameRunSpeed *= e.endgameRunSpeed ?? 1;
     mods.extraHit = mods.extraHit || !!e.extraHit;
     mods.crawlSpeed *= e.crawlSpeed ?? 1;
+    mods.bleedoutDurationMult *= e.bleedoutDurationMult ?? 1;
+    mods.unbreakable = mods.unbreakable || !!e.unbreakable;
+    if (e.rescueHaste) {
+      mods.rescueHaste = Math.max(mods.rescueHaste, e.rescueHaste);
+      mods.rescueHasteTime = Math.max(mods.rescueHasteTime, e.rescueHasteTime || 0);
+    }
     mods.allActionSpeed *= e.allActionSpeed ?? 1;
     mods.gateSpeed *= e.gateSpeed ?? 1;
     mods.carrySpeedMult *= e.carrySpeedMult ?? 1;
