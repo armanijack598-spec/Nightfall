@@ -325,6 +325,8 @@ export class Renderer {
     const hatch = game.hatch;
     if (!hatch || !inView(hatch.x, hatch.y, 50)) return;
     const x = hatch.x, y = hatch.y, pulse = 0.55 + Math.sin(game.time * 5) * 0.15;
+    const closeAction = game.killer.action?.type === "close_hatch" ? game.killer.action : null;
+    const closeProgress = closeAction ? Math.max(0, Math.min(1, closeAction.timer / closeAction.duration)) : 0;
     const closed = !!hatch.closed || !hatch.open;
     ctx.save();
     ctx.shadowColor = closed ? "#fb7185" : "#86efac"; ctx.shadowBlur = 16;
@@ -334,6 +336,17 @@ export class Renderer {
     ctx.beginPath(); ctx.ellipse(x, y, 22, 15, 0, 0, Math.PI * 2); ctx.stroke();
     ctx.strokeStyle = "#bbf7d0"; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(x - 13, y); ctx.lineTo(x + 13, y); ctx.moveTo(x, y - 8); ctx.lineTo(x, y + 8); ctx.stroke();
+    if (closeAction) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(-closeProgress * Math.PI * 0.48);
+      ctx.fillStyle = "rgba(15,23,42,0.92)";
+      ctx.fillRect(-20, -13, 40, 26);
+      ctx.strokeStyle = "#fda4af"; ctx.lineWidth = 2; ctx.strokeRect(-20, -13, 40, 26);
+      ctx.restore();
+      ctx.fillStyle = "#fecdd3"; ctx.font = "bold 8px ui-monospace, monospace"; ctx.textAlign = "center";
+      ctx.fillText("CLOSING", x, y + 31);
+    }
     ctx.shadowBlur = 0; ctx.fillStyle = "#dcfce7"; ctx.font = "bold 9px ui-monospace, monospace"; ctx.textAlign = "center";
     ctx.fillText(closed ? "SEALED" : "HATCH", x, y - 25);
     ctx.restore();
@@ -479,6 +492,15 @@ export class Renderer {
         ctx.fillStyle = "rgba(69,10,10,0.92)"; ctx.fillRect(x - 25, y + 27, 50, 9);
         ctx.fillStyle = "#fca5a5"; ctx.font = "bold 6px ui-monospace, monospace"; ctx.textAlign = "center";
         ctx.fillText(gen.kickLocked ? "KICK LOCKED" : "KICK LIMIT", x, y + 34);
+      }
+      const kicking = game.killer.action?.type === "kick_gen" && game.killer.action.genId === gen.id;
+      if (kicking) {
+        const p = Math.max(0, Math.min(1, game.killer.action.timer / game.killer.action.duration));
+        const pulse = Math.sin(p * Math.PI * 8);
+        ctx.strokeStyle = "rgba(251,191,36,0.95)"; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(x - 28, y - 23 - pulse * 3); ctx.lineTo(x - 13, y - 8); ctx.lineTo(x - 5, y - 17 - pulse * 4); ctx.stroke();
+        ctx.fillStyle = "#fde68a"; ctx.font = "bold 8px ui-monospace, monospace"; ctx.textAlign = "center";
+        ctx.fillText("KICKING", x, y + 43);
       }
       if (gen.repairingIds.length > 0 && !gen.repaired) {
         const spark = Math.sin(game.time * 18 + x * 0.03);
@@ -791,6 +813,21 @@ export class Renderer {
 
   _drawSporeProjectiles(ctx, game, inView) {
     const stream = game.sporeStream;
+    const killer = game.killer;
+    if (!stream && killer?.sporeWindup > 0 && inView(killer.x, killer.y, 48)) {
+      const progress = Math.min(1, killer.sporeWindup / 0.45);
+      const pulse = 0.6 + Math.sin(game.time * 24) * 0.25;
+      ctx.save();
+      ctx.strokeStyle = `rgba(190,242,100,${0.45 + progress * 0.45})`;
+      ctx.lineWidth = 2 + progress * 2;
+      ctx.beginPath(); ctx.arc(killer.x, killer.y, 13 + progress * 17 + pulse * 3, game.time * 5, game.time * 5 + Math.PI * (1 + progress)); ctx.stroke();
+      ctx.strokeStyle = "rgba(217,249,157,0.8)"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(killer.x, killer.y); ctx.lineTo(killer.x + Math.cos(killer.facing) * (10 + progress * 18), killer.y + Math.sin(killer.facing) * (10 + progress * 18)); ctx.stroke();
+      ctx.fillStyle = "#d9f99d"; ctx.font = "bold 7px ui-monospace, monospace"; ctx.textAlign = "center";
+      ctx.fillText("CHARGING", killer.x, killer.y - 27);
+      ctx.restore();
+      return;
+    }
     if (!stream || !inView((stream.x1 + stream.x2) / 2, (stream.y1 + stream.y2) / 2, 230)) return;
 
     // Keep the effect cheap on mobile: no canvas shadows, gradients, or per-frame particle objects.
@@ -949,14 +986,22 @@ export class Renderer {
 
       if (s.status === "hooked") {
         // hanging body
+        const hookProgress = s.hookAnimationUntil > time ? 1 - (s.hookAnimationUntil - time) / 0.85 : 1;
+        const hookBounce = s.hookAnimationUntil > time ? Math.sin(hookProgress * Math.PI) * 7 : 0;
         const sway = Math.sin(time * 3 + x) * 2;
+        ctx.save();
+        if (s.hookAnimationUntil > time) {
+          ctx.globalAlpha = 0.7 + hookProgress * 0.3;
+          ctx.strokeStyle = "#fda4af"; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(x + 4, y + 2 - hookBounce, 17 + hookProgress * 4, 0, Math.PI * 2); ctx.stroke();
+        }
         ctx.fillStyle = "#0b1220";
         ctx.beginPath();
-        ctx.arc(x + 4 + sway, y + 2, 9, 0, Math.PI * 2);
+        ctx.arc(x + 4 + sway, y + 2 - hookBounce, 9, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = s.color;
         ctx.beginPath();
-        ctx.arc(x + 4 + sway, y + 2, 7.5, 0, Math.PI * 2);
+        ctx.arc(x + 4 + sway, y + 2 - hookBounce, 7.5, 0, Math.PI * 2);
         ctx.fill();
         // red hook ring + timer
         ctx.strokeStyle = "#ef4444";
@@ -985,6 +1030,7 @@ export class Renderer {
           ctx.arc(x, y, 23, -Math.PI / 2, -Math.PI / 2 + s.rescueProgress * Math.PI * 2);
           ctx.stroke();
         }
+        ctx.restore();
         ctx.restore();
         continue;
       }
@@ -1256,14 +1302,21 @@ export class Renderer {
     ctx.fill();
 
     // animated weapon / claw: winds back then sweeps forward during the strike
-    const clawReach = attackWindup ? 19 + Math.max(0, attackPulse) * 13 : 17 + Math.sin(time * 5) * 1.5;
-    const clawSide = attackWindup ? attackPulse * 8 : Math.sin(time * 4) * 2;
-    ctx.strokeStyle = "#fca5a5";
-    ctx.lineWidth = 2.5;
+    const hookAction = k.action?.type === "hook";
+    const hookTarget = hookAction ? game.survivors.find((s) => s.id === k.action.survivorId) : null;
+    const hookProgress = hookAction ? Math.max(0, Math.min(1, k.action.timer / k.action.duration)) : 0;
+    const clawReach = hookAction ? 23 + Math.sin(hookProgress * Math.PI) * 15 : attackWindup ? 19 + Math.max(0, attackPulse) * 13 : 17 + Math.sin(time * 5) * 1.5;
+    const clawSide = hookAction ? Math.sin(hookProgress * Math.PI) * 10 : attackWindup ? attackPulse * 8 : Math.sin(time * 4) * 2;
+    ctx.strokeStyle = hookAction ? "#fda4af" : "#fca5a5";
+    ctx.lineWidth = hookAction ? 3.5 : 2.5;
     ctx.beginPath();
     ctx.moveTo(x + fx * 7 + px * 3, y + fy * 7 + py * 3);
     ctx.lineTo(x + fx * clawReach + px * clawSide, y + fy * clawReach + py * clawSide);
     ctx.stroke();
+    if (hookAction && hookTarget) {
+      ctx.strokeStyle = "rgba(251,113,133,0.45)"; ctx.lineWidth = 2; ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(x + fx * clawReach, y + fy * clawReach); ctx.lineTo(hookTarget.x, hookTarget.y - 12); ctx.stroke(); ctx.setLineDash([]);
+    }
 
     // attack windup
     if (k.attack.phase === "windup") {
