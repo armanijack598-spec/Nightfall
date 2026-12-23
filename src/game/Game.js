@@ -1388,6 +1388,7 @@ export class Game {
       }
       const mods = s.mods || (s.isPlayer ? this.playerMods : this.emptyMods);
       const resilienceMultiplier = mods.resilience && s.status === "injured" ? 1.09 : 1;
+      const wellMakeItMultiplier = mods.wellMakeIt && this.time < (s.wellMakeItUntil || 0) ? 2 : 1;
       if (s.hasImplant && s.removingImplant) {
         const station = this.removalBoxes.find((b) => I.dist(s.x, s.y, b.x, b.y) < 56);
         if (station && !s.implantSearched.includes(station.id)) {
@@ -1451,6 +1452,8 @@ export class Game {
           if (t.reviveProgress >= 1) {
             t.reviveProgress = 0;
             t.status = "injured";
+            t.bleedoutStarted = false;
+            t.bleedoutTimer = 90;
             t.perkHitCount = 0;
             t.recoverProgress = 0;
             t.pinnedUntil = 0;
@@ -1465,7 +1468,7 @@ export class Game {
       if (s.healingTargetId) {
         const t = this.survivors.find((o) => o.id === s.healingTargetId);
         if (t && t.status === "injured" && !this.hasStatusEffect(t, "broken") && I.dist(s.x, s.y, t.x, t.y) < 46) {
-          t.healProgress += (dt / SURVIVOR_BASE.healTime) * (mods.healSpeed || 1) * (mods.allActionSpeed || 1) * resilienceMultiplier * (s.hasImplant ? 0.5 * (this.killer.mods?.implantActionMult || 1) : 1) * (this.hasStatusEffect(t, "mangled") ? 0.75 : 1);
+          t.healProgress += (dt / SURVIVOR_BASE.healTime) * (mods.healSpeed || 1) * (mods.allActionSpeed || 1) * resilienceMultiplier * wellMakeItMultiplier * (s.hasImplant ? 0.5 * (this.killer.mods?.implantActionMult || 1) : 1) * (this.hasStatusEffect(t, "mangled") ? 0.75 : 1);
           if (t.healProgress >= 1) {
             t.healProgress = 0;
             t.status = "healthy";
