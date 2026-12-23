@@ -1,0 +1,718 @@
+// Utility-based AI for survivor bots. Four archetypes with distinct priorities.
+import { SURVIVOR_BASE } from "../config";
+import { findPath, followPath, setPath, hasLOS, pathClear } from "../navigation";
+import {
+  dist,
+  dropPallet,
+  startVault,
+  enterLocker,
+  exitLocker,
+  survivorSeesKiller,
+} from "../interactions";
+
+const TAU = Math.PI * 2;
+
+function freshKnown(game, s) {
+  const kk = s.ai.knownKiller;
+  if (!kk) return null;
+  if (game.time - kk.t > 3.4) return null;
+  return kk;
+}
+
+export function updateSurvivorAI(game, s, dt) {
+  const p = s.archetype;
+  if (!p) return;
+  const ai = s.ai;
+
+  if (s.status === "hooked" || s.status === "carried" || s.status === "sacrificed" || s.status === "escaped") {
+    s.repairTargetId = null;
+    s.rescueTargetId = null;
+    s.reviveTargetId = null;
+    s.healingTargetId = null;
+    s.selfHealing = false;
+    s.recovering = false;
+    s.openingGateId = null;
+    return;
+  }
+
+  // ---- perception: only what this survivor can see/hear, plus team callouts ----
+  const killer = game.killer;
+  if (killer) {
+    const d = dist(s.x, s.y, killer.x, killer.y);
+    let sees = false;
+    if (d < 170) sees = true;
+    else if (d < 340 && hasLOS(game.map, s.x, s.y, killer.x, killer.y)) sees = true;
+    if (sees) {
+      ai.knownKiller = { x: killer.x, y: killer.y, t: game.time };
+      ai.lastSeenKillerAt = game.time;
+      if (p.id === "team") {
+        game.sharedKiller = { x: killer.x, y: killer.y, t: game.time };
+      }
+    } else if (game.sharedKiller && game.time - game.sharedKiller.t < 3.5 && (!ai.knownKiller || game.sharedKiller.t > ai.knownKiller.t)) {
+      ai.knownKiller = { x: game.sharedKiller.x, y: game.sharedKiller.y, t: game.sharedKiller.t };
+    }
+  }
+
+  if (s.mods?.chaseHaste > 0 && killer) {
+    const chaseDistance = dist(s.x, s.y, killer.x, killer.y);
+    if (chaseDistance < 300 && game.time >= (s.chasePerkReadyAt || 0) && !game.hasStatusEffect?.(s, "exhausted")) {
+      s.hasteUntil = game.time + (s.mods.chaseHasteTime || 2.5);
+      s.hasteMult = s.mods.chaseHaste;
+      s.chasePerkReadyAt = game.time + (s.mods.chaseCooldown || 45);
+      game.applyStatusEffect?.(s, "exhausted", s.mods.chaseCooldown || 45);
+    }
+  }
+
+  ai.thinkTimer -= dt;
+  if (ai.thinkTimer <= 0) {
+    ai.thinkTimer = 0.3 + Math.random() * 0.08;
+    decide(game, s);
+  }
+  execute(game, s, dt);
+}
+
+function decide(game, s) {
+  const p = { ...s.archetype };
+  const ai = s.ai;
+  const time = game.time;
+  if (s.metaBuildType === "chase") { p.id = "aggressive"; p.fleeAt = Math.min(p.fleeAt, 205); p.threatRadius = Math.max(p.threatRadius, 270); p.hideBonus = 0; }
+  if (s.metaBuildType === "loop") { p.id = "aggressive"; p.fleeAt = Math.min(p.fleeAt, 185); p.threatRadius = Math.max(p.threatRadius, 250); p.palletHungry = true; p.hideBonus = 0; }
+  if (s.metaBuildType === "heal") { p.healPriority *= 1.65; p.repairWeight *= 0.72; }
+  if (s.metaBuildType === "repair") { p.repairWeight *= 1.5; p.healPriority *= 0.72; }
+  if (s.metaBuildType === "rescue") { p.rescuePriority *= 1.6; p.healPriority *= 1.15; p.repairWeight *= 0.8; }
+
+  if (s.status === "downed") {
+    ai.action = "recover";
+    return;
+  }
+  if (game.hatch?.open && game.survivors.filter((sv) => sv.status !== "escaped" && sv.status !== "sacrificed").length === 1) {
+    ai.action = "escape_hatch"; ai.target = { type: "hatch" }; return;
+  }
+  if (s.status !== "healthy" && s.status !== "injured") {
+    ai.action = "idle";
+    return;
+  }
+  if (s.inLockerId) {
+    ai.action = "hide";
+    return;
+  }
+
+  const kk = freshKnown(game, s);
+  let threatDist = kk ? dist(s.x, s.y, kk.x, kk.y) : Infinity;
+  const killer = game.killer;
+  if (killer && killer.carryingId) threatDist += 170; // carrying survivors can't attack
+  const panic = threatDist < p.fleeAt;
+  const danger = threatDist < p.threatRadius;
+
+  if (panic) {
+    ai.action = "flee";
+    ai.fleeUntil = time + 2.2;
+    ai.fleePoint = null;
+    ai.path = null;
+    return;
+  }
+  if (ai.action === "flee" && time < (ai.fleeUntil || 0)) {
+    return; // keep running to safety for a beat
+  }
+
+  if (s.hasImplant && s.status !== "hooked" && s.status !== "carried") {
+    const candidates = game.removalBoxes.filter((b) => !(s.implantSearched || []).includes(b.id));
+    const box = candidates.slice().sort((a, b) => dist(s.x, s.y, a.x, a.y) - dist(s.x, s.y, b.x, b.y))[0];
+    ai.action = "remove_implant"; ai.target = box ? { type: "removalBox", id: box.id } : null;
+    return;
+  }
+
+  // ---- Endgame: escape through powered gates ----
+  if (game.gensDone >= 5) {
+    let gate = game.gates.find((g) => g.open);
+    if (!gate) {
+      gate = game.gates.slice().sort((a, b) => dist(s.x, s.y, a.x, a.y) - dist(s.x, s.y, b.x, b.y))[0];
+    }
+    if (gate) {
+      ai.action = "escape";
+      ai.targetId = gate.id;
+      ai.target = { type: "gate", id: gate.id };
+      return;
+    }
+  }
+
+  // ---- Rescue hooked allies ----
+  const hooked = game.survivors.filter((o) => o.id !== s.id && o.status === "hooked");
+  if (hooked.length > 0) {
+    hooked.sort((a, b) => a.hookTimer - b.hookTimer);
+    for (const h of hooked) {
+      const dangerAt = kk && dist(kk.x, kk.y, h.x, h.y) < 230;
+      const otherAssigned = game.survivors.some(
+        (o) =>
+          o.id !== s.id &&
+          o.archetype &&
+          o.ai.action === "rescue" &&
+          o.ai.targetId === h.id &&
+          o.status !== "hooked" &&
+          o.status !== "downed"
+      );
+      if (otherAssigned) continue;
+      let score = p.rescuePriority * 70;
+      if (s.status === "injured") score -= 16;
+      if (dangerAt) score -= p.id === "aggressive" ? 18 : 52;
+      if (h.hookTimer < 13) score += 28;
+      if (p.id === "team") score += 12;
+      if (score > 36) {
+        ai.action = "rescue";
+        ai.targetId = h.id;
+        ai.target = { type: "survivor", id: h.id };
+        return;
+      }
+    }
+  }
+
+  // ---- Revive downed allies ----
+  const downed = game.survivors.filter((o) => o.id !== s.id && o.status === "downed");
+  if (downed.length > 0) {
+    downed.sort((a, b) => dist(s.x, s.y, a.x, a.y) - dist(s.x, s.y, b.x, b.y));
+    for (const d of downed) {
+      const dangerAt = kk && dist(kk.x, kk.y, d.x, d.y) < 220;
+      const otherAssigned = game.survivors.some(
+        (o) =>
+          o.id !== s.id &&
+          o.archetype &&
+          o.ai.action === "revive" &&
+          o.ai.targetId === d.id &&
+          o.status !== "downed" &&
+          o.status !== "hooked"
+      );
+      if (otherAssigned) continue;
+      let score = (p.id === "team" ? 1.3 : p.id === "aggressive" ? 0.85 : 0.7) * 60;
+      if (dangerAt) score -= p.id === "aggressive" ? 15 : 50;
+      if (s.status === "injured") score -= 8;
+      if (score > 34) {
+        ai.action = "revive";
+        ai.targetId = d.id;
+        ai.target = { type: "survivor", id: d.id };
+        return;
+      }
+    }
+  }
+
+  // ---- Healing ----
+  if (!danger) {
+    // Consider healing an injured teammate (team-oriented prefers this)
+    let bestHeal = null;
+    let bestHealScore = 42;
+    for (const o of game.survivors) {
+      if (o.id === s.id || o.status !== "injured") continue;
+      const already = game.survivors.some(
+        (x) => x.id !== s.id && x.id !== o.id && x.archetype && x.ai.action === "heal" && x.ai.targetId === o.id
+      );
+      if (already) continue;
+      const d = dist(s.x, s.y, o.x, o.y);
+      if (d > 420) continue;
+      let sc = p.healPriority * 55 + (p.id === "team" ? 24 : 0) - d / 14;
+      if (sc > bestHealScore) {
+        bestHealScore = sc;
+        bestHeal = o;
+      }
+    }
+    if (bestHeal) {
+      ai.action = "heal";
+      ai.targetId = bestHeal.id;
+      ai.target = { type: "survivor", id: bestHeal.id };
+      return;
+    }
+    if (s.status === "injured" && p.healPriority * 50 > 20) {
+      ai.action = "heal";
+      ai.targetId = s.id;
+      ai.target = { type: "self" };
+      return;
+    }
+  }
+
+  // ---- Repair generators ----
+  const gens = game.generators.filter((g) => !g.repaired && g.blockedUntil <= time);
+  if (gens.length > 0) {
+    const safety = (g) => {
+      let sc = 1;
+      if (kk) {
+        const dk = dist(g.x, g.y, kk.x, kk.y);
+        if (dk < 190) sc *= 0.22;
+        else if (dk < 310) sc *= 0.62;
+      }
+      const others = game.survivors.filter(
+        (o) => o.id !== s.id && o.repairTargetId === g.id && o.status !== "hooked" && o.status !== "downed" && o.status !== "carried"
+      ).length;
+      if (others >= 2) sc *= 0.5;
+      return sc;
+    };
+    let current = gens.find((g) => g.id === ai.repairGenId);
+    if (current && !danger && ai.action === "repair") {
+      ai.targetId = current.id;
+      ai.target = { type: "gen", id: current.id };
+      return;
+    }
+    let best = null;
+    let bestScore = -1;
+    for (const g of gens) {
+      const d = dist(s.x, s.y, g.x, g.y);
+      let score = (p.repairWeight * 100) / (60 + d) + g.progress * 0.35;
+      score *= safety(g);
+      if (score > bestScore) {
+        bestScore = score;
+        best = g;
+      }
+    }
+    if (best) {
+      ai.action = "repair";
+      ai.repairGenId = best.id;
+      ai.targetId = best.id;
+      ai.target = { type: "gen", id: best.id };
+      return;
+    }
+  }
+
+  ai.action = "idle";
+  ai.target = null;
+}
+
+function execute(game, s, dt) {
+  const p = s.archetype;
+  const ai = s.ai;
+  const time = game.time;
+  const opts = game.getPathOpts();
+
+  // default: release all hold flags (AI re-applies when in position)
+  s.repairTargetId = null;
+  s.healingTargetId = null;
+  s.rescueTargetId = null;
+  s.reviveTargetId = null;
+  s.selfHealing = false;
+  s.recovering = false;
+  s.openingGateId = null;
+  s.removingImplant = false;
+
+  if (s.vault) return;
+
+  // ---- Downed: self-recovery + crawl away from a nearby killer ----
+  if (s.status === "downed") {
+    s.recovering = true;
+    const kk = freshKnown(game, s);
+    if (time >= (s.pinnedUntil || 0) && kk && dist(s.x, s.y, kk.x, kk.y) < 190) {
+      const dx = s.x - kk.x;
+      const dy = s.y - kk.y;
+      const l = Math.hypot(dx, dy) || 1;
+      game.moveEntity(s, (dx / l) * SURVIVOR_BASE.crawlSpeed, (dy / l) * SURVIVOR_BASE.crawlSpeed, dt);
+      s.facing = Math.atan2(dy, dx);
+    } else {
+      s.vx = 0;
+      s.vy = 0;
+    }
+    return;
+  }
+  if (s.status === "hooked" || s.status === "carried") return;
+
+  // ---- Inside a locker: wait until safe (but don't hide forever) ----
+  if (s.inLockerId) {
+    const kk = freshKnown(game, s);
+    const threatDist = kk ? dist(s.x, s.y, kk.x, kk.y) : Infinity;
+    const hiddenTooLong = time - (ai.hideSince || time) > 12;
+    if ((threatDist > p.threatRadius * 1.1 && time > (ai.hideUntil || 0)) || hiddenTooLong) {
+      exitLocker(game, s, false);
+      ai.hideSince = 0;
+      ai.action = "flee";
+      ai.fleeUntil = time + 1.8;
+      ai.fleePoint = null;
+      ai.path = null;
+      ai.thinkTimer = 0.12;
+    } else if (!ai.hideUntil || threatDist <= p.threatRadius * 1.1) {
+      ai.hideUntil = Math.max(ai.hideUntil || 0, time + 1.4);
+    }
+    return;
+  }
+
+  // ---- Trapped / pinned ----
+  if (time < (s.pinnedUntil || 0)) {
+    s.vx = 0;
+    s.vy = 0;
+    return;
+  }
+
+  switch (ai.action) {
+    case "flee":
+      executeFlee(game, s, dt, opts);
+      break;
+    case "repair":
+      executeRepair(game, s, dt, opts);
+      break;
+    case "rescue":
+      executeRescue(game, s, dt, opts);
+      break;
+    case "revive":
+      executeRevive(game, s, dt, opts);
+      break;
+    case "heal":
+      executeHeal(game, s, dt, opts);
+      break;
+    case "escape":
+      executeEscape(game, s, dt, opts);
+      break;
+    case "remove_implant":
+      executeRemoveImplant(game, s, dt, opts);
+      break;
+    case "escape_hatch":
+      executeEscapeHatch(game, s, dt, opts);
+      break;
+    default:
+      s.vx = 0;
+      s.vy = 0;
+  }
+}
+
+function executeEscapeHatch(game, s, dt, opts) {
+  if (!game.hatch?.open) return;
+  if (dist(s.x, s.y, game.hatch.x, game.hatch.y) < 46) { s.hatchInteracting = true; s.vx = 0; s.vy = 0; }
+  else navigate(game, s, game.hatch.x, game.hatch.y, SURVIVOR_BASE.runSpeed, dt, opts);
+}
+
+function executeRemoveImplant(game, s, dt, opts) {
+  const candidates = game.removalBoxes.filter((b) => !(s.implantSearched || []).includes(b.id));
+  const box = candidates.find((b) => b.id === s.ai.target?.id) || candidates.slice().sort((a, b) => dist(s.x, s.y, a.x, a.y) - dist(s.x, s.y, b.x, b.y))[0];
+  if (!box) return;
+  if (dist(s.x, s.y, box.x, box.y) < 50) {
+    s.removingImplant = true;
+    s.vx = 0; s.vy = 0;
+  } else {
+    navigate(game, s, box.x, box.y, SURVIVOR_BASE.runSpeed, dt, opts);
+  }
+}
+
+function navigate(game, s, tx, ty, speed, dt, opts) {
+  const ai = s.ai;
+  if (s.hasImplant) speed *= (game.killerDef.implant?.moveSpeedMult || 0.8) * (game.killer.mods?.implantMoveMult || 1);
+  if (game.hasStatusEffect?.(s, "hindered")) speed *= 0.85;
+  if (game.time < (s.hasteUntil || 0)) speed *= (s.hasteMult || 1);
+  ai.pathTimer -= dt;
+  const targetChanged = !s.pathTarget || dist(s.pathTarget.x, s.pathTarget.y, tx, ty) > 26;
+  if (ai.pathTimer <= 0 || targetChanged || !s.path) {
+    setPath(s, game.map, tx, ty, opts);
+    ai.pathTimer = 0.7 + Math.random() * 0.25;
+  }
+  const v = followPath(s, speed, dt, game.map, opts);
+  if (v.arrived) {
+    s.vx = 0;
+    s.vy = 0;
+    return true;
+  }
+  if (v.dirX !== undefined && (v.x !== 0 || v.y !== 0)) {
+    s.facing = Math.atan2(v.dirY, v.dirX);
+    const av = avoidTraps(game, s, v.x, v.y);
+    game.moveEntity(s, av.x, av.y, dt);
+  } else {
+    // fallback: steer directly if no path was found
+    const dx = tx - s.x;
+    const dy = ty - s.y;
+    const l = Math.hypot(dx, dy) || 1;
+    if (l > 6) {
+      s.facing = Math.atan2(dy, dx);
+      const av = avoidTraps(game, s, (dx / l) * speed, (dy / l) * speed);
+      game.moveEntity(s, av.x, av.y, dt);
+    }
+  }
+  return false;
+}
+
+function avoidTraps(game, s, vx, vy) {
+  if (game.traps.length === 0) return { x: vx, y: vy };
+  const sp = Math.hypot(vx, vy) || 1;
+  const nx = vx / sp;
+  const ny = vy / sp;
+  for (const t of game.traps) {
+    if (t.triggered || t.armTimer > 0) continue;
+    const dx = t.x - s.x;
+    const dy = t.y - s.y;
+    const d = Math.hypot(dx, dy);
+    if (d > 66 || d < 1) continue;
+    const dot = (dx * nx + dy * ny) / d;
+    if (dot > 0.3) {
+      const cross = dx * ny - dy * nx;
+      const side = cross > 0 ? -1 : 1;
+      return { x: nx * sp * 0.45 - ny * side * sp * 0.95, y: ny * sp * 0.45 + nx * side * sp * 0.95 };
+    }
+  }
+  return { x: vx, y: vy };
+}
+
+function executeFlee(game, s, dt, opts) {
+  const p = { ...s.archetype };
+  if (s.metaBuildType === "chase" || s.metaBuildType === "loop") p.hideBonus = 0;
+  const ai = s.ai;
+  const time = game.time;
+  const kk = freshKnown(game, s);
+  const killer = game.killer;
+
+  // Cautious survivors duck into nearby lockers when the killer is closing in
+  if (p.hideBonus > 0.4 && kk && !s.inLockerId) {
+    const kd = dist(s.x, s.y, kk.x, kk.y);
+    if (kd > 130 && kd < 300) {
+      const locker = game.lockers.find((l) => !l.occupantId && dist(s.x, s.y, l.x, l.y) < 130);
+      if (locker) {
+        const arrived = navigate(game, s, locker.x, locker.y, SURVIVOR_BASE.runSpeed * (s.mods?.runSpeed || 1), dt, opts);
+        if (arrived || dist(s.x, s.y, locker.x, locker.y) < 32) {
+          enterLocker(game, s, locker);
+          ai.hideUntil = time + 3;
+          ai.hideSince = time;
+          ai.action = "hide";
+        }
+        return;
+      }
+    }
+  }
+
+  // Use nearby pallets and windows against the killer
+  if (kk) {
+    const kd = dist(s.x, s.y, kk.x, kk.y);
+    // Short lateral jukes break the killer's direct line and punish predictable lunges.
+    if (kd < 112 && time >= (ai.jukeUntil || 0)) {
+      ai.jukeSide = -(ai.jukeSide || 1);
+      ai.jukeUntil = time + 0.85;
+      const away = Math.atan2(s.y - kk.y, s.x - kk.x);
+      const angle = away + ai.jukeSide * 1.05;
+      const jx = s.x + Math.cos(angle) * 78;
+      const jy = s.y + Math.sin(angle) * 78;
+      if (!game.map.isSolidAt(jx, jy, opts)) {
+        ai.fleePoint = { x: jx, y: jy };
+        ai.path = null;
+        ai.pathTimer = 0;
+      }
+    }
+    // head for a standing pallet when the killer is closing in
+    if (kd < 175 && kd > 38) {
+      let pal = null;
+      let palD = 125;
+      for (const pl of game.pallets) {
+        if (pl.state !== "up") continue;
+        const d = dist(s.x, s.y, pl.x, pl.y);
+        if (d < palD && dist(kk.x, kk.y, pl.x, pl.y) < 130) {
+          palD = d;
+          pal = pl;
+        }
+      }
+      if (pal) {
+        if (palD <= 42) {
+          if (dist(kk.x, kk.y, pal.x, pal.y) < 62) {
+            dropPallet(game, s, pal);
+            ai.path = null;
+            ai.pathTimer = 0;
+            return;
+          }
+        } else {
+          navigate(game, s, pal.x, pal.y, SURVIVOR_BASE.runSpeed * (s.mods?.runSpeed || 1), dt, opts);
+          return;
+        }
+      }
+    }
+    // drop a standing pallet when the killer is right on top of us
+    const palletUp = game.pallets.find(
+      (pl) => pl.state === "up" && dist(s.x, s.y, pl.x, pl.y) < 46 && dist(kk.x, kk.y, pl.x, pl.y) < 64
+    );
+    if (palletUp && kd < 110) {
+      dropPallet(game, s, palletUp);
+      ai.path = null;
+      ai.pathTimer = 0;
+      return;
+    }
+    // vault a downed pallet or window when the killer is on the same side
+    const palletDown = game.pallets.find((pl) => {
+      if (pl.state !== "down" || time < pl.cooldownUntil) return false;
+      if (dist(s.x, s.y, pl.x, pl.y) > 50) return false;
+      const sameSide = (s.y - pl.y) * (kk.y - pl.y) > 0;
+      return sameSide && kd < 120;
+    });
+    if (palletDown && kd < 110) {
+      if (startVault(game, s, "pallet", palletDown)) return;
+    }
+    const win = game.windows.find((w) => {
+      if (dist(s.x, s.y, w.x, w.y) > 48) return false;
+      const sameSide = (s.x - w.x) * (kk.x - w.x) > 0;
+      return sameSide && kd < 150;
+    });
+    if (win && kd < 130) {
+      if (startVault(game, s, "window", win)) return;
+    }
+  }
+
+  // Loop around nearby pallets/windows instead of choosing one straight escape line.
+  if (kk) {
+    const kd = dist(s.x, s.y, kk.x, kk.y);
+    const anchors = [
+      ...game.pallets.filter((pl) => pl.state !== "broken").map((pl) => ({ x: pl.x, y: pl.y })),
+      ...game.windows.map((w) => ({ x: w.x, y: w.y })),
+    ].filter((a) => dist(s.x, s.y, a.x, a.y) < 155);
+    anchors.sort((a, b) => dist(s.x, s.y, a.x, a.y) - dist(s.x, s.y, b.x, b.y));
+    const anchor = anchors[0];
+    if (anchor && kd < 235) {
+      if (!ai.loopAnchor || dist(ai.loopAnchor.x, ai.loopAnchor.y, anchor.x, anchor.y) > 24 || time >= (ai.loopUntil || 0)) {
+        ai.loopSide = -(ai.loopSide || 1);
+        ai.loopAnchor = { x: anchor.x, y: anchor.y };
+        ai.loopUntil = time + 1.15;
+        const base = Math.atan2(s.y - anchor.y, s.x - anchor.x);
+        const angle = base + ai.loopSide * 1.15;
+        const point = { x: anchor.x + Math.cos(angle) * 72, y: anchor.y + Math.sin(angle) * 72 };
+        if (!game.map.isSolidAt(point.x, point.y, opts) && pathClear(game.map, s.x, s.y, point.x, point.y, opts)) {
+          ai.fleePoint = point;
+          ai.path = null;
+          ai.pathTimer = 0;
+        }
+      }
+      if (ai.fleePoint && time < (ai.loopUntil || 0)) {
+        navigate(game, s, ai.fleePoint.x, ai.fleePoint.y, SURVIVOR_BASE.runSpeed * (s.mods?.runSpeed || 1), dt, opts);
+        return;
+      }
+    }
+  }
+
+  // choose / refresh a flee destination away from the killer
+  const fleePoint = ai.fleePoint;
+  if (!fleePoint || dist(s.x, s.y, fleePoint.x, fleePoint.y) < 30 || !s.path || s.path.length === 0) {
+    ai.fleePoint = computeFleePoint(game, s, kk);
+    ai.path = null;
+    ai.pathTimer = 0;
+  }
+  const target = ai.fleePoint;
+  const runSpeed = SURVIVOR_BASE.runSpeed * (s.mods?.runSpeed || 1);
+  navigate(game, s, target.x, target.y, runSpeed, dt, opts);
+}
+
+function computeFleePoint(game, s, kk) {
+  const map = game.map;
+  let best = null;
+  let bestScore = -Infinity;
+  const dirs = 10;
+  const baseAngle = kk ? Math.atan2(s.y - kk.y, s.x - kk.x) : Math.random() * Math.PI * 2;
+  for (let i = 0; i < dirs; i++) {
+    const off = (i / (dirs - 1) - 0.5) * Math.PI * 1.5;
+    const ang = baseAngle + off;
+    for (const distMul of [5, 8]) {
+      const tx = Math.round((s.x + Math.cos(ang) * 32 * distMul) / 32);
+      const ty = Math.round((s.y + Math.sin(ang) * 32 * distMul) / 32);
+      if (tx < 1 || ty < 1 || tx >= map.width - 1 || ty >= map.height - 1) continue;
+      if (map.isBlockedTile(tx, ty, game.getPathOpts())) continue;
+      const wx = tx * 32 + 16;
+      const wy = ty * 32 + 16;
+      let score = kk ? dist(wx, wy, kk.x, kk.y) : 0;
+      // prefer points reachable with clear path
+      if (pathClear(map, s.x, s.y, wx, wy, game.getPathOpts())) score += 60;
+      if (score > bestScore) {
+        bestScore = score;
+        best = { x: wx, y: wy };
+      }
+    }
+  }
+  if (!best) {
+    const ang = Math.random() * Math.PI * 2;
+    best = { x: s.x + Math.cos(ang) * 100, y: s.y + Math.sin(ang) * 100 };
+  }
+  return best;
+}
+
+function executeRepair(game, s, dt, opts) {
+  const ai = s.ai;
+  const gen = game.generators.find((g) => g.id === ai.repairGenId && !g.repaired);
+  if (!gen) {
+    ai.thinkTimer = 0;
+    return;
+  }
+  const d = dist(s.x, s.y, gen.x, gen.y);
+  if (d > 42) {
+    const speed = d > 170 ? SURVIVOR_BASE.runSpeed * (s.mods?.runSpeed || 1) : SURVIVOR_BASE.walkSpeed;
+    navigate(game, s, gen.x, gen.y, speed, dt, opts);
+  } else {
+    s.vx = 0;
+    s.vy = 0;
+    s.facing = Math.atan2(gen.y - s.y, gen.x - s.x);
+    s.repairTargetId = gen.id;
+  }
+}
+
+function executeRescue(game, s, dt, opts) {
+  const ai = s.ai;
+  const target = game.survivors.find((o) => o.id === ai.targetId && o.status === "hooked");
+  if (!target) {
+    ai.action = "idle";
+    return;
+  }
+  const hook = game.hooks.find((h) => h.id === target.hookId) || target;
+  const d = dist(s.x, s.y, hook.x, hook.y);
+  if (d > 38) {
+    const speed = d > 150 ? SURVIVOR_BASE.runSpeed * (s.mods?.runSpeed || 1) : SURVIVOR_BASE.walkSpeed;
+    navigate(game, s, hook.x, hook.y, speed, dt, opts);
+  } else {
+    s.vx = 0;
+    s.vy = 0;
+    s.rescueTargetId = target.id;
+  }
+}
+
+function executeRevive(game, s, dt, opts) {
+  const ai = s.ai;
+  const target = game.survivors.find((o) => o.id === ai.targetId && o.status === "downed");
+  if (!target) {
+    ai.action = "idle";
+    return;
+  }
+  const d = dist(s.x, s.y, target.x, target.y);
+  if (d > 34) {
+    const speed = d > 150 ? SURVIVOR_BASE.runSpeed * (s.mods?.runSpeed || 1) : SURVIVOR_BASE.walkSpeed;
+    navigate(game, s, target.x, target.y, speed, dt, opts);
+  } else {
+    s.vx = 0;
+    s.vy = 0;
+    s.reviveTargetId = target.id;
+  }
+}
+
+function executeHeal(game, s, dt, opts) {
+  const ai = s.ai;
+  if (ai.targetId === s.id) {
+    s.vx = 0;
+    s.vy = 0;
+    s.selfHealing = true;
+    return;
+  }
+  const target = game.survivors.find((o) => o.id === ai.targetId && o.status === "injured");
+  if (!target) {
+    ai.action = "idle";
+    return;
+  }
+  const d = dist(s.x, s.y, target.x, target.y);
+  if (d > 34) {
+    navigate(game, s, target.x, target.y, SURVIVOR_BASE.walkSpeed, dt, opts);
+  } else {
+    s.vx = 0;
+    s.vy = 0;
+    s.healingTargetId = target.id;
+  }
+}
+
+function executeEscape(game, s, dt, opts) {
+  const ai = s.ai;
+  const gate = game.gates.find((g) => g.id === ai.targetId) || game.gates[0];
+  if (!gate) return;
+  if (gate.open) {
+    const d = dist(s.x, s.y, gate.x, gate.y);
+    if (d > 6) {
+      navigate(game, s, gate.x, gate.y, SURVIVOR_BASE.runSpeed * (s.mods?.runSpeed || 1), dt, opts);
+    }
+    return;
+  }
+  // stand in front of the gate and open it
+  const point = gate.side === "left" ? { x: 52, y: gate.y } : { x: game.worldW - 52, y: gate.y };
+  const d = dist(s.x, s.y, point.x, point.y);
+  if (d > 26) {
+    const speed = d > 160 ? SURVIVOR_BASE.runSpeed : SURVIVOR_BASE.walkSpeed;
+    navigate(game, s, point.x, point.y, speed, dt, opts);
+  } else {
+    s.vx = 0;
+    s.vy = 0;
+    s.facing = gate.side === "left" ? Math.PI : 0;
+    s.openingGateId = gate.id;
+  }
+}

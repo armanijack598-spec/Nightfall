@@ -1,0 +1,532 @@
+// Shared gameplay interaction helpers (used by Game, player input, and AI)
+import { SURVIVOR_BASE } from "./config";
+import { hasLOS } from "./navigation";
+
+export function dist(ax, ay, bx, by) {
+  return Math.hypot(ax - bx, ay - by);
+}
+
+export function getMods(game, entity) {
+  if (!entity) return game.emptyMods;
+  if (entity.kind === "survivor") {
+    if (entity.isPlayer) return game.playerMods;
+    return entity.mods || game.emptyMods;
+  }
+  return entity.mods || game.emptyMods;
+}
+
+export function nearestOf(list, x, y, maxDist, filter) {
+  let best = null;
+  let bestD = maxDist;
+  for (let i = 0; i < list.length; i++) {
+    const o = list[i];
+    if (filter && !filter(o)) continue;
+    const d = dist(x, y, o.x, o.y);
+    if (d < bestD) {
+      bestD = d;
+      best = o;
+    }
+  }
+  return best ? { obj: best, d: bestD } : null;
+}
+
+export function addClue(game, x, y, type) {
+  game.clues.push({ x, y, type, t: game.time });
+  if (game.clues.length > 40) game.clues.shift();
+  game.noiseEvents.push({ x, y, type, t: game.time });
+  if (game.noiseEvents.length > 30) game.noiseEvents.shift();
+}
+
+// ---- Generator helpers ----
+export function genRepairMultiplier(n) {
+  const arr = SURVIVOR_BASE.repairStack;
+  return arr[Math.max(0, Math.min(arr.length - 1, n - 1))];
+}
+
+export function startSkillCheck(game, s, gen) {
+  const mods = getMods(game, s);
+  if (game.cheats?.noSkillChecks) {
+    gen.progress = Math.min(100, gen.progress + SURVIVOR_BASE.skillBonus + (mods.skillBonus || 0) + (mods.bonusSkillProgress || 0));
+    game.spawnBurst(gen.x, gen.y, "#facc15", 5);
+    s.skillTimer = SURVIVOR_BASE.skillIntervalMin + Math.random() * (SURVIVOR_BASE.skillIntervalMax - SURVIVOR_BASE.skillIntervalMin);
+    return;
+  }
+  if (s.isPlayer) {
+    const saveBestStacks = Math.min(8, game.killer?.perkStacks?.save_best || 0);
+    const killerPressure = (game.killer?.mods?.skillZonePressure || 1) * (1 - saveBestStacks * 0.05);
+    const zoneWidth = Math.PI * 2 * SURVIVOR_BASE.skillZone * mods.skillZone * killerPressure;
+    s.skillCheck = {
+      genId: gen.id,
+      zoneStart: Math.random() * Math.PI * 2,
+      zoneWidth,
+      bonusZoneWidth: (mods.bonusSkillZone > 1 || mods.bonusSkillProgress > 0) ? zoneWidth * 0.2 * (mods.bonusSkillZone || 1) : 0,
+      bonusZoneStart: zoneWidth * 0.4,
+      elapsed: 0,
+      duration: SURVIVOR_BASE.skillSweep / (mods.skillSweepSpeed || 1) / (game.killer?.mods?.skillSweepSpeed || 1),
+    };
+    game.audio.skillCheckStart();
+  } else {
+    // AI auto-resolves after a short beat
+    const baseChance = s.archetype ? s.archetype.skillChance : 0.8;
+    const saveBestStacks = Math.min(8, game.killer?.perkStacks?.save_best || 0);
+    const pressure = (game.killer?.mods?.skillZonePressure || 1) * (1 - saveBestStacks * 0.05);
+    const chance = Math.max(0.05, Math.min(0.98, baseChance * pressure + Math.max(0, mods.skillZone - 1) * 0.2));
+    s.ai.pendingSkill = { genId: gen.id, at: game.time + 0.45, willSucceed: Math.random() < chance };
+  }
+  s.skillTimer = SURVIVOR_BASE.skillIntervalMin + Math.random() * (SURVIVOR_BASE.skillIntervalMax - SURVIVOR_BASE.skillIntervalMin);
+}
+
+export function resolveSkillCheck(game, s, success, bonus = false) {
+  const mods = getMods(game, s);
+  const gen = game.generators.find((g) => g.id === s.skillCheck?.genId);
+  s.skillCheck = null;
+  if (!gen || gen.repaired) return;
+  if (success) {
+    if (game.config?.perks?.includes("save_best") && game.killer?.perkStacks) game.killer.perkStacks.save_best = Math.min(8, game.killer.perkStacks.save_best + 1);
+    gen.progress = Math.min(100, gen.progress + SURVIVOR_BASE.skillBonus + (mods.skillBonus || 0) + (bonus ? (mods.bonusSkillProgress || 0) : 0));
+    game.audio.skillSuccess();
+    game.pushMessage("Skill check — great!");
+    game.spawnBurst(gen.x, gen.y, "#22c55e", 5);
+  } else {
+    const killerMods = game.killer?.mods || game.emptyMods;
+    const penalty = SURVIVOR_BASE.skillFailPenalty * (killerMods.skillFailPenaltyMult || 1) * (mods.skillFailPenaltyMult || 1);
+    gen.progress = Math.max(0, gen.progress - penalty);
+    gen.blockedUntil = game.time + SURVIVOR_BASE.skillFailStun;
+    gen.regressing = false;
+    game.audio.skillFail();
+    game.pushMessage("Generator exploded!");
+    if (game.killer?.mods?.skillFailSpeedBoost > 1) game.killer.perkHasteUntil = game.time + 10;
+    if (!mods.silentSkillFail) {
+      addClue(game, gen.x, gen.y, "explosion");
+      game.alertKillerTo(gen.x, gen.y, "explosion");
+    }
+    game.spawnBurst(gen.x, gen.y, "#f97316", 10);
+  }
+  if (s.isPlayer) s.repairBlockedUntil = game.time + 0.35;
+}
+
+export function updateSkillChecks(game, dt) {
+  for (const s of game.survivors) {
+    if (s.skillCheck) {
+      s.skillCheck.elapsed += dt;
+      if (s.skillCheck.elapsed >= s.skillCheck.duration) {
+        resolveSkillCheck(game, s, false);
+      }
+    } else if (s.ai && s.ai.pendingSkill) {
+      if (game.time >= s.ai.pendingSkill.at) {
+        const pending = s.ai.pendingSkill;
+        s.ai.pendingSkill = null;
+        const gen = game.generators.find((g) => g.id === pending.genId);
+        const mods = getMods(game, s);
+        if (gen && !gen.repaired && s.repairTargetId === gen.id && (s.status === "healthy" || s.status === "injured")) {
+          if (pending.willSucceed) {
+            gen.progress = Math.min(100, gen.progress + SURVIVOR_BASE.skillBonus + (mods.skillBonus || 0));
+            game.spawnBurst(gen.x, gen.y, "#22c55e", 4);
+          } else {
+            const killerMods = game.killer?.mods || game.emptyMods;
+            gen.progress = Math.max(0, gen.progress - SURVIVOR_BASE.skillFailPenalty * (killerMods.skillFailPenaltyMult || 1));
+            gen.blockedUntil = game.time + SURVIVOR_BASE.skillFailStun;
+            gen.regressing = false;
+            game.audio.skillFail();
+            game.pushMessage(`${s.name} blew a generator!`);
+            if (killerMods.skillFailSpeedBoost > 1) game.killer.perkHasteUntil = game.time + 10;
+            if (!mods.silentSkillFail) {
+              addClue(game, gen.x, gen.y, "explosion");
+              game.alertKillerTo(gen.x, gen.y, "explosion");
+            }
+            game.spawnBurst(gen.x, gen.y, "#f97316", 8);
+          }
+        }
+      }
+    }
+  }
+}
+
+// ---- Pallets ----
+export function dropPallet(game, s, pallet) {
+  if (!pallet || pallet.state !== "up" || game.time < pallet.cooldownUntil) return false;
+  pallet.state = "down";
+  pallet.cooldownUntil = game.time + 0.8;
+  game.audio.palletDrop();
+  addClue(game, pallet.x, pallet.y, "pallet");
+  game.alertKillerTo(pallet.x, pallet.y, "pallet");
+  const killer = game.killer;
+  if (killer && killer.status !== "stunned" && !killer.vault) {
+    const mods = getMods(game, s);
+    const stunDur = SURVIVOR_BASE.palletStun + mods.palletStunBonus;
+    if (dist(killer.x, killer.y, pallet.x, pallet.y) < SURVIVOR_BASE.palletStunRadius) {
+      game.stunKiller(stunDur);
+      s.stats.stuns++;
+      game.pushMessage(`${s.isPlayer ? "You" : s.name} stunned the killer!`);
+    }
+  }
+  game.spawnBurst(pallet.x, pallet.y, "#a16207", 6);
+  return true;
+}
+
+export function startVault(game, entity, type, obj) {
+  if (entity.vault) return false;
+  if (entity.kind === "killer" && entity.carryingId) return false;
+  if (entity.status === "stunned" || entity.status === "hooked" || entity.status === "downed" || entity.status === "carried") return false;
+  let toX = entity.x;
+  let toY = entity.y;
+  const step = 32 * 0.95;
+  if (type === "window") {
+    // Follow the wall's actual opening axis: h crosses left/right, v crosses up/down.
+    if (obj.axis === "v") {
+      const dir = entity.y < obj.y ? 1 : -1;
+      toY = obj.y + dir * step;
+      toX = obj.x + (entity.x < obj.x ? -6 : 6);
+      if (Math.abs(entity.x - obj.x) < 22) toX = obj.x;
+    } else {
+      const dir = entity.x < obj.x ? 1 : -1;
+      toX = obj.x + dir * step;
+      toY = obj.y + (entity.y < obj.y ? -6 : 6);
+      if (Math.abs(entity.y - obj.y) < 22) toY = obj.y;
+    }
+  } else if (type === "pallet") {
+    if (obj.dir === "h") {
+      // horizontal pallet: cross to the opposite side in y
+      const dir = entity.y < obj.y ? 1 : -1;
+      toY = obj.y + dir * step;
+      toX = obj.x + (entity.x < obj.x ? -6 : 6);
+      if (Math.abs(entity.x - obj.x) < 22) toX = obj.x;
+    } else {
+      const dir = entity.x < obj.x ? 1 : -1;
+      toX = obj.x + dir * step;
+      toY = obj.y + (entity.y < obj.y ? -6 : 6);
+    }
+  }
+  const isKiller = entity.kind === "killer";
+  const mods = getMods(game, entity);
+  const baseTime = isKiller ? game.killerDef.vaultTime : SURVIVOR_BASE.vaultTime;
+  const duration = baseTime / (mods.vaultSpeed || 1) / (mods.allActionSpeed || 1);
+  entity.vault = {
+    fromX: entity.x,
+    fromY: entity.y,
+    toX,
+    toY,
+    t: 0,
+    duration,
+    type,
+    objId: obj.id,
+  };
+  entity.vaultKind = type;
+  if (isKiller) {
+    entity.status = "vaulting";
+    entity.attack.phase = "ready";
+    entity.attack.timer = 0;
+  } else {
+    entity.path = null;
+    entity.stats.vaults++;
+  }
+  game.audio.vault();
+  addClue(game, obj.x, obj.y, "vault");
+  return true;
+}
+
+export function updateVault(game, entity, dt) {
+  const v = entity.vault;
+  if (!v) return false;
+  v.t += dt;
+  const p = Math.min(1, v.t / v.duration);
+  const ease = p * p * (3 - 2 * p);
+  entity.x = v.fromX + (v.toX - v.fromX) * ease;
+  entity.y = v.fromY + (v.toY - v.fromY) * ease;
+  if (p >= 1) {
+    entity.x = v.toX;
+    entity.y = v.toY;
+    entity.vault = null;
+    if (entity.kind === "killer") {
+      entity.status = "idle";
+    } else {
+      const mods = getMods(game, entity);
+      if (mods.postVaultHaste > 0 && game.time >= (entity.postVaultReadyAt || 0)) {
+        entity.hasteUntil = game.time + (mods.postVaultHasteTime || 2);
+        entity.hasteMult = mods.postVaultHaste;
+        entity.postVaultReadyAt = game.time + (mods.postVaultCooldown || 0);
+      }
+      if (v.type === "pallet") {
+        const pallet = game.pallets.find((pl) => pl.id === v.objId);
+        if (pallet) pallet.cooldownUntil = game.time + 0.4;
+      }
+    }
+  }
+  return true;
+}
+
+export function breakPalletInstant(game, k, pallet) {
+  if (!pallet || pallet.state !== "down") return;
+  pallet.state = "broken";
+  k.stats.palletsBroken++;
+  game.audio.palletBreak();
+  game.spawnBurst(pallet.x, pallet.y, "#a16207", 12);
+  addClue(game, pallet.x, pallet.y, "pallet_break");
+}
+
+// ---- Lockers ----
+export function enterLocker(game, s, locker) {
+  if (!locker || locker.occupantId) return false;
+  if (s.inLockerId) return false;
+  if (s.status !== "healthy" && s.status !== "injured") return false;
+  s.inLockerId = locker.id;
+  locker.occupantId = s.id;
+  s.x = locker.x;
+  s.y = locker.y;
+  s.vx = 0;
+  s.vy = 0;
+  s.repairTargetId = null;
+  s.path = null;
+  s.skillCheck = null;
+  s.ai.pendingSkill = null;
+  game.audio.vault();
+  game.addClue(locker.x, locker.y, "locker");
+  return true;
+}
+
+export function exitLocker(game, s, silent) {
+  if (!s.inLockerId) return;
+  const locker = game.lockers.find((l) => l.id === s.inLockerId);
+  if (locker) locker.occupantId = null;
+  s.inLockerId = null;
+  if (locker) {
+    // place next to locker on a free side
+    const offsets = [
+      { x: 0, y: 30 },
+      { x: 0, y: -30 },
+      { x: 30, y: 0 },
+      { x: -30, y: 0 },
+    ];
+    let placed = false;
+    for (const o of offsets) {
+      const nx = locker.x + o.x;
+      const ny = locker.y + o.y;
+      if (!game.isSolidFor(s, nx, ny)) {
+        s.x = nx;
+        s.y = ny;
+        placed = true;
+        break;
+      }
+    }
+    if (!placed) {
+      s.x = locker.x;
+      s.y = locker.y + 30;
+    }
+  }
+  if (!silent) {
+    game.audio.vault();
+    game.addClue(s.x, s.y, "locker");
+  }
+}
+
+// ---- Carrying / hooking ----
+export function startCarry(game, k, s) {
+  if (!s || s.status !== "downed") return;
+  s.status = "carried";
+  s.carriedBy = k.id;
+  s.carryingId = null;
+  s.recoverProgress = 0;
+  s.reviveProgress = 0;
+  s.wiggle = 0;
+  s.wiggleCooldownUntil = 0;
+  s.pinnedUntil = 0;
+  s.vault = null;
+  s.path = null;
+  s.repairTargetId = null;
+  k.carryingId = s.id;
+  k.status = "carrying";
+  k.action = null;
+  k.path = null;
+  game.pushMessage(`${k.isPlayer ? "You" : k.name} picked up ${s.isPlayer ? "you" : s.name}`);
+}
+
+export function dropCarried(game, k, reason) {
+  if (!k.carryingId) return;
+  const s = game.survivors.find((sv) => sv.id === k.carryingId);
+  k.carryingId = null;
+  k.status = "idle";
+  if (!s) return;
+  s.carriedBy = null;
+  if (s.status === "carried") s.status = "downed";
+  s.x = k.x + Math.cos(k.facing) * 22;
+  s.y = k.y + Math.sin(k.facing) * 22;
+  const fixed = game.resolveEntityPos(s, s.x, s.y);
+  s.x = fixed.x;
+  s.y = fixed.y;
+  s.wiggle = 0;
+  if (reason === "wiggle") {
+    k.status = "stunned";
+    k.stunTimer = 1.2;
+    k.action = null;
+    k.abilityState = null;
+    k.vault = null;
+    k.attack.phase = "ready";
+    k.attack.timer = 0;
+    k.attack.cooldown = 0;
+    game.pushMessage(`${s.isPlayer ? "You" : s.name} broke free!`);
+  }
+}
+
+export function hookSurvivor(game, k, s, hook) {
+  k.carryingId = null;
+  s.carriedBy = null;
+  s.status = "hooked";
+  s.hookId = hook.id;
+  s.hookStage = (s.hookStage || 0) + 1;
+  s.hookTimer = 0;
+  s.hookedBy = k.id;
+  s.vault = null;
+  s.path = null;
+  s.skillCheck = null;
+  s.inLockerId = null;
+  s.wiggle = 0;
+  s.x = hook.x + 4;
+  s.y = hook.y + 10;
+  k.status = "idle";
+  k.action = null;
+  k.stats.hooks++;
+  game.audio.hook();
+  game.pushMessage(`${s.isPlayer ? "You are" : s.name + " is"} hooked — stage ${Math.min(3, s.hookStage)}`);
+  addClue(game, hook.x, hook.y, "hook");
+  game.alertKillerTo(hook.x, hook.y, "hook");
+  if (s.hookStage >= 3) {
+    game.sacrificeSurvivor(s, k);
+  } else if (s.hookStage === 1) {
+    s.hookTimer = SURVIVOR_BASE.hookStage1;
+    hook.survivorId = s.id;
+  } else {
+    s.hookTimer = SURVIVOR_BASE.hookStage2;
+    s.struggleGrip = 2.4;
+    hook.survivorId = s.id;
+    game.pushMessage(`${s.isPlayer ? "You" : s.name} must struggle!`);
+  }
+}
+
+export function rescueSurvivor(game, s, target) {
+  if (!target || target.status !== "hooked") return;
+  const hook = game.hooks.find((h) => h.id === target.hookId);
+  if (hook) {
+    hook.survivorId = null;
+    hook.cooldownUntil = game.time + 0.5;
+    const dir = target.x > hook.x ? 1 : -1;
+    target.x = hook.x + dir * 26;
+    target.y = hook.y + 14;
+  }
+  target.status = "injured";
+  if (target.hasImplant) {
+    game.applyStatusEffect?.(target, "hindered", 8);
+    game.applyStatusEffect?.(target, "oblivious", 18);
+    game.applyStatusEffect?.(target, "broken", 14);
+  }
+  target.hookTimer = 0;
+  const protectionTime = target.isPlayer ? Math.max(4, game.playerMods?.unhookProtectionTime || 0) : 4;
+  target.unhookProtectionUntil = game.time + protectionTime;
+  target.hitProtectionUntil = game.time + protectionTime;
+  target.recentlyUnhookedUntil = game.time + 18;
+  target.hasteUntil = game.time + 3.0;
+  target.hasteMult = 1.18;
+  target.hookId = null;
+  target.hookedBy = null;
+  target.rescueProgress = 0;
+  target.healProgress = 0;
+  target.recoverProgress = 0;
+  target.stunTimer = 0;
+  s.stats.rescued++;
+  game.audio.escape();
+  game.pushMessage(`${s.isPlayer ? "You" : s.name} rescued ${target.isPlayer ? "you" : target.name}`);
+  addClue(game, target.x, target.y, "rescue");
+}
+
+// ---- Attacks ----
+export function applyHit(game, k, s) {
+  if (game.mode === "survivor" && s?.isPlayer && game.cheats?.godMode) return false;
+  if (!s || game.time < (s.hitProtectionUntil || 0) || s.status === "hooked" || s.status === "carried" || s.status === "sacrificed" || s.status === "escaped") return false;
+  if (s.vault && s.vault.type === "window" && s.vault.t > 0.25) return false; // already through window
+  if (s.inLockerId) return false;
+  if (s.status === "downed") return false;
+  const mods = s.mods || (s.isPlayer ? game.playerMods : game.emptyMods);
+  if (mods.avoidHitChance > 0 && Math.random() < mods.avoidHitChance) {
+    game.pushMessage(`${s.isPlayer ? "You" : s.name} narrowly avoided the hit!`);
+    return false;
+  }
+  k.stats.hits++;
+  game.applyStatusEffect?.(s, "mangled", 28);
+  game.applyStatusEffect?.(s, "hemorrhage", 22);
+  game.audio.hit();
+  game.spawnBurst(s.x, s.y, "#ef4444", 8);
+  if ((k.mods?.resetGenOnHit || k.mods?.genHitPenalty > 0) && s.repairTargetId) {
+    const activeGen = game.generators.find((g) => g.id === s.repairTargetId);
+    if (activeGen) {
+      if (k.mods?.genHitPenalty > 0) activeGen.progress = Math.max(0, activeGen.progress - k.mods.genHitPenalty);
+      else activeGen.progress = 0;
+    }
+    s.repairTargetId = null;
+  }
+  if (s.status === "healthy" && (game.hasStatusEffect?.(s, "exposed") || mods.oneHitDown || (game.mode === "killer" && game.cheats?.oneHitDown))) {
+    s.status = "downed";
+    s.recoverProgress = 0;
+    s.reviveProgress = 0;
+    s.path = null;
+    k.stats.downs++;
+
+  } else if (s.status === "healthy") {
+    s.perkHitCount = 0;
+    s.status = "injured";
+    s.healProgress = 0;
+    s.selfHealing = false;
+    s.hasteUntil = game.time + 1.8;
+    s.hasteMult = 1.16;
+    s.hitProtectionUntil = game.time + 2.2;
+
+  } else if (s.status === "injured" && mods.extraHit && (s.perkHitCount || 0) < 1) {
+    s.perkHitCount = (s.perkHitCount || 0) + 1;
+    s.hasteUntil = game.time + 1.8;
+    s.hasteMult = 1.16;
+    s.hitProtectionUntil = game.time + 2.2;
+    game.pushMessage(`${s.isPlayer ? "Your" : s.name + "’s"} Iron Skin absorbed the hit!`);
+  } else if (s.status === "injured") {
+    s.status = "downed";
+    s.recoverProgress = 0;
+    s.reviveProgress = 0;
+    s.healProgress = 0;
+    s.pinnedUntil = 0;
+    s.repairTargetId = null;
+    s.rescueTargetId = null;
+    s.reviveTargetId = null;
+    s.healingTargetId = null;
+    s.path = null;
+    s.skillCheck = null;
+    k.stats.downs++;
+
+  }
+  addClue(game, s.x, s.y, "hit");
+  game.alertKillerTo(s.x, s.y, "hit");
+  return true;
+}
+
+export function killerSight(game, k, s, rangeOverride, coneOverride) {
+  if (!s || s.inLockerId || s.status === "sacrificed" || s.status === "escaped") return false;
+  const d = dist(k.x, k.y, s.x, s.y);
+  const mods = k.mods || {};
+  const implantAura = s.status === "implanted" ? (mods.implantAuraRangeBonus || 0) : 0;
+  const range = rangeOverride ?? Math.max(game.killerDef.visionRange, game.killerAuraRange || 0, mods.auraRange || 0, implantAura);
+  const near = 165;
+  if (d > range && d > near) return false;
+  const auraRange = Math.max(game.killerAuraRange || 0, mods.auraRange || 0, implantAura);
+  if (!hasLOS(game.map, k.x, k.y, s.x, s.y) && d > near && d >= auraRange) return false;
+  if (d <= near || (auraRange > 0 && d < auraRange)) return true;
+  const ang = Math.atan2(s.y - k.y, s.x - k.x);
+  let diff = ang - k.facing;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  return Math.abs(diff) <= (coneOverride ?? game.killerDef.visionHalfAngle);
+}
+
+export function survivorSeesKiller(game, s) {
+  const k = game.killer;
+  if (!k || k.status === "escaped") return false;
+  const d = dist(s.x, s.y, k.x, k.y);
+  if (d < 120) return true;
+  if (d > 360) return false;
+  return hasLOS(game.map, s.x, s.y, k.x, k.y);
+}

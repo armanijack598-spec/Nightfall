@@ -1,0 +1,260 @@
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { RotateCcw } from "lucide-react";
+import { Input } from "@/game/input";
+import { AudioEngine } from "@/game/audio";
+import { Game } from "@/game/Game";
+import MenuScreen from "@/components/game/MenuScreen";
+import Hud from "@/components/game/Hud";
+import TouchControls from "@/components/game/TouchControls";
+import EndScreen from "@/components/game/EndScreen";
+import TutorialOverlay from "@/components/game/TutorialOverlay";
+import SettingsPanel from "@/components/game/SettingsPanel";
+import PauseMenu from "@/components/game/PauseMenu";
+import { ALL_PERKS, ADDON_CATALOGUE, KILLER_ADDONS } from "@/game/perks";
+
+const DEFAULT_CONFIG = { mode: "survivor", killerType: "stalker", perks: [], addons: [] };
+const DEFAULT_SETTINGS = { sound: true, debug: false };
+const CHEATS = [
+  ["godMode", "God mode", "Ignore hits as survivor."],
+  ["speedBoost", "Turbo movement", "Move 45% faster in either role."],
+  ["superSpeed", "Hyper speed", "Move at 2.25× normal speed."],
+  ["oneHitDown", "One-hit downs", "Your killer downs healthy survivors in one hit."],
+  ["instantActions", "Instant actions", "Repair, heal, rescue, vault and gate actions become much faster."],
+  ["fastGens", "Overclocked generators", "Repair generators four times faster as a survivor."],
+  ["noSkillChecks", "Skip skill checks", "Automatically pass generator skill checks."],
+  ["revealAll", "Reveal everything", "Keep the killer visible through walls as survivor."],
+  ["revealSurvivors", "Survivor radar", "Reveal all survivors through walls when playing killer."],
+  ["noCooldowns", "No cooldowns", "Remove killer attack and power cooldowns."],
+  ["noHookTimer", "Pause hook timers", "Hook timers stop draining for the whole match."],
+  ["longReach", "Extended hitbox", "Increase killer strike reach and width."],
+];
+
+export default function GameApp() {
+  const [screen, setScreen] = useState("menu");
+  const [config, setConfig] = useState(DEFAULT_CONFIG);
+  const [matchConfig, setMatchConfig] = useState(null);
+  const [runId, setRunId] = useState(0);
+  const [snapshot, setSnapshot] = useState(null);
+  const [result, setResult] = useState(null);
+  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+  const [showTutorial, setShowTutorial] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [showLoadout, setShowLoadout] = useState(false);
+  const [showCheats, setShowCheats] = useState(false);
+  const [cheatFlags, setCheatFlags] = useState({});
+  const [ready, setReady] = useState(false);
+  const [allowPortrait, setAllowPortrait] = useState(false);
+
+  const canvasRef = useRef(null);
+  const gameRef = useRef(null);
+  const inputRef = useRef(null);
+  const audioRef = useRef(null);
+
+  // one-time setup: settings + input + audio
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("nightfall:settings");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        setSettings((prev) => ({
+          ...prev,
+          sound: parsed.sound !== false,
+          debug: !!parsed.debug,
+        }));
+      }
+    } catch (e) {
+      // ignore storage errors
+    }
+    inputRef.current = new Input();
+    audioRef.current = new AudioEngine();
+    setReady(true);
+    return () => {
+      if (audioRef.current) audioRef.current.dispose();
+      if (inputRef.current) inputRef.current.detach();
+    };
+  }, []);
+
+  const updateSettings = useCallback((patch) => {
+    setSettings((prev) => {
+      const next = { ...prev, ...patch };
+      try {
+        window.localStorage.setItem("nightfall:settings", JSON.stringify(next));
+      } catch (e) {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
+
+  // create / destroy the match when entering or restarting
+  useEffect(() => {
+    if (screen !== "game") return;
+    const canvas = canvasRef.current;
+    const input = inputRef.current;
+    const audio = audioRef.current;
+    if (!canvas || !input || !audio || !matchConfig) return;
+
+    audio.init();
+    audio.setEnabled(settings.sound);
+
+    const game = new Game({
+      canvas,
+      config: matchConfig,
+      input,
+      audio,
+      settings,
+      onSnapshot: (snap) => setSnapshot(snap),
+      onEnd: (res) => {
+        setResult(res);
+        setPaused(false);
+        setScreen("ended");
+      },
+    });
+    gameRef.current = game;
+    game.start();
+
+    return () => {
+      game.destroy();
+      gameRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [screen, runId]);
+
+  // live settings
+  useEffect(() => {
+    if (audioRef.current) audioRef.current.setEnabled(settings.sound);
+    if (gameRef.current) gameRef.current.setSettings(settings);
+  }, [settings]);
+
+  // pause while overlays are open
+  useEffect(() => {
+    if (gameRef.current) gameRef.current.setPaused(paused || showSettings || showTutorial);
+  }, [paused, showSettings, showTutorial, screen, runId]);
+
+  // Escape toggles pause during a match
+  useEffect(() => {
+    if (screen !== "game") return;
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        if (showSettings || showTutorial) {
+          setShowSettings(false);
+          setShowTutorial(false);
+        } else {
+          setPaused((p) => !p);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [screen, showSettings, showTutorial]);
+
+  const startMatch = useCallback((cfg) => {
+    const audio = audioRef.current;
+    if (audio) {
+      audio.init();
+      audio.uiConfirm();
+    }
+    const nextConfig = { ...cfg };
+    setMatchConfig(nextConfig);
+    setConfig(nextConfig);
+    setSnapshot(null);
+    setResult(null);
+    setPaused(false);
+    setShowLoadout(false);
+    setShowCheats(false);
+    setCheatFlags({});
+    setShowSettings(false);
+    setShowTutorial(false);
+    setScreen("game");
+    setRunId((r) => r + 1);
+  }, []);
+
+  const quitToMenu = useCallback(() => {
+    setScreen("menu");
+    setPaused(false);
+    setShowLoadout(false);
+    setSnapshot(null);
+    setResult(null);
+    setShowSettings(false);
+    setShowTutorial(false);
+  }, []);
+
+  return (
+    <div className="fixed inset-0 overflow-hidden bg-slate-950 font-body text-slate-100">
+      {screen === "menu" && (
+        <MenuScreen
+          config={config}
+          setConfig={setConfig}
+          onStart={startMatch}
+          onTutorial={() => setShowTutorial(true)}
+          onSettings={() => setShowSettings(true)}
+        />
+      )}
+
+      {screen === "game" && (
+        <div className="relative h-full w-full overflow-hidden">
+          <canvas
+            ref={canvasRef}
+            className="absolute inset-0 block h-full w-full touch-none select-none"
+            style={{ touchAction: "none" }}
+          />
+          <Hud
+            snapshot={snapshot}
+            settings={settings}
+            onPause={() => setPaused(true)}
+            onLoadout={() => setShowLoadout((v) => !v)}
+            onToggleDebug={() => updateSettings({ debug: !settings.debug })}
+            onCheats={() => setShowCheats((v) => !v)}
+          />
+          {ready && inputRef.current && snapshot && (
+            <TouchControls input={inputRef.current} snapshot={snapshot} />
+          )}
+          {showCheats && <div className="absolute inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/70 p-4" onClick={() => setShowCheats(false)}><div className="w-full max-w-md rounded-xl border border-fuchsia-500/40 bg-slate-950/95 p-4 shadow-2xl" onClick={(e) => e.stopPropagation()}><div className="mb-3 flex items-center justify-between"><div><h2 className="text-sm font-black uppercase tracking-widest text-fuchsia-300">NIGHTFALL cheat console</h2><p className="mt-1 text-[10px] text-slate-500">Local match modifiers · no effect on other players</p></div><button onClick={() => setShowCheats(false)} className="rounded border border-slate-700 px-3 py-1 text-xs">Close</button></div><div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{CHEATS.map(([id, name, desc]) => <button key={id} onClick={() => { const next = !cheatFlags[id]; setCheatFlags((prev) => ({ ...prev, [id]: next })); gameRef.current?.setCheat(id, next); }} className={`rounded-lg border p-2 text-left transition ${cheatFlags[id] ? "border-fuchsia-400/70 bg-fuchsia-500/15" : "border-slate-800 bg-slate-900/80"}`}><div className="flex items-center justify-between gap-2"><span className="text-xs font-bold text-slate-100">{name}</span><span className={`rounded px-1.5 py-0.5 text-[9px] font-black ${cheatFlags[id] ? "bg-fuchsia-400 text-slate-950" : "bg-slate-800 text-slate-400"}`}>{cheatFlags[id] ? "ON" : "OFF"}</span></div><p className="mt-1 text-[10px] leading-relaxed text-slate-400">{desc}</p></button>)}</div><button onClick={() => { gameRef.current?.setCheat("instantGens", true); }} className="mt-3 w-full rounded-lg border border-amber-400/50 bg-amber-500/10 px-3 py-2 text-xs font-black uppercase tracking-wider text-amber-200">Complete all generators + power gates</button><button onClick={() => { CHEATS.forEach(([id]) => gameRef.current?.setCheat(id, false)); setCheatFlags({}); }} className="mt-2 w-full rounded-lg border border-slate-700 px-3 py-2 text-xs font-bold text-slate-300">Disable all toggles</button></div></div>}
+          {showLoadout && <div className="absolute inset-0 z-40 flex items-start justify-center overflow-y-auto bg-slate-950/75 p-4 pt-16" onClick={() => setShowLoadout(false)}><div className="w-full max-w-lg rounded-xl border border-amber-400/40 bg-slate-950/95 p-4 shadow-2xl" onClick={(e) => e.stopPropagation()}><div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-black uppercase tracking-widest text-amber-300">Loadout reference</h2><button onClick={() => setShowLoadout(false)} className="rounded border border-slate-700 px-3 py-1 text-xs">Close</button></div><div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{(matchConfig?.perks || []).map((id) => { const p = ALL_PERKS.find((x) => x.id === id); return p ? <div key={id} className="rounded-lg border border-slate-800 bg-slate-900/80 p-2"><div className="text-xs font-bold text-slate-100">{p.name}</div><p className="mt-1 whitespace-pre-line text-[10px] leading-relaxed text-slate-400">{p.description}</p></div> : null; })}{(matchConfig?.addons || []).map((id) => { const a = ADDON_CATALOGUE.find((x) => x.id === id); return a ? <div key={id} className="rounded-lg border border-cyan-900/70 bg-slate-900/80 p-2"><div className="text-xs font-bold text-cyan-200">{a.name}</div><p className="mt-1 whitespace-pre-line text-[10px] leading-relaxed text-slate-400">{a.description}</p></div> : null; })}{(matchConfig?.killerAddons || []).map((id) => { const a = KILLER_ADDONS.find((x) => x.id === id); return a ? <div key={id} className="rounded-lg border border-cyan-900/70 bg-slate-900/80 p-2"><div className="text-xs font-bold text-cyan-200">{a.name}</div><p className="mt-1 whitespace-pre-line text-[10px] leading-relaxed text-slate-400">{a.description}</p></div> : null; })}</div><p className="mt-3 text-[9px] text-slate-500">The match continues while this reference is open.</p></div></div>}
+          {paused && !showSettings && !showTutorial && (
+            <PauseMenu
+              onResume={() => setPaused(false)}
+              onRestart={() => startMatch(matchConfig)}
+              onSettings={() => setShowSettings(true)}
+              onTutorial={() => setShowTutorial(true)}
+              onQuit={quitToMenu}
+            />
+          )}
+        </div>
+      )}
+
+      {screen === "ended" && result && (
+        <EndScreen result={result} onPlayAgain={() => startMatch(matchConfig)} onMenu={quitToMenu} />
+      )}
+
+      {showTutorial && <TutorialOverlay onClose={() => setShowTutorial(false)} />}
+      {showSettings && (
+        <SettingsPanel
+          settings={settings}
+          onChange={updateSettings}
+          onClose={() => setShowSettings(false)}
+          onTutorial={() => {
+            setShowSettings(false);
+            setShowTutorial(true);
+          }}
+          inGame={screen === "game"}
+        />
+      )}
+
+      {/* Portrait orientation hint (small screens only) */}
+      {!allowPortrait && <div className="rotate-hint fixed inset-0 z-[60] flex-col items-center justify-center gap-3 bg-slate-950/95 p-6 text-center text-slate-200">
+        <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-amber-400/50 bg-amber-400/10 text-amber-300">
+          <RotateCcw className="h-7 w-7" />
+        </div>
+        <div className="font-heading text-xl font-bold tracking-wide text-amber-200">Rotate to Landscape</div>
+        <p className="max-w-xs text-xs leading-relaxed text-slate-400">
+          NIGHTFALL is built for landscape play. Turn your device sideways to enter the circuit.
+        </p>
+        <button type="button" onClick={() => setAllowPortrait(true)} className="rounded-xl border border-amber-400/50 px-5 py-2 text-sm font-bold text-amber-200">
+          Play anyway
+        </button>
+      </div>}
+    </div>
+  );
+}

@@ -1,0 +1,215 @@
+// Lightweight WebAudio engine: synthesized cues only, no external files.
+export class AudioEngine {
+  constructor() {
+    this.ctx = null;
+    this.enabled = true;
+    this.master = null;
+    this.heartbeatTimer = 0;
+    this.ambientNodes = null;
+    this.lastHeartbeat = 0;
+  }
+
+  init() {
+    if (typeof window === "undefined") return;
+    if (this.ctx) {
+      if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+      return;
+    }
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = this.enabled ? 0.5 : 0;
+      this.master.connect(this.ctx.destination);
+    } catch (e) {
+      this.ctx = null;
+    }
+  }
+
+  setEnabled(on) {
+    this.enabled = on;
+    if (this.master) this.master.gain.value = on ? 0.5 : 0;
+    if (!on) this.stopAmbient();
+  }
+
+  tone(freq, dur, type = "sine", vol = 0.2, slideTo = null) {
+    if (!this.ctx || !this.enabled) return;
+    try {
+      const t = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, t);
+      if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t + dur);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      osc.connect(g);
+      g.connect(this.master);
+      osc.start(t);
+      osc.stop(t + dur + 0.02);
+    } catch (e) {
+      // ignore audio failures
+    }
+  }
+
+  noise(dur, vol = 0.15, filterFreq = 800) {
+    if (!this.ctx || !this.enabled) return;
+    try {
+      const t = this.ctx.currentTime;
+      const len = Math.floor(this.ctx.sampleRate * dur);
+      const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      const f = this.ctx.createBiquadFilter();
+      f.type = "lowpass";
+      f.frequency.value = filterFreq;
+      const g = this.ctx.createGain();
+      g.gain.value = vol;
+      src.connect(f);
+      f.connect(g);
+      g.connect(this.master);
+      src.start(t);
+    } catch (e) {
+      // ignore
+    }
+  }
+
+  click() {
+    this.tone(520, 0.05, "square", 0.08);
+  }
+  uiConfirm() {
+    this.tone(440, 0.08, "triangle", 0.14);
+    setTimeout(() => this.tone(660, 0.12, "triangle", 0.14), 70);
+  }
+  skillCheckStart() {
+    this.tone(880, 0.12, "triangle", 0.18);
+  }
+  skillSuccess() {
+    this.tone(660, 0.08, "triangle", 0.2);
+    setTimeout(() => this.tone(990, 0.14, "triangle", 0.2), 70);
+  }
+  skillFail() {
+    this.tone(220, 0.35, "sawtooth", 0.22, 70);
+    this.noise(0.35, 0.2, 900);
+  }
+  genComplete() {
+    this.tone(392, 0.12, "triangle", 0.2);
+    setTimeout(() => this.tone(523, 0.12, "triangle", 0.2), 110);
+    setTimeout(() => this.tone(784, 0.22, "triangle", 0.22), 220);
+  }
+  hit() {
+    this.tone(140, 0.18, "sawtooth", 0.28, 60);
+    this.noise(0.18, 0.25, 600);
+  }
+  attackWhoosh() {
+    this.noise(0.16, 0.16, 1500);
+  }
+  hook() {
+    this.tone(180, 0.4, "sawtooth", 0.22, 80);
+    this.noise(0.3, 0.2, 500);
+  }
+  palletDrop() {
+    this.noise(0.22, 0.28, 420);
+    this.tone(110, 0.18, "square", 0.16);
+  }
+  palletBreak() {
+    this.noise(0.35, 0.3, 700);
+    this.tone(90, 0.25, "square", 0.2, 50);
+  }
+  vault() {
+    this.noise(0.16, 0.14, 1100);
+  }
+  trapSnap() {
+    this.tone(320, 0.06, "square", 0.22, 90);
+    this.noise(0.2, 0.26, 1400);
+  }
+  stun() {
+    this.tone(520, 0.25, "sine", 0.18, 180);
+  }
+  hookStruggle() {
+    this.tone(300, 0.06, "square", 0.12);
+  }
+  sacrifice() {
+    this.tone(120, 0.7, "sawtooth", 0.26, 40);
+    this.noise(0.6, 0.2, 400);
+  }
+  escape() {
+    this.tone(440, 0.1, "triangle", 0.2);
+    setTimeout(() => this.tone(660, 0.1, "triangle", 0.2), 100);
+    setTimeout(() => this.tone(880, 0.25, "triangle", 0.22), 200);
+  }
+  gatePowered() {
+    this.tone(330, 0.2, "triangle", 0.2);
+    setTimeout(() => this.tone(495, 0.3, "triangle", 0.2), 180);
+  }
+  heartbeat(intensity) {
+    if (!this.ctx || !this.enabled) return;
+    const now = performance.now();
+    const interval = 900 - Math.min(1, intensity) * 520;
+    if (now - this.lastHeartbeat < interval) return;
+    this.lastHeartbeat = now;
+    const vol = 0.08 + Math.min(1, intensity) * 0.22;
+    this.tone(62, 0.12, "sine", vol, 45);
+    setTimeout(() => this.tone(54, 0.14, "sine", vol * 0.8, 40), 140);
+  }
+
+  startAmbient() {
+    if (!this.ctx || !this.enabled || this.ambientNodes) return;
+    try {
+      const t = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      osc.type = "sine";
+      osc.frequency.value = 55;
+      const osc2 = this.ctx.createOscillator();
+      osc2.type = "sine";
+      osc2.frequency.value = 82.5;
+      const g = this.ctx.createGain();
+      g.gain.value = 0.035;
+      const lfo = this.ctx.createOscillator();
+      lfo.frequency.value = 0.12;
+      const lfoGain = this.ctx.createGain();
+      lfoGain.gain.value = 0.02;
+      lfo.connect(lfoGain);
+      lfoGain.connect(g.gain);
+      osc.connect(g);
+      osc2.connect(g);
+      g.connect(this.master);
+      osc.start(t);
+      osc2.start(t);
+      lfo.start(t);
+      this.ambientNodes = { osc, osc2, g, lfo };
+    } catch (e) {
+      this.ambientNodes = null;
+    }
+  }
+
+  stopAmbient() {
+    if (!this.ambientNodes) return;
+    try {
+      const { osc, osc2, g, lfo } = this.ambientNodes;
+      osc.stop();
+      osc2.stop();
+      lfo.stop();
+      g.disconnect();
+    } catch (e) {
+      // ignore
+    }
+    this.ambientNodes = null;
+  }
+
+  dispose() {
+    this.stopAmbient();
+    if (this.ctx) {
+      try {
+        this.ctx.close();
+      } catch (e) {
+        // ignore
+      }
+      this.ctx = null;
+    }
+  }
+}

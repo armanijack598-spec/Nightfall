@@ -1,0 +1,601 @@
+// AI killer state machines for The Stalker and The Trapper
+import { KILLERS, MAP_DEF, TILE, WORLD_W } from "../config";
+import { findPath, followPath, setPath, hasLOS, pathClear, tileCenter } from "../navigation";
+import {
+  dist,
+  killerSight,
+  startVault,
+  breakPalletInstant,
+} from "../interactions";
+
+export function initKillerAI(game, k) {
+  if (k.type === "trapper") {
+    k.ai.trapSpots = buildTrapSpots(game);
+  } else {
+    k.ai.trapSpots = [];
+  }
+  k.ai.noiseSeenT = game.time;
+  k.ai.lastTrapAlertT = 0;
+}
+
+function buildTrapSpots(game) {
+  const map = game.map;
+  const opts = { extraBlocked: new Set() };
+  const spots = [];
+  const add = (x, y, priority) => {
+    const tx = Math.floor(x / TILE);
+    const ty = Math.floor(y / TILE);
+    if (tx < 1 || ty < 1 || tx >= map.width - 1 || ty >= map.height - 1) return;
+    if (map.isBlockedTile(tx, ty, opts)) return;
+    if (spots.some((s) => dist(s.x, s.y, x, y) < 26)) return;
+    spots.push({ x, y, priority, placed: false });
+  };
+  // generators: approach lanes
+  for (const g of game.generators) {
+    const offs = [
+      [0, -54],
+      [0, 54],
+      [-54, 0],
+      [54, 0],
+    ];
+    for (const [ox, oy] of offs) add(g.x + ox, g.y + oy, 0);
+  }
+  // pallets: both sides
+  for (const p of game.pallets) {
+    if (p.dir === "h") {
+      add(p.x, p.y - 52, 1);
+      add(p.x, p.y + 52, 1);
+    } else {
+      add(p.x - 52, p.y, 1);
+      add(p.x + 52, p.y, 1);
+    }
+  }
+  // windows: both sides
+  for (const w of game.windows) {
+    add(w.x - 54, w.y, 1);
+    add(w.x + 54, w.y, 1);
+  }
+  // corridor routes
+  for (const [tx, ty] of [
+    [20, 7],
+    [20, 20],
+    [13, 14],
+    [26, 14],
+    [6, 14],
+    [33, 14],
+  ]) {
+    const c = tileCenter(tx, ty);
+    add(c.x, c.y, 2);
+  }
+  spots.sort((a, b) => a.priority - b.priority);
+  return spots;
+}
+
+export function updateKillerAI(game, k, dt) {
+  if (!k || k.isPlayer || k.status === "dormant") return;
+  const ai = k.ai;
+  const def = game.killerDef;
+
+  if (k.status === "stunned" || k.status === "vaulting") return;
+  if (k.action) return; // action (break/pickup/hook/kick/trap) is resolved by Game
+  if (k.abilityState) return; // lunge is driven by Game
+  if (k.carryingId) ai.state = "carry";
+
+  if (ai.state === "chase") ai.chaseTime = (ai.chaseTime || 0) + dt;
+
+  // ---- perception ----
+  let seen = null;
+  let bestD = Infinity;
+  for (const s of game.survivors) {
+    if (s.status === "sacrificed" || s.status === "escaped" || s.status === "carried" || s.status === "hooked") continue;
+    if (s.inLockerId) continue;
+    if (killerSight(game, k, s)) {
+      const d = dist(k.x, k.y, s.x, s.y);
+      // Avoid repeatedly reacquiring a survivor who was just unhooked when another target is available.
+      const priorityDistance = d + (game.time < (s.recentlyUnhookedUntil || 0) ? 190 : 0);
+      if (priorityDistance < bestD) {
+        bestD = priorityDistance;
+        seen = s;
+      }
+    }
+  }
+  if (seen) {
+    ai.lastKnown = { x: seen.x, y: seen.y, t: game.time };
+    ai.lastSeenAt = game.time;
+    ai.seenTargetId = seen.id;
+  }
+  // remember survivors slipping into lockers in view
+  for (const l of game.lockers) {
+    if (!l.occupantId) continue;
+    const d = dist(k.x, k.y, l.x, l.y);
+    if (d > def.visionRange) continue;
+    if (!hasLOS(game.map, k.x, k.y, l.x, l.y)) continue;
+    let diff = Math.atan2(l.y - k.y, l.x - k.x) - k.facing;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    if (Math.abs(diff) < def.visionHalfAngle || d < 165) {
+      ai.sawLockerId = l.id;
+      ai.sawLockerTimer = game.time + 7;
+    }
+  }
+
+  ai.thinkTimer -= dt;
+  if (ai.thinkTimer <= 0) {
+    ai.thinkTimer = 0.14 + Math.random() * 0.05;
+    think(game, k, seen);
+  }
+  act(game, k, dt, seen);
+}
+
+function think(game, k, seen) {
+  const ai = k.ai;
+  const def = game.killerDef;
+  const time = game.time;
+
+  // ---- Trapper: triggered traps take priority ----
+  if (game.trapAlert && game.trapAlert.t > (ai.lastTrapAlertT || 0)) {
+    ai.lastTrapAlertT = game.trapAlert.t;
+    const sv = game.survivors.find((s) => s.id === game.trapAlert.survivorId);
+    if (sv && sv.status !== "sacrificed" && sv.status !== "escaped" && sv.status !== "carried" && sv.status !== "hooked") {
+      ai.targetId = sv.id;
+      ai.lastKnown = { x: sv.x, y: sv.y, t: time };
+      ai.lastSeenAt = time;
+      ai.state = "chase";
+      ai.chaseTime = 0;
+      ai.stateTimer = 0;
+      return;
+    }
+  }
+
+  // ---- Noise clues (sound range limited) ----
+  const hearRange = def.soundRange * ((k.mods && k.mods.clueRange) || 1);
+  let newestNoise = null;
+  for (let i = game.noiseEvents.length - 1; i >= 0; i--) {
+    const n = game.noiseEvents[i];
+    if (n.t <= (ai.noiseSeenT || 0)) break;
+    if (dist(k.x, k.y, n.x, n.y) <= hearRange) {
+      newestNoise = n;
+      break;
+    }
+  }
+  ai.noiseSeenT = time;
+  if (newestNoise && ai.state !== "chase" && ai.state !== "carry" && ai.state !== "pickup") {
+    ai.investigatePos = { x: newestNoise.x, y: newestNoise.y };
+    ai.investigateUntil = time + (k.type === "stalker" ? 8 : 6);
+    ai.state = "investigate";
+    ai.path = null;
+    ai.pathTimer = 0;
+  }
+
+  // ---- Carry state ----
+  if (k.carryingId) {
+    ai.state = "carry";
+    return;
+  }
+
+  // ---- Validate chase target ----
+  let target = ai.targetId ? game.survivors.find((s) => s.id === ai.targetId) : null;
+  if (target && (target.status === "sacrificed" || target.status === "escaped" || target.status === "hooked" || target.status === "carried")) {
+    target = null;
+    ai.targetId = null;
+    if (ai.state === "chase" || ai.state === "pickup") ai.state = "patrol";
+  }
+
+  // ---- Pick up a downed target ----
+  if (ai.state === "chase" && target && target.status === "downed") {
+    ai.state = "pickup";
+  }
+
+  // ---- Acquire a new chase ----
+  if (ai.state !== "chase" && ai.state !== "pickup" && ai.state !== "carry" && seen) {
+    ai.state = "chase";
+    ai.targetId = seen.id;
+    ai.chaseTime = 0;
+    ai.lastSeenAt = time;
+    ai.targetSeenAt = time;
+    ai.lastKnown = { x: seen.x, y: seen.y, t: time };
+    ai.lockerSearchId = null;
+    return;
+  }
+
+  if (ai.state === "chase" && target) {
+    // If a recently rescued target is still protected, switch to another visible survivor.
+    if (time < (target.recentlyUnhookedUntil || 0) && seen && seen.id !== target.id && time >= (seen.recentlyUnhookedUntil || 0)) {
+      ai.targetId = seen.id;
+      ai.chaseTime = 0;
+      ai.lastSeenAt = time;
+      ai.targetSeenAt = time;
+      ai.lastKnown = { x: seen.x, y: seen.y, t: time };
+      return;
+    }
+    // Locker entry spotted → search the locker
+    if (target.inLockerId && ai.sawLockerId) {
+      const l = game.lockers.find((lk) => lk.id === ai.sawLockerId);
+      if (l && l.occupantId === target.id) {
+        ai.state = "search";
+        ai.lastKnown = { x: l.x, y: l.y, t: time };
+        ai.lockerSearchId = l.id;
+        ai.searchTimer = def.ai.searchTime + 2;
+        return;
+      }
+    }
+    const visible = seen && seen.id === target.id;
+    if (visible) {
+      ai.lastSeenAt = time;
+      ai.targetSeenAt = time;
+    }
+    // Abandon a bad chase (no hit for too long)
+    if ((ai.chaseTime || 0) > def.ai.abandonChaseTime && time - (ai.lastHitAt || 0) > def.ai.abandonChaseTime) {
+      if (seen && seen.id !== target.id) {
+        ai.targetId = seen.id;
+        ai.chaseTime = 0;
+        ai.lastSeenAt = time;
+        ai.targetSeenAt = time;
+      } else {
+        ai.state = "search";
+        ai.searchTimer = def.ai.searchTime;
+        ai.targetId = null;
+        ai.lockerSearchId = null;
+      }
+      return;
+    }
+    if (!visible && time - (ai.targetSeenAt || 0) > 2.0) {
+      ai.state = "search";
+      ai.searchTimer = def.ai.searchTime;
+      ai.lockerSearchId = null;
+      return;
+    }
+    if (target.status === "downed") {
+      ai.state = "pickup";
+    }
+    return;
+  }
+
+  // ---- Search a locker we saw someone enter ----
+  if (ai.sawLockerId && time < (ai.sawLockerTimer || 0)) {
+    const l = game.lockers.find((lk) => lk.id === ai.sawLockerId);
+    if (l && l.occupantId) {
+      ai.state = "search";
+      ai.lastKnown = { x: l.x, y: l.y, t: time };
+      ai.lockerSearchId = l.id;
+      ai.searchTimer = def.ai.searchTime + 2;
+      return;
+    }
+    ai.sawLockerId = null;
+  }
+
+  // ---- Pickup state without a target ----
+  if (ai.state === "pickup") {
+    if (!target || target.status !== "downed") {
+      ai.state = "patrol";
+      ai.targetId = null;
+    }
+    return;
+  }
+
+  // ---- Search: go to last known position ----
+  if (ai.state === "search") {
+    if (!ai.lastKnown && !ai.lockerSearchId) {
+      ai.state = "patrol";
+    }
+    return;
+  }
+
+  // ---- Investigate: go check a noise ----
+  if (ai.state === "investigate") {
+    if (!ai.investigatePos || time > ai.investigateUntil) {
+      ai.state = "patrol";
+    }
+    return;
+  }
+
+  // ---- Patrol ----
+  ai.state = "patrol";
+}
+
+function act(game, k, dt, seen) {
+  const ai = k.ai;
+  const def = game.killerDef;
+  const time = game.time;
+  const mods = k.mods || game.emptyMods;
+  const speed = k.speed * (ai.state === "chase" ? (mods.chaseSpeed || 1) : 1);
+
+  if (ai.state === "chase" || ai.state === "pickup") {
+    const target = game.survivors.find((s) => s.id === ai.targetId);
+    if (!target) {
+      ai.state = "patrol";
+      return;
+    }
+    if (target.status === "downed") {
+      const d = dist(k.x, k.y, target.x, target.y);
+      if (d < 30 && k.attack.phase === "ready") {
+        game.startKillerAction(k, "pickup", { survivorId: target.id });
+        return;
+      }
+      if (checkPalletBlock(game, k, target)) return;
+      moveToward(game, k, target.x, target.y, speed, dt, true);
+      return;
+    }
+    if (target.inLockerId || target.status !== "healthy" && target.status !== "injured") {
+      ai.state = "search";
+      ai.searchTimer = def.ai.searchTime;
+      return;
+    }
+    const visible = seen && seen.id === target.id;
+    const d = dist(k.x, k.y, target.x, target.y);
+
+    // Strike when in range
+    if (visible && d < def.attackRange + 8 && k.attack.phase === "ready" && k.attack.cooldown <= 0) {
+      k.facing = Math.atan2(target.y - k.y, target.x - k.x);
+      game.startKillerAttack(k);
+      return;
+    }
+
+    // Abilities in chase
+    if (k.type === "stalker" && k.abilityCooldown <= 0 && !k.abilityState && visible && d > 68 && d < 155 && hasLOS(game.map, k.x, k.y, target.x, target.y)) {
+      k.facing = Math.atan2(target.y - k.y, target.x - k.x);
+      game.startLunge(k);
+      return;
+    }
+    if (k.type === "infector" && k.abilityCooldown <= 0 && visible && d > 105 && d < 330 && target.infection < 100 && hasLOS(game.map, k.x, k.y, target.x, target.y)) {
+      k.facing = Math.atan2(target.y - k.y, target.x - k.x);
+      game.shootSpores(k);
+      return;
+    }
+    if (k.type === "trapper" && k.trapsLeft > 0 && k.abilityCooldown <= 0 && d > 120 && d < 230 && time > (ai.trapChaseAt || 0)) {
+      if (nearUnplacedSpot(k, k.x, k.y, 42)) {
+        game.startKillerAction(k, "place_trap", {});
+        ai.trapChaseAt = time + 7;
+        return;
+      }
+    }
+
+    // Obstacles: break a dropped pallet between us and the target, vault a window
+    if (checkPalletBlock(game, k, target)) return;
+    if (checkWindowVault(game, k, target)) return;
+
+    // Movement with route prediction when the target is visible
+    if (visible && hasLOS(game.map, k.x, k.y, target.x, target.y)) {
+      const px = target.x + (target.vx || 0) * 0.26;
+      const py = target.y + (target.vy || 0) * 0.26;
+      const ang = Math.atan2(py - k.y, px - k.x);
+      k.facing = ang;
+      game.moveEntity(k, Math.cos(ang) * speed, Math.sin(ang) * speed, dt);
+    } else {
+      moveToward(game, k, target.x, target.y, speed, dt, false);
+    }
+    return;
+  }
+
+  if (ai.state === "carry") {
+    const s = game.survivors.find((sv) => sv.id === k.carryingId);
+    if (!s) {
+      ai.state = "patrol";
+      return;
+    }
+    const hook = findBestHook(game, k);
+    if (!hook) {
+      ai.state = "patrol";
+      return;
+    }
+    const d = dist(k.x, k.y, hook.x, hook.y);
+    if (d < 42) {
+      game.startKillerAction(k, "hook", { hookId: hook.id, survivorId: s.id });
+      return;
+    }
+    if (checkPalletBlock(game, k, hook)) return;
+    moveToward(game, k, hook.x, hook.y, speed * def.carryingSpeedMult * (mods.carrySpeedMult || 1), dt, false);
+    return;
+  }
+
+  if (ai.state === "search") {
+    ai.searchTimer -= dt;
+    const locker = ai.lockerSearchId ? game.lockers.find((l) => l.id === ai.lockerSearchId) : null;
+    const tgt = locker || ai.lastKnown;
+    if (tgt) {
+      const d = dist(k.x, k.y, tgt.x, tgt.y);
+      if (d < 38) {
+        if (locker && locker.occupantId) {
+          game.startKillerAction(k, "open_locker", { lockerId: locker.id });
+          ai.lockerSearchId = null;
+          ai.state = "patrol";
+          return;
+        }
+        // sweep around the spot
+        k.facing += dt * 1.7;
+        if (ai.searchTimer <= 0) {
+          ai.state = "patrol";
+          ai.lastKnown = null;
+          ai.lockerSearchId = null;
+        }
+        return;
+      }
+      moveToward(game, k, tgt.x, tgt.y, speed, dt, false);
+      if (ai.searchTimer <= 0) {
+        ai.state = "patrol";
+        ai.lastKnown = null;
+        ai.lockerSearchId = null;
+      }
+      return;
+    }
+    ai.state = "patrol";
+    return;
+  }
+
+  if (ai.state === "investigate") {
+    const tgt = ai.investigatePos;
+    if (!tgt || time > ai.investigateUntil) {
+      ai.state = "patrol";
+      return;
+    }
+    const d = dist(k.x, k.y, tgt.x, tgt.y);
+    if (d < 34) {
+      // look around then resume patrol
+      k.facing += dt * 1.5;
+      ai.investigateUntil = Math.min(ai.investigateUntil, time + 0.9);
+      return;
+    }
+    moveToward(game, k, tgt.x, tgt.y, speed, dt, false);
+    return;
+  }
+
+  // ---- Patrol ----
+  const target = choosePatrolTarget(game, k);
+  if (!target) return;
+  const d = dist(k.x, k.y, target.x, target.y);
+
+  if (target.type === "trapspot") {
+    if (d < 30) {
+      if (k.trapsLeft > 0 && k.abilityCooldown <= 0 && k.attack.phase === "ready") {
+        game.startKillerAction(k, "place_trap", {});
+        return;
+      }
+      // no traps left or on cooldown: move on
+      k.facing += dt * 0.8;
+      return;
+    }
+  } else if (d < 40) {
+    // reached patrol point — scan briefly
+    k.facing += dt * 1.1;
+    ai.stateTimer = (ai.stateTimer || 0) - dt;
+    if (ai.stateTimer <= 0) {
+      ai.patrolIndex = ((ai.patrolIndex || 0) + 1) % Math.max(1, game.generators.length);
+      ai.stateTimer = 1.1;
+      ai.path = null;
+      ai.pathTimer = 0;
+    }
+    return;
+  }
+  moveToward(game, k, target.x, target.y, speed, dt, false);
+}
+
+function choosePatrolTarget(game, k) {
+  const ai = k.ai;
+  const def = game.killerDef;
+
+  // Trapper: prioritize placing traps at strategic spots
+  if (k.type === "trapper" && k.trapsLeft > 0 && ai.trapSpots) {
+    let best = null;
+    let bestD = Infinity;
+    for (const sp of ai.trapSpots) {
+      if (sp.placed) continue;
+      const d = dist(k.x, k.y, sp.x, sp.y);
+      // slight priority weighting: generators first, then pallets/windows, then routes
+      const w = d + sp.priority * 90;
+      if (w < bestD) {
+        bestD = w;
+        best = sp;
+      }
+    }
+    if (best) return { type: "trapspot", x: best.x, y: best.y };
+  }
+
+  // Endgame: watch the exit gates
+  if (game.gensDone >= 5) {
+    const gates = game.gates;
+    const g = gates[(ai.patrolIndex || 0) % gates.length];
+    if (g) {
+      const x = g.side === "left" ? 70 : WORLD_W - 70;
+      return { type: "gate", x, y: g.y };
+    }
+  }
+
+  // Generators
+  const incomplete = game.generators.filter((g) => !g.repaired);
+  const list = incomplete.length > 0 ? incomplete : game.generators;
+  if (list.length === 0) return null;
+  const idx = (ai.patrolIndex || 0) % list.length;
+  const g = list[idx];
+  return { type: "gen", x: g.x, y: g.y };
+}
+
+function moveToward(game, k, tx, ty, speed, dt, direct) {
+  const ai = k.ai;
+  const opts = game.getPathOpts();
+  const d = dist(k.x, k.y, tx, ty);
+  if (d < 4) {
+    k.vx = 0;
+    k.vy = 0;
+    return;
+  }
+  const canDirect = direct || pathClear(game.map, k.x, k.y, tx, ty, opts);
+  if (canDirect) {
+    const ang = Math.atan2(ty - k.y, tx - k.x);
+    k.facing = ang;
+    game.moveEntity(k, Math.cos(ang) * speed, Math.sin(ang) * speed, dt);
+    return;
+  }
+  ai.pathTimer = (ai.pathTimer || 0) - dt;
+  const targetChanged = !k.pathTarget || dist(k.pathTarget.x, k.pathTarget.y, tx, ty) > 26;
+  if (ai.pathTimer <= 0 || targetChanged || !k.path) {
+    setPath(k, game.map, tx, ty, opts);
+    ai.pathTimer = 0.55 + Math.random() * 0.2;
+  }
+  const v = followPath(k, speed, dt, game.map, opts);
+  if (v.arrived) {
+    k.vx = 0;
+    k.vy = 0;
+    return;
+  }
+  if (v.x !== 0 || v.y !== 0) {
+    if (v.dirX !== undefined) k.facing = Math.atan2(v.dirY, v.dirX);
+    game.moveEntity(k, v.x, v.y, dt);
+  } else {
+    const dx = tx - k.x;
+    const dy = ty - k.y;
+    const l = Math.hypot(dx, dy) || 1;
+    k.facing = Math.atan2(dy, dx);
+    game.moveEntity(k, (dx / l) * speed, (dy / l) * speed, dt);
+  }
+}
+
+function checkPalletBlock(game, k, target) {
+  for (const p of game.pallets) {
+    if (p.state !== "down") continue;
+    if (dist(k.x, k.y, p.x, p.y) > 46) continue;
+    if (dist(k.x, k.y, target.x, target.y) > 190) continue;
+    let opposite;
+    if (p.dir === "h") opposite = (k.y - p.y) * (target.y - p.y) < 0;
+    else opposite = (k.x - p.x) * (target.x - p.x) < 0;
+    if (!opposite) continue;
+    if (k.attack.phase !== "ready" || k.abilityState) return false;
+    game.startKillerAction(k, "break_pallet", { palletId: p.id });
+    return true;
+  }
+  return false;
+}
+
+function checkWindowVault(game, k, target) {
+  if (k.attack.phase !== "ready") return false;
+  for (const w of game.windows) {
+    if (dist(k.x, k.y, w.x, w.y) > 42) continue;
+    const opposite = (k.x - w.x) * (target.x - w.x) < 0;
+    if (!opposite) continue;
+    if (dist(k.x, k.y, target.x, target.y) > 150) continue;
+    if (startVault(game, k, "window", w)) return true;
+  }
+  return false;
+}
+
+function nearUnplacedSpot(k, x, y, r) {
+  if (!k.ai.trapSpots) return false;
+  for (const sp of k.ai.trapSpots) {
+    if (!sp.placed && dist(x, y, sp.x, sp.y) <= r) return sp;
+  }
+  return false;
+}
+
+function findBestHook(game, k) {
+  let best = null;
+  let bestD = Infinity;
+  for (const h of game.hooks) {
+    if (h.survivorId) continue;
+    if (game.time < h.cooldownUntil) continue;
+    const d = dist(k.x, k.y, h.x, h.y);
+    if (d < bestD) {
+      bestD = d;
+      best = h;
+    }
+  }
+  return best;
+}

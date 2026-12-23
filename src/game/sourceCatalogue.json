@@ -1,0 +1,618 @@
+{
+  "PERKS": [
+    {
+      "id": "ghost_walker",
+      "icon": "👻",
+      "name": "Ghost Walker",
+      "desc": "No footsteps while crouching. Infector cannot hear you when crouched.",
+      "tag": "stealth",
+      "unlock": 1
+    },
+    {
+      "id": "shadow_meld",
+      "icon": "🌑",
+      "name": "Shadow Meld",
+      "desc": "Crouch speed 50% faster. Blend into darkness faster.",
+      "tag": "stealth",
+      "unlock": 3
+    },
+    {
+      "id": "urban_evader",
+      "icon": "🚶",
+      "name": "Urban Evader",
+      "desc": "Walking makes no sound. Infector gets no audio cues from walking.",
+      "tag": "stealth",
+      "unlock": 8
+    },
+    {
+      "id": "adrenaline_rush",
+      "icon": "💨",
+      "name": "Adrenaline Rush",
+      "desc": "When exit gates power on, instantly heal one health state and gain 150% speed for 5s.",
+      "tag": "speed",
+      "unlock": 1
+    },
+    {
+      "id": "marathoner",
+      "icon": "🏃",
+      "name": "Marathoner",
+      "desc": "Move 8% faster whenever you are outside the Infector's terror radius.",
+      "tag": "speed",
+      "unlock": 5
+    },
+    {
+      "id": "sprint_burst",
+      "icon": "⚡",
+      "name": "Sprint Burst",
+      "desc": "The moment a chase begins, sprint at 150% speed for 3s. 40s cooldown.",
+      "tag": "speed",
+      "unlock": 7
+    },
+    {
+      "id": "lithe",
+      "icon": "🤸",
+      "name": "Lithe",
+      "desc": "After vaulting a window, sprint at 150% speed for 3s. 40s cooldown.",
+      "tag": "speed",
+      "unlock": 2
+    },
+    {
+      "id": "steady_hands",
+      "icon": "🎯",
+      "name": "Steady Hands",
+      "desc": "Skill check zones are 40% larger.",
+      "tag": "skill",
+      "unlock": 1
+    },
+    {
+      "id": "perfect_focus",
+      "icon": "🔮",
+      "name": "Perfect Focus",
+      "desc": "Bonus (gold) skill check zones are 50% bigger.",
+      "tag": "skill",
+      "unlock": 4
+    },
+    {
+      "id": "technician",
+      "icon": "🔧",
+      "name": "Technician",
+      "desc": "Failed skill checks make no noise. Infector is not alerted.",
+      "tag": "skill",
+      "unlock": 6
+    },
+    {
+      "id": "all_or_nothing",
+      "icon": "🎲",
+      "name": "All Or Nothing",
+      "desc": "Skill check success and bonus zones are 20% larger.",
+      "tag": "skill",
+      "unlock": 8
+    },
+    {
+      "id": "hyperfocus",
+      "icon": "🎓",
+      "name": "Hyperfocus",
+      "desc": "Landing a bonus (gold) skill check grants 5 extra progress on top of the normal gain.",
+      "tag": "skill",
+      "unlock": 9
+    },
+    {
+      "id": "iron_skin",
+      "icon": "🛡️",
+      "name": "Iron Skin",
+      "desc": "Survive one extra hit. Healthy → Injured → Injured → Downed (3 hits to down).",
+      "tag": "defense",
+      "unlock": 2
+    },
+    {
+      "id": "last_stand",
+      "icon": "🦵",
+      "name": "Last Stand",
+      "desc": "When downed, crawl 60% faster. Harder for Infector to pick up.",
+      "tag": "defense",
+      "unlock": 4
+    },
+    {
+      "id": "dead_hard",
+      "icon": "💀",
+      "name": "Dead Hard",
+      "desc": "Press F while sprinting to dodge — invincible for 0.5s. 30s cooldown.",
+      "tag": "defense",
+      "unlock": 10
+    },
+    {
+      "id": "balanced_landing",
+      "icon": "🪶",
+      "name": "Balanced Landing",
+      "desc": "Vault windows 20% faster, landing on your feet every time.",
+      "tag": "defense",
+      "unlock": 5
+    },
+    {
+      "id": "self_medicate",
+      "icon": "🧴",
+      "name": "Self Medicate",
+      "desc": "Press E to heal from Injured to Healthy. 8s channel. Once per match.",
+      "tag": "recovery",
+      "unlock": 1
+    },
+    {
+      "id": "field_medic",
+      "icon": "⚕️",
+      "name": "Field Medic",
+      "desc": "Self Medicate channels 50% faster. Start with a medkit.",
+      "tag": "recovery",
+      "unlock": 3
+    },
+    {
+      "id": "second_wind",
+      "icon": "💉",
+      "name": "Second Wind",
+      "desc": "After being unhooked, gradually recover one health state over 10 seconds.",
+      "tag": "recovery",
+      "unlock": 8
+    },
+    {
+      "id": "sixth_sense",
+      "icon": "🧠",
+      "name": "Sixth Sense",
+      "desc": "See Infector direction as a red arrow when in terror radius.",
+      "tag": "awareness",
+      "unlock": 1
+    },
+    {
+      "id": "windows_opp",
+      "icon": "🪟",
+      "name": "Windows of Opportunity",
+      "desc": "See all pallets and windows highlighted through walls.",
+      "tag": "awareness",
+      "unlock": 5
+    },
+    {
+      "id": "empathy",
+      "icon": "💗",
+      "name": "Empathy",
+      "desc": "See a pulsing highlight around any generator that has been started on the minimap.",
+      "tag": "awareness",
+      "unlock": 1
+    },
+    {
+      "id": "spine_chill",
+      "icon": "❄️",
+      "name": "Spine Chill",
+      "desc": "Feel an early warning pulse when the Infector is nearby, even before you enter their terror radius.",
+      "tag": "awareness",
+      "unlock": 3
+    },
+    {
+      "id": "shadowborn",
+      "icon": "🌒",
+      "name": "Shadowborn",
+      "desc": "Your vision radius is 30% larger, helping you see danger coming from further away.",
+      "tag": "awareness",
+      "unlock": 7
+    },
+    {
+      "id": "saboteur",
+      "icon": "🔨",
+      "name": "Saboteur",
+      "desc": "While injured, the time before your next hook-stage progression is increased by 50%.",
+      "tag": "utility",
+      "unlock": 4
+    },
+    {
+      "id": "wiretap",
+      "icon": "📡",
+      "name": "Wiretap",
+      "desc": "Completing a generator reveals the Infector's position for 4s.",
+      "tag": "utility",
+      "unlock": 7
+    },
+    {
+      "id": "glass_cannon",
+      "icon": "💥",
+      "name": "Glass Cannon",
+      "desc": "All actions 50% faster, but you go down in 1 hit from Healthy.",
+      "tag": "risk",
+      "unlock": 6
+    },
+    {
+      "id": "blood_pact",
+      "icon": "🩸",
+      "name": "Blood Pact",
+      "desc": "When Injured, move 15% faster. Bleeding leaves no trail.",
+      "tag": "risk",
+      "unlock": 9
+    },
+    {
+      "id": "kindred",
+      "icon": "🔗",
+      "name": "Kindred",
+      "desc": "See the Infector's aura through walls whenever they're within a short range of you.",
+      "tag": "team",
+      "unlock": 2
+    },
+    {
+      "id": "borrowed_time",
+      "icon": "⏰",
+      "name": "Borrowed Time",
+      "desc": "After being unhooked, gain 5 seconds of hit protection.",
+      "tag": "team",
+      "unlock": 5
+    },
+    {
+      "id": "wells_make_it",
+      "icon": "🤝",
+      "name": "We'll Make It",
+      "desc": "After unhooking another survivor, heal other survivors 2x faster for 10 seconds.",
+      "tag": "team",
+      "unlock": 6
+    },
+    {
+      "id": "hope",
+      "icon": "✨",
+      "name": "Hope",
+      "desc": "When exit gates are powered, gain 7% movement speed.",
+      "tag": "escape",
+      "unlock": 3
+    },
+    {
+      "id": "wake_up",
+      "icon": "🚪",
+      "name": "Wake Up",
+      "desc": "Exit gates open 50% faster. See gate locations when powered.",
+      "tag": "escape",
+      "unlock": 6
+    },
+    {
+      "id": "quiet_step",
+      "icon": "🐾",
+      "name": "Quiet Step",
+      "desc": "Leave no blood trail while crouching and Injured.",
+      "tag": "stealth",
+      "unlock": 2
+    },
+    {
+      "id": "low_profile",
+      "icon": "🙈",
+      "name": "Low Profile",
+      "desc": "Running footsteps alert the Infector from 25% less distance.",
+      "tag": "stealth",
+      "unlock": 6
+    },
+    {
+      "id": "overcome",
+      "icon": "🌀",
+      "name": "Overcome",
+      "desc": "After stunning the Infector with a pallet, move 20% faster for 4s.",
+      "tag": "speed",
+      "unlock": 4
+    },
+    {
+      "id": "fixated",
+      "icon": "👣",
+      "name": "Fixated",
+      "desc": "Move 5% faster at all times.",
+      "tag": "speed",
+      "unlock": 9
+    },
+    {
+      "id": "nimble_fingers",
+      "icon": "🖐️",
+      "name": "Nimble Fingers",
+      "desc": "Skill check needles move 15% slower.",
+      "tag": "skill",
+      "unlock": 3
+    },
+    {
+      "id": "streetwise",
+      "icon": "🃏",
+      "name": "Streetwise",
+      "desc": "Good (green) skill checks grant +2 extra repair progress.",
+      "tag": "skill",
+      "unlock": 7
+    },
+    {
+      "id": "unbreakable",
+      "icon": "💪",
+      "name": "Unbreakable",
+      "desc": "Recover from Downed to Injured on your own after crawling for 20s. Once per match.",
+      "tag": "defense",
+      "unlock": 6
+    },
+    {
+      "id": "resilience",
+      "icon": "📐",
+      "name": "Resilience",
+      "desc": "Repair speed is 6% faster while you are Injured.",
+      "tag": "defense",
+      "unlock": 3
+    },
+    {
+      "id": "deliverance",
+      "icon": "🕊️",
+      "name": "Deliverance",
+      "desc": "Your first unhook interaction each match is 40% faster.",
+      "tag": "recovery",
+      "unlock": 5
+    },
+    {
+      "id": "botany_knowledge",
+      "icon": "🌿",
+      "name": "Botany Knowledge",
+      "desc": "Self Medicate can be used twice per match instead of once.",
+      "tag": "recovery",
+      "unlock": 7
+    },
+    {
+      "id": "clairvoyance",
+      "icon": "🔍",
+      "name": "Clairvoyance",
+      "desc": "The generator nearest the Infector pulses on your minimap.",
+      "tag": "awareness",
+      "unlock": 4
+    },
+    {
+      "id": "hyperaware",
+      "icon": "🔭",
+      "name": "Hyperaware",
+      "desc": "Your vision radius is 15% larger while Injured or worse.",
+      "tag": "awareness",
+      "unlock": 2
+    },
+    {
+      "id": "built_different",
+      "icon": "🪛",
+      "name": "Built Different",
+      "desc": "Vault windows 15% faster.",
+      "tag": "utility",
+      "unlock": 3
+    },
+    {
+      "id": "made_for_this",
+      "icon": "⭐",
+      "name": "Made For This",
+      "desc": "Permanently repair and self-heal 4% faster.",
+      "tag": "utility",
+      "unlock": 1
+    },
+    {
+      "id": "no_mither",
+      "icon": "🥀",
+      "name": "No Mither",
+      "desc": "Start the match Injured, but gain 10% movement speed and always see the Infector's aura within 20 tiles.",
+      "tag": "risk",
+      "unlock": 8
+    },
+    {
+      "id": "high_stakes",
+      "icon": "🎰",
+      "name": "High Stakes",
+      "desc": "A gold skill check grants 3 additional generator progress; a missed skill check causes 3% more generator regression.",
+      "tag": "risk",
+      "unlock": 10
+    },
+    {
+      "id": "buckle_up",
+      "icon": "🔓",
+      "name": "Buckle Up",
+      "desc": "After recovering from Downed on your own, gain 3s of invincibility.",
+      "tag": "team",
+      "unlock": 6
+    },
+    {
+      "id": "safety_net",
+      "icon": "🕸️",
+      "name": "Safety Net",
+      "desc": "Your second hook stage each match lasts 20% longer before progressing.",
+      "tag": "team",
+      "unlock": 4
+    },
+    {
+      "id": "fast_track",
+      "icon": "🏁",
+      "name": "Fast Track",
+      "desc": "Opening a powered exit gate is 20% faster. Stacks with Wake Up.",
+      "tag": "escape",
+      "unlock": 5
+    },
+    {
+      "id": "safe_harbor",
+      "icon": "⚓",
+      "name": "Safe Harbor",
+      "desc": "While exit gates are powered, your hook-stage timer pauses.",
+      "tag": "escape",
+      "unlock": 9
+    }
+  ],
+  "KILLER_PERKS": [
+    {
+      "id": "hex_ruin",
+      "name": "Hex: Ruin",
+      "desc": "Skill check misses lose 30% more progress."
+    },
+    {
+      "id": "hex_noed",
+      "name": "Hex: NOED",
+      "desc": "When all gens done, hunter speed +40%."
+    },
+    {
+      "id": "overwhelming",
+      "name": "Overwhelming Presence",
+      "desc": "Skill check zones 35% smaller."
+    },
+    {
+      "id": "unnerving",
+      "name": "Unnerving Presence",
+      "desc": "Skill check needle 40% faster."
+    },
+    {
+      "id": "thanatophobia",
+      "name": "Thanatophobia",
+      "desc": "Each SC miss gives hunter +10% speed for 10s."
+    },
+    {
+      "id": "nurses_calling",
+      "name": "Nurse's Calling",
+      "desc": "Hunter tracks faster while you heal."
+    },
+    {
+      "id": "play_food",
+      "name": "Play With Your Food",
+      "desc": "Hunter speed +8% per completed generator."
+    },
+    {
+      "id": "fire_up",
+      "name": "Fire Up",
+      "desc": "Each completed gen makes hunter 12% faster."
+    },
+    {
+      "id": "hex_devour",
+      "name": "Hex: Devour Hope",
+      "desc": "Each time a survivor is hooked, gain 8% movement speed, up to 40%."
+    },
+    {
+      "id": "corrupt",
+      "name": "Corrupt Intervention",
+      "desc": "First 30s, 2 generators are blocked."
+    },
+    {
+      "id": "save_best",
+      "name": "Save the Best for Last",
+      "desc": "Each successful SC reduces zone by 5% (stacks 8x)."
+    },
+    {
+      "id": "merciless_storm",
+      "name": "Merciless Storm",
+      "desc": "Actions trigger 3 rapid SCs in a row — miss any and progress resets."
+    },
+    {
+      "id": "rancor",
+      "name": "Rancor",
+      "desc": "When all gens done, hunter sees you through walls."
+    },
+    {
+      "id": "gearhead",
+      "name": "Gearhead",
+      "desc": "When hunter hits you, all action progress resets."
+    },
+    {
+      "id": "lockdown",
+      "name": "Lockdown",
+      "desc": "The hunter periodically Seals generators, pallets and windows, making them unusable until the Seal fades."
+    },
+    {
+      "id": "iron_grip",
+      "name": "Iron Grip",
+      "desc": "Each time you hook a survivor, their rescue and recovery actions are 5% slower, stacking up to 5 times."
+    },
+    {
+      "id": "chain_hunt",
+      "name": "Chain Hunt",
+      "desc": "While a survivor is hooked, their aura is revealed to the killer every 20 seconds."
+    },
+    {
+      "id": "no_way_out",
+      "name": "No Way Out",
+      "desc": "Opening an exit gate takes 60% longer."
+    }
+  ],
+  "ADDONS": [
+    {
+      "id": "scraps_wire",
+      "name": "Scraps of Wire",
+      "desc": "Skill check bonus zones 50% larger.",
+      "rarity": "COMMON"
+    },
+    {
+      "id": "clean_cloth",
+      "name": "Clean Cloth",
+      "desc": "Start each match with a medkit.",
+      "rarity": "COMMON"
+    },
+    {
+      "id": "rusted_key",
+      "name": "Rusted Key",
+      "desc": "First gen you start each match begins at 25% progress.",
+      "rarity": "RARE"
+    },
+    {
+      "id": "map_fragment",
+      "name": "Map Fragment",
+      "desc": "Reveals every totem and locker on the minimap.",
+      "rarity": "RARE"
+    },
+    {
+      "id": "styptic",
+      "name": "Styptic Agent",
+      "desc": "Completing a self-heal grants 10 seconds of hit protection.",
+      "rarity": "UNCOMMON"
+    },
+    {
+      "id": "gauze",
+      "name": "Gauze Roll",
+      "desc": "Self-heal completes 3s faster.",
+      "rarity": "COMMON"
+    },
+    {
+      "id": "syringe",
+      "name": "Emergency Syringe",
+      "desc": "First self-heal each match is instant.",
+      "rarity": "RARE"
+    },
+    {
+      "id": "spring_insert",
+      "name": "Spring Insert",
+      "desc": "Sprint Burst cooldown reduced by 3s.",
+      "rarity": "COMMON"
+    },
+    {
+      "id": "worn_leather",
+      "name": "Worn Leather",
+      "desc": "Base movement speed +10%.",
+      "rarity": "COMMON"
+    },
+    {
+      "id": "lucky_coin",
+      "name": "Lucky Coin",
+      "desc": "15% chance to avoid any hit.",
+      "rarity": "UNCOMMON"
+    },
+    {
+      "id": "cracked_watch",
+      "name": "Cracked Watch",
+      "desc": "Skill check miss progress loss reduced by 5%.",
+      "rarity": "COMMON"
+    },
+    {
+      "id": "polished_lens",
+      "name": "Polished Lens",
+      "desc": "Skill check needle 15% slower.",
+      "rarity": "UNCOMMON"
+    },
+    {
+      "id": "greased_gears",
+      "name": "Greased Gears",
+      "desc": "Good skill checks grant +2 extra repair progress.",
+      "rarity": "UNCOMMON"
+    },
+    {
+      "id": "firecracker",
+      "name": "Firecracker",
+      "desc": "Press G to stun the hunter for 2s. Once per match.",
+      "rarity": "RARE"
+    },
+    {
+      "id": "broken_compass",
+      "name": "Broken Compass",
+      "desc": "Hunter terror radius 15% smaller.",
+      "rarity": "COMMON"
+    },
+    {
+      "id": "stress_pill",
+      "name": "Stress Pill",
+      "desc": "Hook-stage progression is 15% slower.",
+      "rarity": "UNCOMMON"
+    }
+  ]
+}
