@@ -88,5 +88,13 @@ assert.ok(interactions.includes("s.hookAnimationUntil = game.time + 0.85"), "Hoo
 checks.push("Missed Stalker dash recovery", "Infector charge-up and passive regeneration", "Infector channel slowdown", "hook/hatch/generator/dash animations");
 checks.push("Last Resort", "5% self-unhook on both stages", "shared player/AI movement", "Killer attack recovery slow", "50 percent post-hit Haste for 1.8 seconds", "timed side-validated status effects", "killer add-on modifier coverage");
 
+const navigation = await readFile(new URL("../src/game/navigation.js", import.meta.url), "utf8");
+assert.match(navigation, /class MinHeap[\\s\\S]{0,600}new MinHeap\\(\\)/, "Pathfinding must use a binary min-heap rather than a linear open-list scan");
+assert.match(navigation, /const offsets=\\[\\[0,0\\],\\[r,0\\],\\[-r,0\\],\\[0,r\\],\\[0,-r\\]/, "Path smoothing must check the moving character's clearance around the full body");
+assert.match(killerAI.slice(killerAI.indexOf("function moveToward"), killerAI.indexOf("function checkPalletBlock")), /Never replace a failed route|pathFailed/, "Killer AI must stop and replan when no valid route exists");
+assert.doesNotMatch(ai.slice(ai.indexOf("function navigate"), ai.indexOf("function avoidTraps")), /fallback: steer directly|game\\.moveEntity\\(s, av\\.x, av\\.y, dt\\);\\s*}\\s*}/, "Survivor AI must not substitute direct steering for a failed path");
+assert.match(game, /wallRects: \\[\\],/);
+assert.match(game, /const usedPalletLoops = new Set\\(\\)/, "Each authored loop can receive at most one pallet");
+checks.push("Heap-based A* and clearance-aware path smoothing", "No direct-wall path fallback", "Open non-room map generation", "One pallet per loop");
 console.log("PASS: " + checks.length + " perk/gameplay regression checks");
 for (const check of checks) console.log("  ✓ " + check);
