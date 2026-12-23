@@ -34,7 +34,7 @@ auditEffectMap("Killer", killerBlock);
 
 assert.match(game, /includes\("dead_hard"\)[\s\S]{0,240}hitProtectionUntil = this\.time \+ 0\.5/, "Dead Hard must grant its timed hit protection");
 assert.match(game, /deadHardReadyAt = this\.time \+ 30/, "Dead Hard must enforce its cooldown");
-assert.match(ai, /if \(kk\) \{[\s\S]{0,220}head for a standing pallet/, "AI must consider pallets even while the Killer carries a Survivor");
+assert.match(ai, /Use nearby pallets and windows against the killer, including pallet saves while a teammate is carried\.[\s\S]{0,180}if \(kk\)/, "AI must consider pallets even while the Killer carries a Survivor");
 assert.doesNotMatch(ai, /if \(kk && !killer\.carryingId\)/, "Pallet-save logic must not be disabled during a carry");
 assert.match(ai, /crawlTarget[\s\S]{0,1000}navigate\(game, s, crawlTarget\.x, crawlTarget\.y/, "Downed AI must be able to crawl toward a safer pallet/window loop");
 checks.push("Dead Hard timing", "AI pallet saves during carry", "Downed AI loop positioning");
