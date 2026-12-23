@@ -123,8 +123,8 @@ function EffectLines({ description, role = "survivor" }) {
     const color = tone === "good" ? "text-emerald-300" : tone === "bad" ? "text-red-400" : "text-slate-300";
     const label = tone === "good" ? "Positive Effect" : tone === "bad" ? "Negative Effect" : "Effect";
     return <div key={index} className="rounded-lg bg-slate-800/50 px-3 py-2">
-      <span className={\`mb-1 block text-[9px] font-black uppercase tracking-[0.16em] \${color}\`}>• {label}</span>
-      <p className={\`text-sm leading-relaxed \${color}\`}>{line}</p>
+      <span className={"mb-1 block text-[9px] font-black uppercase tracking-[0.16em] " + color}>• {label}</span>
+      <p className={"text-sm leading-relaxed " + color}>{line}</p>
     </div>;
   })}</div>;
 }
