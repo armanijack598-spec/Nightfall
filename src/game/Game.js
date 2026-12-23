@@ -877,7 +877,7 @@ export class Game {
     const trackingHealing = killerMods.trackHealing && this.survivors.some((s) => s.selfHealing || s.healingTargetId);
     const failureHaste = this.time < (this.killer.perkHasteUntil || 0) ? (killerMods.skillFailSpeedBoost || 1) : 1;
     const chaseMultiplier = this.killer.ai?.state === "chase" ? (killerMods.chaseSpeed || 1) : 1;
-    this.killer.speed = this.killerDef.speed * (killerMods.moveSpeedMult || 1) * Math.min(1.8, killerPerkSpeed * (this.powerOn ? (killerMods.endgameSpeed || 1) : 1) * failureHaste * (trackingHealing ? 1.12 : 1) * chaseMultiplier) * (this.killer.attack.phase === "recover" ? 0.42 : 1) * (this.hasStatusEffect(this.killer, "hindered") ? 0.85 : 1) * (this.hasStatusEffect(this.killer, "haste") ? 1.05 : 1);
+    this.killer.speed = this.killerDef.speed * (killerMods.moveSpeedMult || 1) * Math.min(1.8, killerPerkSpeed * (this.powerOn ? (killerMods.endgameSpeed || 1) : 1) * failureHaste * (trackingHealing ? 1.12 : 1) * chaseMultiplier) * (this.killer.attack.phase === "recover" ? 0.42 : 1) * (this.hasStatusEffect(this.killer, "hindered") ? 0.85 : 1) * (this.hasStatusEffect(this.killer, "haste") ? 1.2 : 1) * (this.killerType === "infector" && (this.killer.sporeWindup > 0 || this.sporeStream) ? 0.82 : 1);
     this.killerAuraRange = Math.max(killerMods.auraRange || 0, this.powerOn ? (killerMods.endgameAuraRange || 0) : 0) * (killerMods.auraRangeMult || 1) + (killerMods.auraRangeBonus || 0);
 
     for (const s of this.survivors) {
@@ -1853,6 +1853,7 @@ export class Game {
         if (I.dist(k.x, k.y, s.x, s.y) < (ab.hitRange + 8) * (mods.abilityRangeMult || 1) + s.radius) {
           st.hitSet.add(s.id);
           if (I.applyHit(this, k, s)) {
+            st.didHit = true;
             if (k.ai) {
               k.ai.chaseTime = 0;
               k.ai.lastHitAt = this.time;
@@ -1865,6 +1866,12 @@ export class Game {
         k.abilityState = null;
         k.vx = 0;
         k.vy = 0;
+        if (!st.didHit) {
+          k.attack.phase = "recover";
+          k.attack.timer = 0.9;
+          k.attack.cooldown = 0.9;
+          k.abilityCooldown = Math.max(k.abilityCooldown || 0, 0.9);
+        }
       }
     }
 
@@ -1906,6 +1913,24 @@ export class Game {
           if (s && hook && k.carryingId === s.id && !hook.survivorId) {
             I.hookSurvivor(this, k, s, hook);
             
+          }
+        } else if (a.type === "close_hatch") {
+          if (this.hatch?.open) {
+            this.hatch.open = false;
+            this.hatch.closed = true;
+            this.powerOn = true;
+            for (const gate of this.gates) gate.powered = true;
+            for (const gen of this.generators) {
+              if (!gen.repaired) {
+                gen.blockedPermanently = true;
+                gen.blockedUntil = Infinity;
+                gen.repairingIds.length = 0;
+                gen.regressing = false;
+              }
+            }
+            if (!this.endgameCollapse) this.endgameCollapse = { remaining: 120, duration: 120 };
+            this._opts = null;
+            this.pushMessage("The hatch is sealed. Endgame Collapse has begun!");
           }
         } else if (a.type === "kick_gen") {
           const g = this.generators.find((gg) => gg.id === a.genId);
