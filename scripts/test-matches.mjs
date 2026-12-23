@@ -61,6 +61,7 @@ for (let i = 0; i < MATCHES; i++) {
 }
 
 const totalRuntime = results.reduce((sum, row) => sum + row.runtimeMs, 0);
+const completed = results.filter((row) => row.ended).length;
 const { mkdir, writeFile } = await import("node:fs/promises");
 const reportDir = "reports";
 await mkdir(reportDir, { recursive: true });
@@ -72,13 +73,13 @@ const csvColumns = [
   ["runtimeMs", "Runtime (ms)"],
 ];
 const csvCell = (value) => {
-  const text = String(value ?? "");
-  return /[",\\n\\r]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+  const cell = String(value ?? "");
+  return /[",\n\r]/.test(cell) ? `"${cell.replaceAll('"', '""')}"` : cell;
 };
 const csv = [
   csvColumns.map(([, label]) => csvCell(label)).join(","),
   ...results.map((row) => csvColumns.map(([key]) => csvCell(row[key])).join(",")),
-].join("\\n") + "\\n";
+].join("\n") + "\n";
 await writeFile(`${reportDir}/nightfall-match-metrics.csv`, csv);
 await writeFile(`${reportDir}/nightfall-match-metrics.json`, JSON.stringify({
   generatedAt: new Date().toISOString(),
@@ -87,8 +88,7 @@ await writeFile(`${reportDir}/nightfall-match-metrics.json`, JSON.stringify({
   simulationTimeLimitSeconds: MAX_SECONDS,
   totalRunnerRuntimeMs: totalRuntime,
   results,
-}, null, 2) + "\\n");
-const completed = results.filter((row) => row.ended).length;
+}, null, 2) + "\n");
 const report = [
   "# Nightfall automated match report",
   "",
