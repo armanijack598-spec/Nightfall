@@ -21,7 +21,14 @@ assert.ok(permanentMaps.every((map) =>
   map.metrics?.objectiveSectorCoverage >= 5 &&
   map.metrics?.loopSectorCoverage >= 5 &&
   map.metrics?.averageGeneratorPathDistance > 0 &&
-  map.metrics?.cycleRank > 0
+  map.metrics?.cycleRank > 0 &&
+  map.metrics?.chaseBudgetScore >= 0 &&
+  map.metrics?.chaseResourceSectorCoverage >= 3 &&
+  map.skeleton?.modules.length === map.skeleton.columns * map.skeleton.rows &&
+  map.skeleton.modules.some((module) => module.role === "landmark") &&
+  map.skeleton.modules.some((module) => module.role === "edge") &&
+  map.socketCounts?.pallets >= 6 && map.socketCounts?.windows >= 4 &&
+  map.socketCounts?.generators >= 7 && map.socketCounts?.hooks >= 9
 ), "Permanent maps must pass asymmetrical topology, route-choice, and objective-distribution checks");
 const STEP = 1 / 30;
 const MATCHES = 20;
@@ -51,6 +58,11 @@ for (let i = 0; i < MATCHES; i++) {
   assert.ok(game.layout.mapName, "Every permanent map must have a stable name");
   assert.ok(game.layout.mapMetrics?.objectiveSectorCoverage >= 5, "Objectives must span at least five map sectors");
   assert.ok(game.layout.mapMetrics?.loopSectorCoverage >= 5, "Chase loops must span at least five map sectors");
+  assert.ok(game.layout.mapMetrics?.chaseBudgetScore >= 0, "Every randomized layout must receive a regional chase-resource budget score");
+  assert.ok(game.layout.mapMetrics?.chaseResourceSectorCoverage >= 3, "Pallets and windows must be spread across multiple sectors");
+  assert.equal(game.layout.mapSkeleton?.modules.length, game.layout.mapSkeleton?.columns * game.layout.mapSkeleton?.rows, "Every permanent map must retain its explicit prefab skeleton");
+  assert.ok(game.layout.placementSockets?.pallets?.length >= 6 && game.layout.placementSockets?.windows?.length >= 4, "Prefab maps must expose valid chase-resource placement sockets");
+  assert.ok(game.layout.placementSockets?.generators?.length >= 7 && game.layout.placementSockets?.hooks?.length >= 9, "Prefab maps must expose objective and hook placement sockets");
   assert.equal(game.layout.generators.length, 7, "Every base map must receive seven randomized generators");
   assert.equal(game.layout.hooks.length, 9, "Every base map must receive nine randomized hooks");
   assert.equal(game.layout.lockers.length, 4, "Every base map must receive four randomized lockers");
