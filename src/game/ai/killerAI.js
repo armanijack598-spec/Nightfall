@@ -332,24 +332,39 @@ function act(game, k, dt, seen) {
     }
 
     // Abilities in chase
-    if (k.type === "stalker" && k.abilityCooldown <= 0 && !k.abilityState && visible && d > 68 && d < 155 && hasLOS(game.map, k.x, k.y, target.x, target.y)) {
-      k.facing = Math.atan2(target.y - k.y, target.x - k.x);
+    if (k.type === "stalker" && k.abilityCooldown <= 0 && !k.abilityState && visible &&
+        d > Math.max(68, def.attackRange + 10) &&
+        d < (def.ability.hitRange * 3.8 * (k.mods?.abilityRangeMult || 1)) &&
+        hasLOS(game.map, k.x, k.y, target.x, target.y)) {
+      const lead = Math.min(0.28, d / Math.max(1, k.speed) * 0.35);
+      const aimX = target.x + (target.vx || 0) * lead;
+      const aimY = target.y + (target.vy || 0) * lead;
+      k.facing = Math.atan2(aimY - k.y, aimX - k.x);
       game.startLunge(k);
       return;
     }
-    if (k.type === "infector" && k.abilityCooldown <= 0 && visible && d > 90 && d < 330 && target.infection < 100 && hasLOS(game.map, k.x, k.y, target.x, target.y)) {
-      // Lead moving targets slightly so the narrow spore stream intersects their path.
-      const lead = 0.38;
+    if (k.type === "infector" && k.abilityCooldown <= 0 && visible && d > 76 &&
+        d < ((def.ability.streamRange || 190) * (k.mods?.sporeRangeMult || 1) + 24) &&
+        !target.hasImplant && (target.infection || 0) < 100 &&
+        hasLOS(game.map, k.x, k.y, target.x, target.y)) {
+      // Predict a short time ahead, but never fire beyond the actual stream range.
+      const lead = Math.min(0.42, d / Math.max(1, k.speed) * 0.45);
       const aimX = target.x + (target.vx || 0) * lead;
       const aimY = target.y + (target.vy || 0) * lead;
       k.facing = Math.atan2(aimY - k.y, aimX - k.x);
       game.shootSpores(k);
       return;
     }
-    if (k.type === "trapper" && k.trapsLeft > 0 && k.abilityCooldown <= 0 && d > 120 && d < 230 && time > (ai.trapChaseAt || 0)) {
-      if (nearUnplacedSpot(k, k.x, k.y, 42)) {
+    if (k.type === "trapper" && k.trapsLeft > 0 && k.abilityCooldown <= 0 &&
+        d > 105 && d < 250 && time > (ai.trapChaseAt || 0)) {
+      // Place at a prepared choke point near the Survivor's likely route, not randomly.
+      const spot = (ai.trapSpots || []).filter((sp) => !sp.placed &&
+        dist(k.x, k.y, sp.x, sp.y) < 76 && dist(target.x, target.y, sp.x, sp.y) < 138 &&
+        pathClear(game.map, k.x, k.y, sp.x, sp.y, game.getPathOpts()))
+        .sort((a, b) => dist(k.x, k.y, a.x, a.y) - dist(k.x, k.y, b.x, b.y))[0];
+      if (spot) {
         game.startKillerAction(k, "place_trap", {});
-        ai.trapChaseAt = time + 7;
+        ai.trapChaseAt = time + 5.5;
         return;
       }
     }
