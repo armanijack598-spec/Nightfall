@@ -31,6 +31,17 @@ import { updateKillerAI, initKillerAI } from "./ai/killerAI";
 import { Renderer } from "./render";
 
 const FIXED_STEP = 1 / 60;
+const STATUS_EFFECT_SIDES = {
+  haste: ["survivor", "killer"],
+  exhausted: ["survivor"],
+  oblivious: ["survivor"],
+  hindered: ["survivor", "killer"],
+  exposed: ["survivor"],
+  broken: ["survivor"],
+  mangled: ["survivor"],
+  hemorrhage: ["survivor"],
+};
+
 export class Game {
   constructor({ canvas, config, input, audio, settings, onSnapshot, onEnd }) {
     this.config = config;
