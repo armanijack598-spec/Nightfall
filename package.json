@@ -15,7 +15,8 @@
     "react-dom": "^18.3.1",
     "pathfinding": "^0.4.18",
     "wavefunctioncollapse": "^2.1.0",
-    "yuka": "^0.7.8"
+    "yuka": "^0.7.8",
+    "three": "^0.172.0"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",
