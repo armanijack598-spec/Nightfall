@@ -1253,7 +1253,7 @@ export class Game {
         case "drink_pool":
           if (ctx.obj?.corrupted && this.killerType === "infector") {
             ctx.obj.corrupted = false;
-            k.corruptPurgeUntil = this.time + 45;
+            k.corruptPurgeUntil = this.time + 45 * (k.mods?.sporeCorruptDurationMult || 1);
             this.pushMessage("Corrupt Purge acquired! Your spores can now injure and down Survivors.");
             this.spawnBurst(k.x, k.y, "#fb7185", 14);
           }
