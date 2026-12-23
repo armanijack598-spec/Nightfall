@@ -84,6 +84,16 @@ assert.match(game, /generateArenaLayout/, "Arena layout must be delegated to the
 assert.match(game, /a window is one wall opening/, "Window placement must require a single supported opening");
 assert.match(gameApp, /mode: "survivor", killerType: "trapper", simulationBalance: "survivor_favored"[\s\S]{0,300}mode: "survivor", killerType: "stalker", simulationBalance: "killer_favored"[\s\S]{0,200}mode: "killer", killerType: "stalker"[\s\S]{0,100}mode: "killer", killerType: "trapper"[\s\S]{0,100}mode: "killer", killerType: "infector"/, "Recorder plan must include a survivor win/loss attempt followed by each Killer once");
 assert.match(recorder, /expectedOutcomes = \{ 1: "escaped", 2: "sacrificed" \}/, "Recorder must retry until it has both a survivor win and loss");
+assert.match(game, /isSurvivorInvincible\\(s\\)[\\s\\S]{0,220}godMode[\\s\\S]{0,100}recorderInvincibilityActive/, "Recorder and god mode must share a central invincibility rule");
+assert.match(game, /enforceRecorderInvincibility\\(\\)[\\s\\S]{0,1000}statusEffects = \\{\\}/, "Final safety net must restore status and clear harmful effects");
+assert.match(game, /isSurvivorInvincible\\(survivor\\)\\) continue/, "Spore stream must skip invincible survivors");
+assert.match(game, /isSurvivorInvincible\\(s\\)\\) continue;[\\s\\S]{0,180}implantTimer/, "Infection timer must skip invincible survivors");
+assert.match(game, /sacrificeSurvivor\\(s, k\\)[\\s\\S]{0,100}isSurvivorInvincible/, "All sacrifice paths must respect invincibility");
+assert.match(game, /isSurvivorInvincible\\(s\\) \\|\\| s\\.status !== "hooked"/, "Hook timers must respect invincibility");
+assert.match(game, /isSurvivorInvincible\\(s\\)\\) continue;[\\s\\S]{0,100}s\\.status === "downed"/, "Bleedout must respect invincibility");
+assert.match(game, /if \\(s && !this\\.isSurvivorInvincible\\(s\\)\\)/, "Locker grabs must respect invincibility");
+assert.match(game, /if \\(this\\.isSurvivorInvincible\\(s\\)\\) continue;[\\s\\S]{0,120}t\\.triggered = true/, "Traps must respect invincibility");
+assert.match(interactions, /game\\.isSurvivorInvincible\\?\\.\\(s\\)/, "Shared attack, carry and hook interactions must respect invincibility");
 assert.ok(game.includes("k.sporeWindup < 0.45") && game.includes("const regenRate = k.sporeRecharging ? 12.5 : 8"), "Infector must charge before infecting and passively regenerate unused tank charge");
 assert.ok(game.includes("sporeWindup > 0 || this.sporeStream") && game.includes("? 0.82 : 1"), "Infector must move slower while charging or using Spore Stream");
 assert.ok(render.includes('"CHARGING"') && render.includes('game.killer.action?.type === "close_hatch"') && render.includes('game.killer.action?.type === "kick_gen"') && render.includes('k.action?.type === "hook"'), "Charge-up, hatch, generator-kick and hook animations must be rendered");
