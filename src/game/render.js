@@ -788,22 +788,22 @@ export class Renderer {
   }
 
   _drawSporeProjectiles(ctx, game, inView) {
-    if (!game.sporeProjectiles?.length) return;
-    for (const shot of game.sporeProjectiles) {
-      if (!inView(shot.x, shot.y, 18)) continue;
-      const pulse = 0.72 + Math.sin(game.time * 18 + shot.x) * 0.18;
-      ctx.save();
-      ctx.globalAlpha = pulse;
-      ctx.shadowColor = "#a3e635";
-      ctx.shadowBlur = 14;
-      ctx.fillStyle = "rgba(190,242,100,0.28)";
-      ctx.beginPath(); ctx.arc(shot.x, shot.y, shot.radius + 4, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#d9f99d";
-      ctx.beginPath(); ctx.arc(shot.x, shot.y, shot.radius * 0.58, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = "rgba(217,249,157,0.9)"; ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.arc(shot.x, shot.y, shot.radius + 1, 0, Math.PI * 2); ctx.stroke();
-      ctx.restore();
-    }
+    const stream = game.sporeStream;
+    if (!stream || !inView((stream.x1 + stream.x2) / 2, (stream.y1 + stream.y2) / 2, 360)) return;
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.shadowColor = "#a3e635";
+    ctx.shadowBlur = 18;
+    ctx.strokeStyle = "rgba(163,230,53,0.18)";
+    ctx.lineWidth = stream.width * 2.8;
+    ctx.beginPath(); ctx.moveTo(stream.x1, stream.y1); ctx.lineTo(stream.x2, stream.y2); ctx.stroke();
+    ctx.strokeStyle = "rgba(190,242,100,0.38)";
+    ctx.lineWidth = stream.width * 1.55;
+    ctx.beginPath(); ctx.moveTo(stream.x1, stream.y1); ctx.lineTo(stream.x2, stream.y2); ctx.stroke();
+    ctx.strokeStyle = "rgba(217,249,157,0.82)";
+    ctx.lineWidth = Math.max(5, stream.width * 0.45);
+    ctx.beginPath(); ctx.moveTo(stream.x1, stream.y1); ctx.lineTo(stream.x2, stream.y2); ctx.stroke();
+    ctx.restore();
   }
 
   _drawAlerts(ctx, game) {
