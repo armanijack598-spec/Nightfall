@@ -468,28 +468,6 @@ for (const addon of KILLER_ADDONS) {
     e.sporeDecayDelayMult = e.implantDormancyMult;
     delete e.implantDormancyMult;
   }
-  // Convert legacy general-stat add-ons into modifiers for the Killer's actual power.
-  if (addon.killer === "stalker") {
-    if (e.chaseSpeed !== undefined) e.abilitySpeedMult = e.chaseSpeed;
-    if (e.moveSpeedMult !== undefined) e.abilitySpeedMult = e.moveSpeedMult;
-    if (e.clueRangeMult !== undefined) e.abilityRangeMult = e.clueRangeMult;
-    if (e.auraRangeMult !== undefined) e.abilityRangeMult = e.auraRangeMult;
-    if (e.auraRangeBonus !== undefined) e.abilityRangeMult = 1 + e.auraRangeBonus / 960;
-    if (e.attackCooldown !== undefined) e.abilityCooldownMult = e.attackCooldown;
-    if (e.attackWindupMult !== undefined) e.abilityDurationMult = e.attackWindupMult;
-    if (e.palletBreakSpeed !== undefined) e.abilityDurationMult = e.palletBreakSpeed;
-    if (e.carrySpeedMult !== undefined) e.abilityDurationMult = e.carrySpeedMult;
-  }
-  if (addon.killer === "trapper" && e.clueRangeMult !== undefined) e.trapRadiusMult = e.clueRangeMult;
-  if (addon.killer === "trapper" && e.moveSpeedMult !== undefined) e.trapArmSpeed = e.moveSpeedMult;
-  if (addon.killer === "stalker") {
-    addon.effects = Object.fromEntries(Object.entries(e).filter(([key]) => ["abilityRangeMult", "abilitySpeedMult", "abilityDurationMult", "abilityCooldownMult"].includes(key)));
-  } else if (addon.killer === "trapper") {
-    addon.effects = Object.fromEntries(Object.entries(e).filter(([key]) => ["trapPinBonus", "trapArmSpeed", "trapRadiusMult", "trapPlaceTimeMult", "abilityCooldownMult"].includes(key)));
-  } else if (addon.killer === "infector") {
-    addon.effects = Object.fromEntries(Object.entries(e).filter(([key]) => ["implantTimerMult", "implantMoveMult", "implantActionMult", "implantRemovalTimeMult", "implantDrainMult", "implantAuraRangeBonus", "abilitySpeedMult", "abilityCooldownMult", "sporeInfectionMult", "sporeDecayMult", "sporeDecayDelayMult", "sporeProjectileSpeedMult", "sporeProjectileLifeMult", "sporeRangeMult", "sporeWidthMult", "sporeChargeDrainMult", "sporeRechargeMult", "sporeCorruptDurationMult"].includes(key)));
-  }
-}
 
 function describeKillerAddon(addon) {
   const e = addon.effects || {};
@@ -542,11 +520,13 @@ const PERK_ICON_GLYPHS = Array.from(new Set(Array.from("✦✧❖◆◇⬟⬢◈
 
 function normalizeEffectBullets(item) {
   if (!item?.description) return;
-  item.description = item.description.split("\n").map((line) => {
-    const clean = line.trim();
-    if (!clean || clean.startsWith("•")) return clean;
-    return "• " + clean;
-  }).join("\n");
+  item.description = item.description.split("\n").flatMap((line) =>
+    line.split(/(?<=[.!?])\s+(?=[A-Z•])/).map((part) => {
+      const clean = part.trim();
+      if (!clean || clean.startsWith("•")) return clean;
+      return "• " + clean;
+    })
+  ).join("\n");
 }
 [...SURVIVOR_PERKS, ...KILLER_PERKS, ...ADDON_CATALOGUE, ...KILLER_ADDONS].forEach(normalizeEffectBullets);
 export const ALL_PERKS = [...SURVIVOR_PERKS, ...KILLER_PERKS];
