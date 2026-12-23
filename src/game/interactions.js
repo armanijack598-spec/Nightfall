@@ -380,6 +380,8 @@ export function hookSurvivor(game, k, s, hook) {
   s.skillCheck = null;
   s.inLockerId = null;
   s.wiggle = 0;
+  s.selfUnhookAttempts = 0;
+  s.nextSelfUnhookAt = game.time + 6;
   s.x = hook.x + 4;
   s.y = hook.y + 10;
   k.status = "idle";
