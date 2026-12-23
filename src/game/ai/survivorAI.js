@@ -255,6 +255,7 @@ function decide(game, s) {
     let bestHealScore = 42;
     for (const o of game.survivors) {
       if (o.id === s.id || o.status !== "injured") continue;
+      if (game.hooks.some(h => dist(o.x,o.y,h.x,h.y) < 145 && (h.survivorId || time - (h.lastUnhookedAt || -999) < 25))) continue;
       const already = game.survivors.some(
         (x) => x.id !== s.id && x.id !== o.id && x.archetype && x.ai.action === "heal" && x.ai.targetId === o.id
       );
@@ -273,7 +274,8 @@ function decide(game, s) {
       ai.target = { type: "survivor", id: bestHeal.id };
       return;
     }
-    if (s.status === "injured" && p.healPriority * 50 > 20) {
+    const unsafeSelfHealSpot = game.hooks.some(h => dist(s.x,s.y,h.x,h.y) < 145 && (h.survivorId || time - (h.lastUnhookedAt || -999) < 25));
+    if (s.status === "injured" && p.healPriority * 50 > 20 && !unsafeSelfHealSpot) {
       ai.action = "heal";
       ai.targetId = s.id;
       ai.target = { type: "self" };
@@ -578,7 +580,7 @@ function executeFlee(game, s, dt, opts) {
   if (kk) {
     const kd = dist(s.x, s.y, kk.x, kk.y);
     // Short lateral jukes break the killer's direct line and punish predictable lunges.
-    if (kd < 112 && time >= (ai.jukeUntil || 0)) {
+    if (kd < 76 && time >= (ai.jukeUntil || 0) && !ai.loopAnchor) {
       ai.jukeSide = -(ai.jukeSide || 1);
       ai.jukeUntil = time + 0.85;
       const away = Math.atan2(s.y - kk.y, s.x - kk.x);
@@ -605,7 +607,7 @@ function executeFlee(game, s, dt, opts) {
       }
       if (pal) {
         if (palD <= 42) {
-          if (dist(kk.x, kk.y, pal.x, pal.y) < 62) {
+          if (dist(kk.x, kk.y, pal.x, pal.y) < 86) {
             dropPallet(game, s, pal);
             ai.path = null;
             ai.pathTimer = 0;
@@ -657,7 +659,7 @@ function executeFlee(game, s, dt, opts) {
     const anchors = [
       ...(killer.carryingId ? [] : game.pallets.filter((pl) => pl.state !== "broken").map((pl) => ({ x: pl.x, y: pl.y, kind: "pallet" }))),
       ...game.windows.map((w) => ({ x: w.x, y: w.y, kind: "window" })),
-    ].filter((a) => dist(s.x, s.y, a.x, a.y) < 175 && pathClear(game.map, s.x, s.y, a.x, a.y, opts));
+    ].filter((a) => dist(s.x, s.y, a.x, a.y) < 220 && pathClear(game.map, s.x, s.y, a.x, a.y, opts));
     anchors.sort((a, b) => {
       const score = (anchor) => dist(anchor.x, anchor.y, kk.x, kk.y) - dist(s.x, s.y, anchor.x, anchor.y) * 0.65 + (anchor.kind === "window" ? 12 : 0);
       return score(b) - score(a);
