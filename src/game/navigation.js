@@ -160,39 +160,61 @@ export function hasLOS(map, x1, y1, x2, y2) {
   return true;
 }
 
-// ---- Binary-heap A* pathfinding ----
-const DIRS = [[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,Math.SQRT2],[1,-1,Math.SQRT2],[-1,1,Math.SQRT2],[-1,-1,Math.SQRT2]];
-function heuristic(x1,y1,x2,y2){const dx=Math.abs(x1-x2),dy=Math.abs(y1-y2);return Math.max(dx,dy)+(Math.SQRT2-1)*Math.min(dx,dy);}
-class MinHeap {
-  constructor(){this.a=[];}
-  push(v){const a=this.a;a.push(v);let i=a.length-1;while(i>0){const p=(i-1)>>1;if(a[p].f<=v.f)break;a[i]=a[p];i=p;}a[i]=v;}
-  pop(){const a=this.a;if(!a.length)return null;const root=a[0],last=a.pop();if(a.length){let i=0;while(true){const l=i*2+1,r=l+1;if(l>=a.length)break;const c=r<a.length&&a[r].f<a[l].f?r:l;if(a[c].f>=last.f)break;a[i]=a[c];i=c;}a[i]=last;}return root;}
-  get size(){return this.a.length;}
+// ---- PathFinding.js A* with agent-clearance inflation ----
+function buildWalkabilityGrid(map, opts) {
+  const radius = Math.max(0, opts?.radius ?? 11);
+  const offsets = [[0,0],[radius,0],[-radius,0],[0,radius],[0,-radius],
+    [radius*.707,radius*.707],[radius*.707,-radius*.707],[-radius*.707,radius*.707],[-radius*.707,-radius*.707]];
+  const matrix = [];
+  for (let y=0;y<MAP_H;y++) {
+    const row=[];
+    for (let x=0;x<MAP_W;x++) {
+      const center=tileCenter(x,y);
+      row.push(offsets.some(([ox,oy])=>map.isSolidAt(center.x+ox,center.y+oy,opts))?1:0);
+    }
+    matrix.push(row);
+  }
+  return matrix;
 }
-function nearestFreeTile(map,tx,ty,opts){
-  if(!map.isBlockedTile(tx,ty,opts))return {tx,ty};
-  const queue=[{x:tx,y:ty}],seen=new Uint8Array(MAP_W*MAP_H),idx=(x,y)=>y*MAP_W+x;
-  if(tx<1||ty<1||tx>=MAP_W-1||ty>=MAP_H-1)return null;seen[idx(tx,ty)]=1;
-  for(let h=0;h<queue.length;h++){const p=queue[h];if(Math.max(Math.abs(p.x-tx),Math.abs(p.y-ty))>8)continue;
-    for(const [dx,dy] of [[0,-1],[1,0],[0,1],[-1,0],[-1,-1],[1,-1],[-1,1],[1,1]]){const x=p.x+dx,y=p.y+dy;if(x<1||y<1||x>=MAP_W-1||y>=MAP_H-1)continue;const id=idx(x,y);if(seen[id])continue;seen[id]=1;if(!map.isBlockedTile(x,y,opts))return {tx:x,ty:y};queue.push({x,y});}}
+function nearestWalkable(matrix, tx, ty) {
+  const h=matrix.length,w=matrix[0]?.length||0;
+  if(tx<1||ty<1||tx>=w-1||ty>=h-1)return null;
+  const queue=[{x:tx,y:ty}],seen=new Uint8Array(w*h),idx=(x,y)=>y*w+x;
+  seen[idx(tx,ty)]=1;
+  const dirs=[[0,-1],[1,0],[0,1],[-1,0],[-1,-1],[1,-1],[-1,1],[1,1]];
+  for(let head=0;head<queue.length;head++){
+    const p=queue[head];
+    if(matrix[p.y][p.x]===0)return {tx:p.x,ty:p.y};
+    for(const [dx,dy] of dirs){
+      const x=p.x+dx,y=p.y+dy;
+      if(x<1||y<1||x>=w-1||y>=h-1)continue;
+      const id=idx(x,y);if(seen[id])continue;seen[id]=1;queue.push({x,y});
+    }
+  }
   return null;
 }
-export function findPath(map,sx,sy,gx,gy,opts){
-  const start=nearestFreeTile(map,Math.floor(sx/TILE),Math.floor(sy/TILE),opts),goal=nearestFreeTile(map,Math.floor(gx/TILE),Math.floor(gy/TILE),opts);
+export function findPath(map,sx,sy,gx,gy,opts) {
+  const matrix=buildWalkabilityGrid(map,opts);
+  const start=nearestWalkable(matrix,Math.floor(sx/TILE),Math.floor(sy/TILE));
+  const goal=nearestWalkable(matrix,Math.floor(gx/TILE),Math.floor(gy/TILE));
   if(!start||!goal)return [];
-  const startI=start.ty*MAP_W+start.tx,goalI=goal.ty*MAP_W+goal.tx,total=MAP_W*MAP_H;
-  if(startI===goalI)return pathClear(map,sx,sy,gx,gy,opts)?[{x:gx,y:gy}]:[];
-  const g=new Float32Array(total);g.fill(Infinity);const parent=new Int32Array(total);parent.fill(-1);const closed=new Uint8Array(total),open=new MinHeap();
-  g[startI]=0;open.push({id:startI,x:start.tx,y:start.ty,f:heuristic(start.tx,start.ty,goal.tx,goal.ty)});
-  let found=false,guard=0;
-  while(open.size&&guard++<total*4){const cur=open.pop();if(closed[cur.id])continue;if(cur.id===goalI){found=true;break;}closed[cur.id]=1;
-    for(const [dx,dy,cost] of DIRS){const x=cur.x+dx,y=cur.y+dy;if(x<1||y<1||x>=MAP_W-1||y>=MAP_H-1||map.isBlockedTile(x,y,opts))continue;
-      if(dx&&dy&&(map.isBlockedTile(cur.x+dx,cur.y,opts)||map.isBlockedTile(cur.x,cur.y+dy,opts)))continue;
-      const id=y*MAP_W+x;if(closed[id])continue;const ng=g[cur.id]+cost;if(ng>=g[id])continue;g[id]=ng;parent[id]=cur.id;open.push({id,x,y,f:ng+heuristic(x,y,goal.tx,goal.ty)});}}
-  if(!found)return [];
-  const pts=[];let cur=goalI,safety=0;while(cur!==startI&&cur>=0&&safety++<total){const x=cur%MAP_W,y=(cur-x)/MAP_W;pts.push(tileCenter(x,y));cur=parent[cur];}if(cur!==startI)return [];pts.reverse();if(!pts.length)return [];
-  const last=pts[pts.length-1];if(pathClear(map,last.x,last.y,gx,gy,opts))pts[pts.length-1]={x:gx,y:gy};
-  const smooth=[];let ax=sx,ay=sy,i=0;while(i<pts.length){let far=i;for(let j=pts.length-1;j>i;j--){if(pathClear(map,ax,ay,pts[j].x,pts[j].y,opts)){far=j;break;}}smooth.push(pts[far]);ax=pts[far].x;ay=pts[far].y;i=far+1;}return smooth;
+  if(start.tx===goal.tx&&start.ty===goal.ty)return pathClear(map,sx,sy,gx,gy,opts)?[{x:gx,y:gy}]:[];
+  const grid=new PF.Grid(matrix);
+  const finder=new PF.AStarFinder({allowDiagonal:true,dontCrossCorners:true,heuristic:PF.Heuristic.octile,weight:1});
+  const raw=finder.findPath(start.tx,start.ty,goal.tx,goal.ty,grid);
+  if(!raw||raw.length<2)return [];
+  const points=raw.slice(1).map(([x,y])=>tileCenter(x,y));
+  const last=points[points.length-1];
+  if(pathClear(map,last.x,last.y,gx,gy,opts))points[points.length-1]={x:gx,y:gy};
+  const smooth=[];let ax=sx,ay=sy,index=0;
+  while(index<points.length){
+    let farthest=index;
+    for(let candidate=points.length-1;candidate>index;candidate--){
+      if(pathClear(map,ax,ay,points[candidate].x,points[candidate].y,opts)){farthest=candidate;break;}
+    }
+    smooth.push(points[farthest]);ax=points[farthest].x;ay=points[farthest].y;index=farthest+1;
+  }
+  return smooth;
 }
 
 export function pathClear(map,x1,y1,x2,y2,opts){
