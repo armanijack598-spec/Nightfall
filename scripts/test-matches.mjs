@@ -76,6 +76,26 @@ for (let i = 0; i < MATCHES; i++) {
     escapes: game.survivors.filter((s) => s.status === "escaped").length,
     runtimeMs: Math.round(performance.now() - started),
   };
+  for (let frameIndex = 1; frameIndex < frames.length; frameIndex++) {
+    const before = frames[frameIndex - 1];
+    const after = frames[frameIndex];
+    for (const survivor of after.survivors) {
+      const old = before.survivors.find((item) => item.id === survivor.id);
+      if (old && old.status !== survivor.status) events.push({ t: after.t, text: survivor.name + ': ' + old.status + ' → ' + survivor.status });
+    }
+    for (const generator of after.generators) {
+      const old = before.generators.find((item) => item.id === generator.id);
+      if (old && !old.repaired && generator.repaired) events.push({ t: after.t, text: 'Generator ' + generator.id + ' completed' });
+    }
+    for (const pallet of after.pallets) {
+      const old = before.pallets.find((item) => item.id === pallet.id);
+      if (old && old.state !== pallet.state) events.push({ t: after.t, text: 'Pallet ' + pallet.id + ': ' + pallet.state });
+    }
+    for (const gate of after.gates) {
+      const old = before.gates.find((item) => item.id === gate.id);
+      if (old && !old.open && gate.open) events.push({ t: after.t, text: gate.id + ' opened' });
+    }
+  }
   results.push(row);
   replays.push({
     match: i + 1, mode, killer: killerType,
