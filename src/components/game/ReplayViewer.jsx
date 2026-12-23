@@ -40,7 +40,7 @@ export default function ReplayViewer({ replay, onBack }) {
     if (!canvas || !replay?.map || !frames.length) return;
     const ctx = canvas.getContext("2d");
     const { width, height, grid } = replay.map;
-    const tile = 16;
+    const tile = 32;
     canvas.width = width * tile;
     canvas.height = height * tile;
     ctx.fillStyle = "#0b1220";
