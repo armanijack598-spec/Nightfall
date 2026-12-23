@@ -114,8 +114,8 @@ for (let i = 0; i < MATCHES; i++) {
     map: { width: game.map.width, height: game.map.height, grid: Array.from(game.map.grid), layout: game.layout },
     frames, events,
     loadouts: {
-      playerSurvivor: { perks: [...(game.playerSurvivor?.perkIds || [])], addons: [...(game.playerSurvivor?.addonIds || [])] },
-      killer: { perks: [...(game.killer?.perkIds || [])], addons: [...(game.killer?.addonIds || [])] },
+      playerSurvivor: { perks: [...(game.playerSurvivor?.perkIds || [])], perkNames: (game.playerSurvivor?.perkIds || []).map(perkName), addons: [...(game.playerSurvivor?.addonIds || [])], addonNames: (game.playerSurvivor?.addonIds || []).map(addonName) },
+      killer: { perks: [...(game.killer?.perkIds || [])], perkNames: (game.killer?.perkIds || []).map(perkName), addons: [...(game.killer?.addonIds || [])], addonNames: (game.killer?.addonIds || []).map(addonName) },
       survivors: game.survivors.map((survivor) => ({ name: survivor.name, perks: [...(survivor.perkIds || [])], addons: [...(survivor.addonIds || [])] })),
     },
   });
