@@ -438,6 +438,7 @@ export function rescueSurvivor(game, s, target) {
   target.stunTimer = 0;
   s.stats.rescued++;
   const rescuerMods = getMods(game, s);
+  if (rescuerMods.wellMakeIt) s.wellMakeItUntil = game.time + 90;
   if (rescuerMods.rescueHaste > 1) {
     const hasteUntil = game.time + (rescuerMods.rescueHasteTime || 4);
     for (const actor of [s, target]) {
@@ -477,6 +478,8 @@ export function applyHit(game, k, s) {
   }
   if (s.status === "healthy" && (game.hasStatusEffect?.(s, "exposed") || mods.oneHitDown || (game.mode === "killer" && game.cheats?.oneHitDown))) {
     s.status = "downed";
+    s.bleedoutStarted = false;
+    s.bleedoutTimer = 90;
     s.recoverProgress = 0;
     s.reviveProgress = 0;
     s.path = null;
@@ -499,6 +502,8 @@ export function applyHit(game, k, s) {
     game.pushMessage(`${s.isPlayer ? "Your" : s.name + "’s"} Iron Skin absorbed the hit!`);
   } else if (s.status === "injured") {
     s.status = "downed";
+    s.bleedoutStarted = false;
+    s.bleedoutTimer = 90;
     s.recoverProgress = 0;
     s.reviveProgress = 0;
     s.healProgress = 0;
