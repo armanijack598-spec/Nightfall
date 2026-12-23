@@ -62,7 +62,7 @@ assert.match(menu, /<div className="space-y-2">[\s\S]{0,300}lines\.map/, "All ef
 assert.match(game, /d > effectiveReach \|\| !hasLOS\(this\.map, k\.x, k\.y, s\.x, s\.y\)/, "Basic attacks must not hit through walls");
 assert.match(game, /I\.dist\(k\.x, k\.y, s\.x, s\.y\)[\s\S]{0,150}hasLOS\(this\.map, k\.x, k\.y, s\.x, s\.y\)/, "Special attacks must also respect walls");
 assert.match(game, /removalStations \|\| \[\]\)\.slice\(0, 4\)/, "Infector must use no more than four fixed removal stations");
-assert.match(game, /pallets\.some\(q => \(Math\.abs\(q\.y-p\.y\) < 1/, "Pallet spawns must avoid placing pallets in lines");
+assert.match(mapGenerator, /Math\.abs\(other\.y - point\.y\) < 1/, "Pallet spawns must avoid placing pallets in lines");
 assert.match(killerAI, /const canDirect = pathClear\(game\.map, k\.x, k\.y, tx, ty, opts\)/, "Killer AI must use a valid path rather than direct steering through walls");
 assert.match(perks, /item\.similarPerksOrAddons =/, "Exact/near duplicate effect groups must be surfaced for review");
 assert.match(perks, /gauze: \{ selfHealSpeed: 1\.25 \}/, "Gauze must be distinct from Clean Cloth");
