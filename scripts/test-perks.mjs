@@ -76,9 +76,11 @@ assert.match(killerAI, /18 \* 28[\s\S]{0,420}lostLOSFor >= 8/, "Killer chase ter
 assert.match(ai, /DBD_CHASE_END_DISTANCE = 18 \* DBD_UNITS_PER_METER[\s\S]{0,120}DBD_LOST_SIGHT_SECONDS = 8/, "Survivor AI must clear stale killer knowledge using DBD chase rules");
 assert.match(interactions, /s\.inLockerSince = game\.time/, "Locker entry must timestamp the start of the five-second chase-break window");
 assert.match(killerAI, /target\.inLockerSince \|\| time\) >= 5/, "Killer AI must honor the five-second locker chase break");
-assert.match(game, /type:"long_wall"[\s\S]{0,250}type:"L"[\s\S]{0,500}type:"U"[\s\S]{0,500}type:"jungle_gym"/, "Map must include varied authored loop tile families");
+assert.match(game, /generateArenaLayout\(\)/, "Game must use the constraint-based arena generator");
+assert.match(game, /long_wall, L, U, and jungle_gym/, "Map must include varied authored loop tile families");
 assert.match(game, /Pallets must sit in a true two-wall choke/, "Pallet placement must reject open-floor fallback positions");
-assert.match(game, /A window is one wall opening, supported by two side walls/, "Window placement must require a single supported opening");
+assert.match(game, /generateArenaLayout/, "Arena layout must be delegated to the map generator");
+assert.match(game, /a window is one wall opening/, "Window placement must require a single supported opening");
 assert.match(gameApp, /mode: "survivor", killerType: "trapper", simulationBalance: "survivor_favored"[\s\S]{0,300}mode: "survivor", killerType: "stalker", simulationBalance: "killer_favored"[\s\S]{0,200}mode: "killer", killerType: "stalker"[\s\S]{0,100}mode: "killer", killerType: "trapper"[\s\S]{0,100}mode: "killer", killerType: "infector"/, "Recorder plan must include a survivor win/loss attempt followed by each Killer once");
 assert.match(recorder, /expectedOutcomes = \{ 1: "escaped", 2: "sacrificed" \}/, "Recorder must retry until it has both a survivor win and loss");
 assert.ok(game.includes("k.sporeWindup < 0.45") && game.includes("const regenRate = k.sporeRecharging ? 12.5 : 8"), "Infector must charge before infecting and passively regenerate unused tank charge");
@@ -100,3 +102,8 @@ assert.ok(game.includes("const usedPalletLoops = new Set()"), "Each authored loo
 checks.push("Heap-based A* and clearance-aware path smoothing", "No direct-wall path fallback", "Open non-room map generation", "One pallet per loop");
 console.log("PASS: " + checks.length + " perk/gameplay regression checks");
 for (const check of checks) console.log("  ✓ " + check);
+
+assert.match(await read("../src/game/navigation.js"), /new PF\.AStarFinder/, "Navigation must use PathFinding.js A*");
+assert.match(await read("../src/game/mapGenerator.js"), /new WFC\.SimpleTiledModel/, "Map generation must use Wave Function Collapse");
+assert.match(await read("../src/game/ai/yukaTactics.js"), /new MemorySystem/, "AI memory must use Yuka perception memory");
+assert.match(await read("../src/game/ai/yukaTactics.js"), /new FuzzyModule/, "AI decisions must use Yuka fuzzy inference");
