@@ -46,101 +46,19 @@ function StatBar({ label, value }) {
   );
 }
 
-function effectTone(line, role = "survivor") {
-  const text = String(line || "").toLowerCase();
-  const isKiller = role === "killer";
-
-  // First identify who the effect acts on. Explicit references take priority;
-  // otherwise infer the affected side from the mechanic being described.
-  let affectedSide = null;
-  if (/\b(survivors?|generators?|healing|self[- ]healing|repair speed|skill checks?|vault(?:ing)?|pallets?|bleed[- ]?out|unhook(?:ing)?|escape gates?)\b/.test(text)) {
-    affectedSide = "survivor";
-  }
-  if (/\b(killer|killers|killer power|lunge|terror radius|trap(?:s|ping)?|spore|purge|attack recovery|basic attack|hook(?:ing)?)\b/.test(text)) {
-    // "Killer aura revealed to Survivors" is still a Survivor-facing effect.
-    if (!/\bkiller(?:'s)? aura\b.*\b(revealed|shown)\b/.test(text)) affectedSide = "killer";
-  }
-  if (/\b(survivors?|their)\b/.test(text) && /\b(aura|revealed|shown|tracked|detected)\b/.test(text)) affectedSide = "survivor";
-  if (!affectedSide && /\byou\b|\byour\b/.test(text)) affectedSide = role;
-  if (!affectedSide) affectedSide = role;
-
-  const change = text.match(/\b(increased?|raises?|raised|boosted|boosts?|gains?|gained|reduced?|decreased?|lowers?|lowered|shortened?|shortens?|lengthened?|lengthens?|faster|slower|greater|higher|lower|longer|shorter|wider|narrower)\b/);
-  const signedChange = text.match(/(?:^|\s)([+-])\s*\d/);
-  let direction = null;
-  if (change) {
-    const word = change[0];
-    direction = /reduc|decreas|lower|shorten|slower|shorter|narrower/.test(word) ? "down" : "up";
-  } else if (signedChange) {
-    direction = signedChange[1] === "-" ? "down" : "up";
-  }
-
-  if (!direction) {
-    if (/\b(no longer|does not|cannot|can't|prevents?|suppresses?)\b/.test(text)) return affectedSide === role ? "bad" : "good";
-    return "neutral";
-  }
-
-  // Increasing a penalty/impairment is harmful to the affected side.
-  const harmfulMetric = /\b(penalt(?:y|ies)|regression|impairment|drain rate|bleed[- ]?out rate|noise notification|detection by the killer)\b/.test(text);
-  // Cooldowns and durations are better when they take less time.
-  const timeMetric = /\b(cooldown|recharge time|recovery time|wind[- ]?up|placement time|removal time|search time|duration|timer|takes? longer|time to)\b/.test(text);
-  // Performance metrics are better when they increase.
-  const performanceMetric = /\b(speed|movement|repair|healing|vault|range|reach|radius|distance|width|size|progress|infection|stun duration|crawl)\b/.test(text);
-
-  let helpsAffectedSide = null;
-  if (harmfulMetric) helpsAffectedSide = direction === "down";
-  else if (timeMetric) helpsAffectedSide = direction === "down";
-  else if (performanceMetric) helpsAffectedSide = direction === "up";
-
-  // Specific mechanic overrides prevent generic words from misclassifying
-  // Skill Check penalties, aura information, and stun duration.
-  if (/\bskill check\b/.test(text) && /\bpenalt/.test(text)) helpsAffectedSide = direction === "down";
-  if (/\b(aura|revealed|shown|tracked|detected)\b/.test(text)) {
-    if (/\b(survivors?|survivor aura)\b/.test(text)) { affectedSide = "killer"; helpsAffectedSide = true; }
-    if (/\bkiller(?:'s)? aura\b/.test(text)) helpsAffectedSide = !isKiller;
-  }
-  if (/\bstun\b/.test(text)) helpsAffectedSide = /longer|increased|extended|greater/.test(change?.[0] || "") ? !isKiller : isKiller;
-
-  if (helpsAffectedSide === null) {
-    if (/\bbonus|additional|extra|grants?|gain\b/.test(text)) helpsAffectedSide = true;
-    else if (/\blose|loses|penalty|penalties|takes? longer|slower\b/.test(text)) helpsAffectedSide = false;
-    else return "neutral";
-  }
-
-  const helpsRole = affectedSide === role ? helpsAffectedSide : !helpsAffectedSide;
-  return helpsRole ? "good" : "bad";
-}
-
-function EffectLines({ description, role = "survivor" }) {
-  // Split every independently stated effect before classifying it.
+function EffectLines({ description }) {
   const lines = String(description || "No description is available for this entry.")
     .split(/\r?\n|;\s*|\s*,?\s+\bbut\b\s+/i)
-    .flatMap((part) => part.split(/\s+\band\b\s+(?=(?:your|the|a|an|survivors?|killer|generator|skill check|movement|repair|healing|vault|range|duration|cooldown|tank|stream|spray|implant|aura|removal|infection|action|movement|implant|spore)\b)/i))
+    .flatMap((part) => part.split(/\s+\band\b\s+(?=(?:your|the|a|an|survivors?|killer|generator|skill check|movement|repair|healing|vault|range|duration|cooldown|tank|stream|spray|implant|aura|removal|infection|action|spore)\b)/i))
     .map((line) => line.replace(/^\s*[•·-]\s*/, "").trim().replace(/[;,]\s*$/, "").replace(/[.]$/, "").trim())
-    .filter(Boolean)
-    .map((line, index) => ({ id: index, line, tone: effectTone(line, role) }));
-
-  const positives = lines.filter((effect) => effect.tone === "good");
-  const negatives = lines.filter((effect) => effect.tone === "bad");
-  const other = lines.filter((effect) => effect.tone === "neutral");
-
-  const renderGroup = (effects, title, color) => effects.length > 0 && (
-    <section className="space-y-2">
-      <h3 className={"text-[10px] font-black uppercase tracking-[0.18em] " + color}>
-        • {title}{effects.length > 1 ? "s" : ""}
-      </h3>
-      {effects.map((effect) => (
-        <div key={effect.id} className="rounded-lg bg-slate-800/50 px-3 py-2">
-          <p className={"text-sm leading-relaxed " + color}>{effect.line}</p>
+    .filter(Boolean);
+  return (
+    <div className="space-y-2">
+      {lines.map((line, index) => (
+        <div key={index} className="rounded-lg bg-slate-800/50 px-3 py-2">
+          <p className="text-sm leading-relaxed text-slate-200">{line}</p>
         </div>
       ))}
-    </section>
-  );
-
-  return (
-    <div className="space-y-3">
-      {renderGroup(positives, "Positive Effect", "text-emerald-300")}
-      {renderGroup(negatives, "Negative Effect", "text-red-400")}
-      {renderGroup(other, "Other Effect", "text-slate-300")}
     </div>
   );
 }
