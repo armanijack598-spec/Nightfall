@@ -189,7 +189,7 @@ export default function GameApp() {
     const index = Math.max(1, Number(params.get("index")) || 1);
     const mode = index % 2 === 1 ? "survivor" : "killer";
     const killers = ["stalker", "trapper", "infector"];
-    startMatch({ mode, killerType: killers[(index - 1) % killers.length], perks: [], addons: [], killerAddons: [], simulationAI: true, simulationSpeed: 4 });
+    startMatch({ mode, killerType: killers[(index - 1) % killers.length], perks: [], addons: [], killerAddons: [], simulationAI: true, simulationSpeed: 2 });
   }, [ready, startMatch]);
 
   const quitToMenu = useCallback(() => {
