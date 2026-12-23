@@ -74,6 +74,25 @@ export function updateSurvivorAI(game, s, dt) {
     }
   }
 
+  // Active Dead Hard: trigger only while evading an imminent attack, never just because the Killer is nearby.
+  if ((s.perkIds || []).includes("dead_hard") &&
+      (s.status === "healthy" || s.status === "injured") &&
+      game.time >= (s.deadHardReadyAt || 0) && killer && !s.vault && !s.inLockerId) {
+    const kd = dist(s.x, s.y, killer.x, killer.y);
+    const movingToEvade = ai.action === "flee" || Math.hypot(s.vx || 0, s.vy || 0) > 20;
+    const attackThreat = movingToEvade && killer.attack?.phase === "windup" && kd < 112;
+    const lungeThreat = movingToEvade && killer.abilityState?.type === "lunge" && kd < 142;
+    const attackAngle = Math.atan2(s.y - killer.y, s.x - killer.x) - killer.facing;
+    const angleDiff = Math.atan2(Math.sin(attackAngle), Math.cos(attackAngle));
+    const facingThreat = movingToEvade && kd < 78 && Math.abs(angleDiff) < 0.85;
+    if (attackThreat || lungeThreat || facingThreat) {
+      s.hitProtectionUntil = game.time + 0.5;
+      s.deadHardReadyAt = game.time + 30;
+      s.stats.abilityUses = (s.stats.abilityUses || 0) + 1;
+      game.pushMessage(`${s.name} used Dead Hard`);
+    }
+  }
+
   if (s.mods?.chaseHaste > 0 && killer) {
     const chaseDistance = dist(s.x, s.y, killer.x, killer.y);
     if (chaseDistance < 300 && game.time >= (s.chasePerkReadyAt || 0) && !game.hasStatusEffect?.(s, "exhausted")) {
