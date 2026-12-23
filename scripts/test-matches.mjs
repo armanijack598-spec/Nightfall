@@ -126,6 +126,8 @@ const csvColumns = [
   ["outcome", "Outcome"], ["winner", "Winner"], ["ended", "Ended normally"],
   ["generatorsCompleted", "Generators completed"], ["kills", "Kills"],
   ["escapes", "Escapes"], ["simulatedSeconds", "Simulated seconds"],
+  ["survivorPerks", "Survivor perks"], ["survivorAddons", "Survivor add-ons"],
+  ["killerPerks", "Killer perks"], ["killerAddons", "Killer add-ons"],
   ["runtimeMs", "Runtime (ms)"],
 ];
 const csvCell = (value) => {
