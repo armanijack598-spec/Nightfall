@@ -190,6 +190,7 @@ export default function TouchControls({ input, snapshot }) {
               />
               <ActionButton input={input} action="autoHit" label="Auto Hit" icon={Crosshair} accent="blue" toggle defaultActive={!!player.autoHit} />
             </div>
+            {player.carrying && <ActionButton input={input} action="drop" label="Drop" icon={Hand} accent="amber" />}
             {snapshot.canInteract && <ActionButton input={input} action="secondary" label={snapshot.interactionLabel || "Interact"} icon={Hand} accent="amber" />}
             <ActionButton input={input} action="primary" label="Strike" icon={Swords} size="md" accent="red" />
           </>
