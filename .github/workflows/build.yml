@@ -26,6 +26,8 @@ jobs:
           node-version: 20
       - name: Install dependencies
         run: npm install
+      - name: Run perk and AI regression tests
+        run: npm test
       - name: Build production website
         run: npm run build
       - name: Configure GitHub Pages
