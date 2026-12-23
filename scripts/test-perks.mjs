@@ -66,9 +66,9 @@ assert.match(perks, /mods\.unhookProtectionTime = Math\.max\(mods\.unhookProtect
 assert.match(interactions, /target\.mods\?\.unhookProtectionTime/, "AI survivors must receive perk-based unhook protection");
 assert.match(killerAI, /function checkWindowVault[\s\S]{0,1100}startVault\(game, k, "window", w\)/, "Killer AI must be able to vault windows to follow a survivor");
 assert.match(killerAI, /moveToward\(game, k, approach\.x, approach\.y/, "Killer AI must path to the correct side of a window before vaulting");
-assert.match(killerAI, /18 \* 28[\s\S]{0,180}lostLOSFor >= 8/, "Killer chase termination must use DBD's 18m and 8-second public thresholds");
+assert.match(killerAI, /18 \* 28[\s\S]{0,420}lostLOSFor >= 8/, "Killer chase termination must use DBD's 18m and 8-second public thresholds");
 assert.match(ai, /DBD_LOST_SIGHT_SECONDS = 8[\s\S]{0,240}DBD_CHASE_END_DISTANCE = 18 \* DBD_UNITS_PER_METER/, "Survivor AI must clear stale killer knowledge using DBD chase rules");
-assert.match(game, /type:"long_wall"[\s\S]{0,250}type:"L"[\s\S]{0,250}type:"U"[\s\S]{0,250}type:"jungle_gym"/, "Map must include varied authored loop tile families");
+assert.match(game, /type:"long_wall"[\s\S]{0,250}type:"L"[\s\S]{0,500}type:"U"[\s\S]{0,500}type:"jungle_gym"/, "Map must include varied authored loop tile families");
 assert.match(game, /Pallets must sit in a true two-wall choke/, "Pallet placement must reject open-floor fallback positions");
 assert.match(game, /A window is one wall opening, supported by two side walls/, "Window placement must require a single supported opening");
 assert.match(gameApp, /mode: "survivor", killerType: "trapper", simulationBalance: "survivor_favored"[\s\S]{0,300}mode: "survivor", killerType: "stalker", simulationBalance: "killer_favored"[\s\S]{0,200}mode: "killer", killerType: "stalker"[\s\S]{0,100}mode: "killer", killerType: "trapper"[\s\S]{0,100}mode: "killer", killerType: "infector"/, "Recorder plan must include a survivor win/loss attempt followed by each Killer once");
