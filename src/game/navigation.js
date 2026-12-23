@@ -226,6 +226,25 @@ export function followPath(entity, speed, dt, map, opts) {
   if (idx === path.length - 1 && d <= Math.max(step * 1.5, 8)) {
     return { x: 0, y: 0, arrived: true };
   }
+  const watch = entity.pathWatch;
+  if (!watch || watch.path !== path || watch.index !== idx) {
+    entity.pathWatch = { path, index: idx, x: entity.x, y: entity.y, elapsed: 0 };
+  } else {
+    watch.elapsed += dt;
+    if (watch.elapsed >= 0.65) {
+      const progress = Math.hypot(entity.x - watch.x, entity.y - watch.y);
+      if (progress < 2.5 && d > 20) {
+        entity.pathStuck = true;
+        entity.path = null;
+        entity.pathWatch = null;
+        return { x: 0, y: 0, arrived: false, stuck: true };
+      }
+      watch.x = entity.x;
+      watch.y = entity.y;
+      watch.elapsed = 0;
+    }
+  }
+  entity.pathStuck = false;
   const vx = (dx / (d || 1)) * speed;
   const vy = (dy / (d || 1)) * speed;
   return { x: vx, y: vy, arrived: false, dirX: dx, dirY: dy };
@@ -236,6 +255,8 @@ export function setPath(entity, map, x, y, opts) {
   entity.pathIndex = 0;
   entity.pathTarget = { x, y };
   entity.pathFailed = !entity.path.length;
+  entity.pathWatch = null;
+  entity.pathStuck = false;
   return entity.path.length > 0;
 }
 
