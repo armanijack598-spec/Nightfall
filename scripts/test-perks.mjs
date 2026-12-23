@@ -93,7 +93,8 @@ assert.ok(navigation.includes("class MinHeap") && navigation.includes("open=new 
 assert.ok(navigation.includes("const offsets=[[0,0],[r,0],[-r,0],[0,r],[0,-r]"), "Path smoothing must check the moving character's clearance around the full body");
 assert.ok(killerAI.slice(killerAI.indexOf("function moveToward"), killerAI.indexOf("function checkPalletBlock")).includes("A failed route is not permission"), "Killer AI must stop and replan when no valid route exists");
 const survivorNavigator = ai.slice(ai.indexOf("function navigate"), ai.indexOf("function avoidTraps"));
-assert.ok(!survivorNavigator.includes("fallback: steer directly") && !survivorNavigator.includes("const dx = tx - s.x"), "Survivor AI must not substitute direct steering for a failed path");
+assert.ok(!survivorNavigator.includes("fallback: steer directly") && !survivorNavigator.includes("const dx = tx - s.x") && survivorNavigator.includes("if (s.pathFailed)"), "Survivor AI must not substitute direct steering for a failed path and must not treat failure as arrival");
+assert.ok(navigation.includes("pathStuck") && navigation.includes("watch.elapsed >= 0.65"), "Path followers must detect stalls and allow both AIs to replan");
 assert.ok(game.includes("wallRects: [],"));
 assert.ok(game.includes("const usedPalletLoops = new Set()"), "Each authored loop can receive at most one pallet");
 checks.push("Heap-based A* and clearance-aware path smoothing", "No direct-wall path fallback", "Open non-room map generation", "One pallet per loop");
