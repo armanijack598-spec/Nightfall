@@ -29,6 +29,7 @@ import * as I from "./interactions";
 import { updateSurvivorAI } from "./ai/survivorAI";
 import { updateKillerAI, initKillerAI } from "./ai/killerAI";
 import { Renderer } from "./render";
+import { generateArenaLayout } from "./mapGenerator";
 
 const FIXED_STEP = 1 / 60;
 const STATUS_EFFECT_SIDES = {
