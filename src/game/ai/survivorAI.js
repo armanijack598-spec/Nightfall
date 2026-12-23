@@ -341,11 +341,41 @@ function execute(game, s, dt) {
     }
     s.recovering = true;
     const kk = freshKnown(game, s);
-    if (time >= (s.pinnedUntil || 0) && kk && dist(s.x, s.y, kk.x, kk.y) < 190) {
+    const killerNear = kk && dist(s.x, s.y, kk.x, kk.y) < 240;
+    // If the Killer is closing in, crawl toward a nearby loop so a teammate has
+    // a better chance to get a pallet save, or so the down happens beyond a window.
+    if (time >= (s.pinnedUntil || 0) && killerNear) {
+      const anchors = [
+        ...game.pallets.filter((pl) => pl.state !== "broken").map((pl) => ({ ...pl, kind: "pallet" })),
+        ...game.windows.map((win) => ({ ...win, kind: "window" })),
+      ].filter((a) => dist(s.x, s.y, a.x, a.y) < 155);
+      let crawlTarget = null;
+      let bestScore = -Infinity;
+      for (const anchor of anchors) {
+        const dx = anchor.x - kk.x;
+        const dy = anchor.y - kk.y;
+        const length = Math.hypot(dx, dy) || 1;
+        const offset = anchor.kind === "window" ? 58 : 34;
+        const tx = anchor.x + (dx / length) * offset;
+        const ty = anchor.y + (dy / length) * offset;
+        if (!pathClear(game.map, s.x, s.y, tx, ty, opts)) continue;
+        const safetyGain = dist(tx, ty, kk.x, kk.y) - dist(s.x, s.y, kk.x, kk.y);
+        const score = safetyGain * 2 - dist(s.x, s.y, anchor.x, anchor.y);
+        if (safetyGain > 4 && score > bestScore) {
+          bestScore = score;
+          crawlTarget = { x: tx, y: ty };
+        }
+      }
+      if (crawlTarget) {
+        navigate(game, s, crawlTarget.x, crawlTarget.y, SURVIVOR_BASE.crawlSpeed * (s.mods?.crawlSpeed || 1), dt, opts);
+        return;
+      }
+    }
+    if (time >= (s.pinnedUntil || 0) && killerNear) {
       const dx = s.x - kk.x;
       const dy = s.y - kk.y;
       const l = Math.hypot(dx, dy) || 1;
-      game.moveEntity(s, (dx / l) * SURVIVOR_BASE.crawlSpeed, (dy / l) * SURVIVOR_BASE.crawlSpeed, dt);
+      game.moveEntity(s, (dx / l) * SURVIVOR_BASE.crawlSpeed * (s.mods?.crawlSpeed || 1), (dy / l) * SURVIVOR_BASE.crawlSpeed * (s.mods?.crawlSpeed || 1), dt);
       s.facing = Math.atan2(dy, dx);
     } else {
       s.vx = 0;
@@ -512,8 +542,8 @@ function executeFlee(game, s, dt, opts) {
     }
   }
 
-  // Use nearby pallets and windows against the killer. Do not throw a pallet merely to save a carried teammate.
-  if (kk && !killer.carryingId) {
+  // Use nearby pallets and windows against the killer, including pallet saves while a teammate is carried.
+  if (kk) {
     const kd = dist(s.x, s.y, kk.x, kk.y);
     // Short lateral jukes break the killer's direct line and punish predictable lunges.
     if (kd < 112 && time >= (ai.jukeUntil || 0)) {
