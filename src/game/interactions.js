@@ -413,6 +413,9 @@ export function rescueSurvivor(game, s, target) {
   if (!target || target.status !== "hooked") return;
   const hook = game.hooks.find((h) => h.id === target.hookId);
   if (hook) {
+    hook.lastUnhookedAt = game.time;
+    hook.lastUnhookedSurvivorId = target.id;
+    if (game.killer?.ai) game.killer.ai.lastUnhooked = { x: hook.x, y: hook.y, t: game.time, survivorId: target.id };
     hook.survivorId = null;
     hook.cooldownUntil = game.time + 0.5;
     const dir = target.x > hook.x ? 1 : -1;
