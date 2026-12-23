@@ -738,7 +738,6 @@ export class Game {
     if (s.status === "injured") speed *= mods.injuredRunSpeed || 1;
     if (s.hasImplant) speed *= (this.killerDef.implant?.moveSpeedMult || 0.8) * (this.killer.mods?.implantMoveMult || 1);
     if (this.hasStatusEffect(s, "hindered")) speed *= 0.85;
-    if (this.hasStatusEffect(s, "exhausted") && s.hasteMultFromExhaustion) speed *= 1;
     if (this.time < (s.hasteUntil || 0)) speed *= s.hasteMult || 1;
     if (this.cheats.speedBoost) speed *= 1.45;
     if (this.cheats.superSpeed) speed *= 2.25;
