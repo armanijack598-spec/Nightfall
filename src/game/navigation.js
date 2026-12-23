@@ -161,10 +161,17 @@ export function hasLOS(map, x1, y1, x2, y2) {
 }
 
 // ---- PathFinding.js A* with agent-clearance inflation ----
+function clearanceOffsets(radius) {
+  const offsets = [[0, 0]];
+  for (let i = 0; i < 16; i++) {
+    const angle = (Math.PI * 2 * i) / 16;
+    offsets.push([Math.cos(angle) * radius, Math.sin(angle) * radius]);
+  }
+  return offsets;
+}
 function buildWalkabilityGrid(map, opts) {
   const radius = Math.max(0, opts?.radius ?? 11);
-  const offsets = [[0,0],[radius,0],[-radius,0],[0,radius],[0,-radius],
-    [radius*.707,radius*.707],[radius*.707,-radius*.707],[-radius*.707,radius*.707],[-radius*.707,-radius*.707]];
+  const offsets = clearanceOffsets(radius);
   const matrix = [];
   for (let y=0;y<MAP_H;y++) {
     const row=[];
@@ -219,7 +226,7 @@ export function findPath(map,sx,sy,gx,gy,opts) {
 
 export function pathClear(map,x1,y1,x2,y2,opts){
   const dx=x2-x1,dy=y2-y1,d=Math.hypot(dx,dy),steps=Math.max(1,Math.ceil(d/6)),r=opts?.radius||11;
-  const offsets=[[0,0],[r,0],[-r,0],[0,r],[0,-r],[r*.707,r*.707],[r*.707,-r*.707],[-r*.707,r*.707],[-r*.707,-r*.707]];
+  const offsets=clearanceOffsets(r);
   for(let i=0;i<=steps;i++){const x=x1+dx*i/steps,y=y1+dy*i/steps;for(const [ox,oy] of offsets)if(map.isSolidAt(x+ox,y+oy,opts))return false;}return true;
 }
 
