@@ -202,6 +202,7 @@ export class Game {
     // Pallets must sit in a true two-wall choke with a clear crossing lane.
     const palletCandidates=[];
     for(const p of floor){
+      if (!layout.loopTiles.some(t => p.x >= t.x-1 && p.x <= t.x+t.w+1 && p.y >= t.y-1 && p.y <= t.y+t.h+1)) continue;
       const n=base.tileAt(p.x,p.y-1)===1,s=base.tileAt(p.x,p.y+1)===1;
       const w=base.tileAt(p.x-1,p.y)===1,e=base.tileAt(p.x+1,p.y)===1;
       if(n&&s&&base.tileAt(p.x-1,p.y)===0&&base.tileAt(p.x+1,p.y)===0)palletCandidates.push({...p,dir:"v"});
