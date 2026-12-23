@@ -238,7 +238,7 @@ function think(game, k, seen) {
     const visible = seen && seen.id === target.id;
     const hasTargetLOS = hasLOS(game.map, k.x, k.y, target.x, target.y);
     if (hasTargetLOS) ai.targetLastLOSTAt = time;
-    if (visible && seen.id !== target.id) {
+    if (seen && seen.id !== target.id) {
       const alternateScore = dist(k.x, k.y, seen.x, seen.y) - (seen.status === "downed" ? 90 : seen.status === "injured" ? 28 : 0);
       const currentScore = dist(k.x, k.y, target.x, target.y) - (target.status === "downed" ? 90 : target.status === "injured" ? 28 : 0);
       if (alternateScore + 72 < currentScore && time >= (seen.recentlyUnhookedUntil || 0)) {
