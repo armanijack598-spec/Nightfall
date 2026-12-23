@@ -116,7 +116,7 @@ export const KILLERS = {
     color: "#65a30d", accent: "#bef264", radius: 12, speed: 128, carryingSpeedMult: 0.85,
     attackRange: 58, attackArc: 1.15, attackWindup: 0.38, attackCooldown: 1.65, attackMissSlow: 0.38,
     vaultTime: 0.88, palletBreakTime: 2.5, visionRange: 360, visionHalfAngle: 1.2, hearingRange: 150, clueDuration: 5, soundRange: 500,
-    ability: { name: "Spore Stream", description: "Hold to spray an aimable stream of spores. The stream steadily infects Survivors in its path. Your tank lasts 5 seconds and takes 8 seconds to recharge when empty.", tankSeconds: 5, rechargeTime: 8, streamRange: 330, streamWidth: 23, infectionPerSecond: 38, chargeDrainPerSecond: 20 },
+    ability: { name: "Spore Stream", description: "Hold to spray an aimable stream of spores. The stream steadily infects Survivors in its path. Your tank lasts 5 seconds and takes 8 seconds to recharge when empty.", tankSeconds: 5, rechargeTime: 8, streamRange: 190, streamWidth: 29, infectionPerSecond: 38, chargeDrainPerSecond: 20 },
     implant: { firstTimer: 150, repeatTimers: [120, 90, 60, 30, 20], moveSpeedMult: 0.8, actionSpeedMult: 0.5, removalBaseTime: 4, dormancy: [240, 210, 195, 180, 165, 150], infectionDecayDelay: 12, infectionDecayRate: 2.8 },
     ai: { abandonChaseTime: 9, searchTime: 5, trapCapacity: 0 },
   },
