@@ -30,7 +30,7 @@ const CHEATS = [
 ];
 
 export default function GameApp() {
-  const [screen, setScreen] = useState("menu");
+  const [screen, setScreen] = useState("start");
   const [config, setConfig] = useState(DEFAULT_CONFIG);
   const [matchConfig, setMatchConfig] = useState(null);
   const [runId, setRunId] = useState(0);
@@ -182,6 +182,30 @@ export default function GameApp() {
 
   return (
     <div className="fixed inset-0 overflow-hidden bg-slate-950 font-body text-slate-100">
+      {screen === "start" && (
+        <div className="relative flex h-full w-full flex-col items-center justify-center overflow-y-auto bg-slate-950 px-5 py-8 text-slate-100">
+          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_20%_0%,rgba(185,28,28,0.25),transparent_55%),radial-gradient(ellipse_at_85%_100%,rgba(139,92,246,0.14),transparent_50%)]" />
+          <div className="relative w-full max-w-3xl text-center">
+            <p className="text-[10px] font-bold uppercase tracking-[0.4em] text-red-300">Asymmetrical Horror Survival</p>
+            <h1 className="mt-3 font-heading text-5xl font-black tracking-[0.12em] sm:text-7xl">NIGHT<span className="text-red-500">FALL</span></h1>
+            <p className="mt-2 text-xs font-semibold uppercase tracking-[0.45em] text-amber-300">The Last Circuit</p>
+            <h2 className="mt-12 text-sm font-black uppercase tracking-[0.3em] text-slate-300">Choose your side</h2>
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              <button onClick={() => { setConfig({ ...config, mode: "survivor", perks: [], addons: [] }); setScreen("menu"); }} className="rounded-2xl border border-emerald-400/50 bg-emerald-950/35 p-6 text-left transition hover:border-emerald-300 hover:bg-emerald-900/35">
+                <div className="text-2xl font-black text-emerald-200">Survivor</div>
+                <p className="mt-2 text-xs leading-relaxed text-slate-400">Work with the team, repair generators, outlast the Killer and find a way out.</p>
+                <span className="mt-5 inline-block text-[10px] font-black uppercase tracking-[0.2em] text-emerald-300">Prepare to survive →</span>
+              </button>
+              <button onClick={() => { setConfig({ ...config, mode: "killer", perks: [], addons: [] }); setScreen("menu"); }} className="rounded-2xl border border-red-500/50 bg-red-950/35 p-6 text-left transition hover:border-red-300 hover:bg-red-900/35">
+                <div className="text-2xl font-black text-red-200">Killer</div>
+                <p className="mt-2 text-xs leading-relaxed text-slate-400">Track the team, control the arena and stop every escape.</p>
+                <span className="mt-5 inline-block text-[10px] font-black uppercase tracking-[0.2em] text-red-300">Choose your prey →</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {screen === "menu" && (
         <MenuScreen
           config={config}
