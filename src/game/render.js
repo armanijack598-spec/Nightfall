@@ -2,6 +2,7 @@
 import { TILE, MAP_W, MAP_H, WORLD_W, WORLD_H, COLORS, SURVIVOR_BASE } from "./config";
 import { T_FLOOR, T_WALL, T_WINDOW, T_CRATE, T_GATE, hasLOS } from "./navigation";
 import { dist, killerSight } from "./interactions";
+import { Renderer3D } from "./render3d";
 
 export class Renderer {
   constructor(canvas, game) {
@@ -15,6 +16,7 @@ export class Renderer {
     this.fogGrad = null;
     this.heartGrad = null;
     this.bg = this._buildBackground();
+    try { this.renderer3d = new Renderer3D(game); } catch (error) { this.renderer3d = null; console.warn("3D renderer unavailable; using 2D fallback.", error); }
     this._onResize = () => this.resize();
     this.resize();
     if (typeof ResizeObserver !== "undefined") {
@@ -27,6 +29,7 @@ export class Renderer {
 
   destroy() {
     if (this.ro) this.ro.disconnect();
+    if (this.renderer3d) this.renderer3d.dispose();
     window.removeEventListener("resize", this._onResize);
     window.removeEventListener("orientationchange", this._onResize);
   }
@@ -254,39 +257,44 @@ export class Renderer {
     }
     const cam = this.cam;
 
-    ctx.save();
-    ctx.translate(w / 2, h / 2);
-    ctx.scale(cam.scale, cam.scale);
-    ctx.translate(-cam.x, -cam.y);
-
-    // static map
-    ctx.drawImage(this.bg, 0, 0);
-
-    const viewLeft = cam.x - viewW / 2 - 40;
-    const viewRight = cam.x + viewW / 2 + 40;
-    const viewTop = cam.y - viewH / 2 - 40;
-    const viewBottom = cam.y + viewH / 2 + 40;
-    const inView = (x, y, m) => {
-      const pad = m || 40;
-      return x >= viewLeft - pad && x <= viewRight + pad && y >= viewTop - pad && y <= viewBottom + pad;
-    };
-
-    this._drawGates(ctx, game, inView);
-    this._drawHatch(ctx, game, inView);
-    this._drawRemovalBoxes(ctx, game, inView);
-    this._drawGenerators(ctx, game, inView);
-    this._drawHooks(ctx, game, inView);
-    this._drawLockers(ctx, game, inView);
-    this._drawPallets(ctx, game, inView);
-    this._drawWindowAuras(ctx, game, inView);
-    this._drawTraps(ctx, game, inView);
-    this._drawSporeProjectiles(ctx, game, inView);
-    this._drawAlerts(ctx, game);
-    this._drawSurvivors(ctx, game, inView);
-    this._drawKiller(ctx, game);
-    this._drawParticles(ctx, game);
-
-    ctx.restore();
+    if (this.renderer3d) {
+      this.renderer3d.render(w, h, cam, cam.scale, game.time);
+      ctx.drawImage(this.renderer3d.webgl.domElement, 0, 0, w, h);
+    } else {
+          ctx.save();
+          ctx.translate(w / 2, h / 2);
+          ctx.scale(cam.scale, cam.scale);
+          ctx.translate(-cam.x, -cam.y);
+      
+          // static map
+          ctx.drawImage(this.bg, 0, 0);
+      
+          const viewLeft = cam.x - viewW / 2 - 40;
+          const viewRight = cam.x + viewW / 2 + 40;
+          const viewTop = cam.y - viewH / 2 - 40;
+          const viewBottom = cam.y + viewH / 2 + 40;
+          const inView = (x, y, m) => {
+            const pad = m || 40;
+            return x >= viewLeft - pad && x <= viewRight + pad && y >= viewTop - pad && y <= viewBottom + pad;
+          };
+      
+          this._drawGates(ctx, game, inView);
+          this._drawHatch(ctx, game, inView);
+          this._drawRemovalBoxes(ctx, game, inView);
+          this._drawGenerators(ctx, game, inView);
+          this._drawHooks(ctx, game, inView);
+          this._drawLockers(ctx, game, inView);
+          this._drawPallets(ctx, game, inView);
+          this._drawWindowAuras(ctx, game, inView);
+          this._drawTraps(ctx, game, inView);
+          this._drawSporeProjectiles(ctx, game, inView);
+          this._drawAlerts(ctx, game);
+          this._drawSurvivors(ctx, game, inView);
+          this._drawKiller(ctx, game);
+          this._drawParticles(ctx, game);
+      
+          ctx.restore();
+    }
 
     // ---- screen-space overlays ----
     // fog / vignette
