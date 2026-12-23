@@ -1241,6 +1241,25 @@ export class Game {
         case "drop":
           I.dropCarried(this, k, "manual");
           break;
+        case "close_hatch":
+          if (this.hatch?.open) {
+            this.hatch.open = false;
+            this.hatch.closed = true;
+            this.powerOn = true;
+            for (const gate of this.gates) gate.powered = true;
+            for (const gen of this.generators) {
+              if (!gen.repaired) {
+                gen.blockedPermanently = true;
+                gen.blockedUntil = Infinity;
+                gen.repairingIds.length = 0;
+                gen.regressing = false;
+              }
+            }
+            if (!this.endgameCollapse) this.endgameCollapse = { remaining: 120, duration: 120 };
+            this._opts = null;
+            this.pushMessage("The hatch is sealed. Endgame Collapse has begun!");
+          }
+          break;
         case "pickup":
           this.startKillerAction(k, "pickup", { survivorId: ctx.obj.id });
           break;
@@ -1264,6 +1283,9 @@ export class Game {
 
   getKillerContext(k) {
     const time = this.time;
+    if (!k.carryingId && this.hatch?.open && I.dist(k.x, k.y, this.hatch.x, this.hatch.y) < 50) {
+      return { type: "close_hatch", obj: this.hatch, label: "Close hatch" };
+    }
     if (k.carryingId) {
       let best = null;
       let bd = 48;
