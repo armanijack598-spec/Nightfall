@@ -112,11 +112,11 @@ export const KILLERS = {
     },
   },
   infector: {
-    id: "infector", name: "The Infector", title: "The Sporebound", description: "Fire slow-moving spore shots to build infection. Survivors can let infection fade or search a Removal Station after it reaches full strength.",
+    id: "infector", name: "The Infector", title: "The Sporebound", description: "Spray an aimable stream of spores to build infection. The power uses a limited tank that recharges after it is emptied. Survivors can let infection fade or search a Removal Station after it reaches full strength.",
     color: "#65a30d", accent: "#bef264", radius: 12, speed: 128, carryingSpeedMult: 0.85,
     attackRange: 58, attackArc: 1.15, attackWindup: 0.38, attackCooldown: 1.65, attackMissSlow: 0.38,
     vaultTime: 0.88, palletBreakTime: 2.5, visionRange: 360, visionHalfAngle: 1.2, hearingRange: 150, clueDuration: 5, soundRange: 500,
-    ability: { name: "Spore Shot", description: "Fire a spore projectile. Each hit builds infection; infection slowly fades if the Survivor avoids further spores. At 100%, the Survivor becomes implanted and must search a Removal Station.", cooldown: 2.8, projectileSpeed: 285, projectileLife: 1.8, projectileRadius: 9, infectionPerHit: 24 },
+    ability: { name: "Spore Stream", description: "Hold to spray an aimable stream of spores. The stream steadily infects Survivors in its path. Your tank lasts 5 seconds and takes 8 seconds to recharge when empty.", tankSeconds: 5, rechargeTime: 8, streamRange: 330, streamWidth: 23, infectionPerSecond: 38, chargeDrainPerSecond: 20 },
     implant: { firstTimer: 150, repeatTimers: [120, 90, 60, 30, 20], moveSpeedMult: 0.8, actionSpeedMult: 0.5, removalBaseTime: 4, dormancy: [240, 210, 195, 180, 165, 150], infectionDecayDelay: 12, infectionDecayRate: 2.8 },
     ai: { abandonChaseTime: 9, searchTime: 5, trapCapacity: 0 },
   },
