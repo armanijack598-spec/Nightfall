@@ -44,10 +44,10 @@ try {
     page.on("pageerror", error => console.error("Match " + index + " browser error:", error.message));
     const started = Date.now();
     await page.goto(BASE_URL + "/?ciMatch=1&index=" + index, { waitUntil: "networkidle" });
-    await page.waitForFunction(() => window.__NIGHTFALL_READY__ === true, { timeout: 30000 });
+    await page.waitForFunction(() => window.__NIGHTFALL_READY__ === true, null, { timeout: 30000 });
     let completed = false;
     try {
-      await page.waitForFunction(() => window.__NIGHTFALL_DONE__ === true, { timeout: 90000 });
+      await page.waitForFunction(() => window.__NIGHTFALL_DONE__ === true, null, { timeout: 90000 });
       completed = true;
     } catch {
       console.warn("Match " + index + " reached the recording time limit; preserving the footage.");
