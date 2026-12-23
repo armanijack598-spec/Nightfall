@@ -34,6 +34,9 @@ auditEffectMap("Killer", killerBlock);
 
 assert.match(game, /includes\("dead_hard"\)[\s\S]{0,240}hitProtectionUntil = this\.time \+ 0\.5/, "Dead Hard must grant its timed hit protection");
 assert.match(game, /deadHardReadyAt = this\.time \+ 30/, "Dead Hard must enforce its cooldown");
+assert.match(game, /this\.playerSurvivor\.metaBuildType = "loop"/, "Recorded simulation player must use loop-focused chase AI");
+assert.match(game, /config\.perks\.includes\("dead_hard"\)/, "Simulation loadout must include Dead Hard");
+assert.match(interactions, /game\.config\?\.simulationAI && s\.isPlayer \? 0\.94/, "Recorded simulation player must hit skill checks reliably");
 assert.match(ai, /Use nearby pallets and windows against the killer, including pallet saves while a teammate is carried\.[\s\S]{0,180}if \(kk\)/, "AI must consider pallets even while the Killer carries a Survivor");
 assert.doesNotMatch(ai, /if \(kk && !killer\.carryingId\)/, "Pallet-save logic must not be disabled during a carry");
 assert.match(ai, /crawlTarget[\s\S]{0,1000}navigate\(game, s, crawlTarget\.x, crawlTarget\.y/, "Downed AI must be able to crawl toward a safer pallet/window loop");
@@ -43,8 +46,8 @@ assert.ok(perks.includes('id: "last_resort"') && perks.includes("selfUnhookGuara
 assert.ok(game.includes("attemptSelfUnhook(s)") && game.includes("Math.random() < 0.05"), "Both hook stages must use the 5% self-unhook roll");
 assert.ok(ai.includes("game.attemptSelfUnhook(s)"), "AI Survivors must use the shared self-unhook resolver");
 assert.ok(game.includes("getSurvivorMovementSpeed(s, running, speed)") && ai.includes("game.getSurvivorMovementSpeed(s, s.status !== \"downed\" && speed >= SURVIVOR_BASE.runSpeed - 0.001, speed)"), "Player and AI Survivors must use the same movement calculation");
-assert.ok(game.includes('this.killer.attack.phase === "recover" ? 0.42 : 1'), "Killer movement must be slowed throughout attack recovery by 58 percent");
-assert.ok(interactions.includes('s.hasteUntil = game.time + 2;') && interactions.includes('s.hasteMult = 1.2;') && interactions.includes('game.applyStatusEffect?.(s, "haste", 2)'), "Survivors must receive 20 percent Haste for two seconds after a hit");
+assert.ok(game.includes('this.killer.attack.phase === "recover" ? 0.5 : 1') && game.includes('Math.max(hit ? 2.7 : 0,'), "Killer hit recovery must use 50 percent movement for at least 2.7 seconds");
+assert.ok(interactions.includes('s.hasteUntil = game.time + 2;') && interactions.includes('s.hasteMult = 1.5;') && interactions.includes('game.applyStatusEffect?.(s, "haste", 2)'), "Survivors must receive 50 percent Haste for two seconds after a hit");
 assert.ok(game.includes("allowedSides.includes(entity.kind)") && game.includes("[...this.survivors, this.killer]"), "Timed status effects must be side-validated and expire for both sides");
 assert.ok(perks.includes("addon.implemented = !!addonEffects[addon.id]") && perks.includes('"attackCooldown", "attackWindupMult", "moveSpeedMult"'), "Killer add-on implementation flags and advertised modifiers must be wired");
 assert.ok(game.includes("if (!st.didHit)") && game.includes("k.attack.timer = 0.9") && game.includes("k.abilityCooldown = Math.max(k.abilityCooldown || 0, 0.9)"), "Missed Stalker dash must apply a recovery slow and weapon cooldown");
@@ -53,7 +56,7 @@ assert.ok(game.includes("sporeWindup > 0 || this.sporeStream") && game.includes(
 assert.ok(render.includes('"CHARGING"') && render.includes('game.killer.action?.type === "close_hatch"') && render.includes('game.killer.action?.type === "kick_gen"') && render.includes('k.action?.type === "hook"'), "Charge-up, hatch, generator-kick and hook animations must be rendered");
 assert.ok(interactions.includes("s.hookAnimationUntil = game.time + 0.85"), "Hook placement must trigger a Survivor animation");
 checks.push("Missed Stalker dash recovery", "Infector charge-up and passive regeneration", "Infector channel slowdown", "hook/hatch/generator/dash animations");
-checks.push("Last Resort", "5% self-unhook on both stages", "shared player/AI movement", "Killer attack recovery slow", "20 percent post-hit Haste for two seconds", "timed side-validated status effects", "killer add-on modifier coverage");
+checks.push("Last Resort", "5% self-unhook on both stages", "shared player/AI movement", "Killer attack recovery slow", "50 percent post-hit Haste for two seconds", "timed side-validated status effects", "killer add-on modifier coverage");
 
 console.log("PASS: " + checks.length + " perk/gameplay regression checks");
 for (const check of checks) console.log("  ✓ " + check);
