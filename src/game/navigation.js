@@ -306,7 +306,7 @@ export function pathClear(map, x1, y1, x2, y2, opts) {
   if (steps === 0) return true;
   const sx = (x2 - x1) / steps;
   const sy = (y2 - y1) / steps;
-  const pad = 7;
+  const pad = 12;
   let x = x1;
   let y = y1;
   for (let i = 0; i <= steps; i++) {
