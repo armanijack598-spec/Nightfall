@@ -54,7 +54,7 @@ for (let i = 0; i < MATCHES; i++) {
         gates: game.gates.map((g) => ({ id: g.id, progress: Math.round(g.progress * 10) / 10, open: !!g.open })),
         gensDone: game.gensDone,
       });
-      nextCapture = game.time + 0.5;
+      nextCapture = game.time + 1;
     }
     while (seenMessages < game.messages.length) {
       const message = game.messages[seenMessages++];
@@ -128,7 +128,18 @@ const csv = [
   ...results.map((row) => csvColumns.map(([key]) => csvCell(row[key])).join(",")),
 ].join("\n") + "\n";
 await writeFile(`${reportDir}/nightfall-match-metrics.csv`, csv);
-await writeFile(`${reportDir}/nightfall-match-replays.json`, JSON.stringify({ format: "nightfall-replay-v1", generatedAt: new Date().toISOString(), captureIntervalSeconds: 0.5, matches: replays }));
+const replayDir = `${reportDir}/replays`;
+await mkdir(replayDir, { recursive: true });
+const replayGeneratedAt = new Date().toISOString();
+for (const replay of replays) {
+  const number = String(replay.match).padStart(2, "0");
+  await writeFile(`${replayDir}/match-${number}.json`, JSON.stringify({
+    format: "nightfall-replay-match-v1",
+    generatedAt: replayGeneratedAt,
+    captureIntervalSeconds: 1,
+    match: replay,
+  }));
+}
 await writeFile(`${reportDir}/nightfall-match-metrics.json`, JSON.stringify({
   generatedAt: new Date().toISOString(),
   matchesSimulated: MATCHES,
