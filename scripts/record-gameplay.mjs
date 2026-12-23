@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { chromium } from "playwright";
-import { mkdir, rename } from "node:fs/promises";
+import { mkdir, rename, rm } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 
 const MATCHES = 5;
@@ -24,39 +24,65 @@ try {
   if (!ready) throw new Error("Vite server did not become ready. Server output: " + serverOutput.slice(-5000));
   browser = await chromium.launch({ headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage", "--autoplay-policy=no-user-gesture-required", "--mute-audio"] });
 
+  const expectedOutcomes = { 1: "escaped", 2: "sacrificed" };
+  const MAX_ATTEMPTS = 3;
+  const matchSummaries = [];
   for (let index = 1; index <= MATCHES; index++) {
-    const context = await browser.newContext({
-      viewport: { width: WIDTH, height: HEIGHT },
-      deviceScaleFactor: 1,
-      recordVideo: { dir: outputDir, size: { width: WIDTH, height: HEIGHT } },
-    });
-    const page = await context.newPage();
-    page.setDefaultTimeout(15000);
-    page.on("pageerror", error => console.error("Match " + index + " browser error:", error.message));
-    const started = Date.now();
-    await page.goto(BASE_URL + "?ciMatch=1&index=" + index, { waitUntil: "networkidle" });
-    await page.waitForFunction(() => window.__NIGHTFALL_READY__ === true, null, { timeout: 30000 });
-    let completed = false;
-    try {
-      await page.waitForFunction(() => window.__NIGHTFALL_DONE__ === true, null, { timeout: 300000 });
-      completed = true;
-    } catch {
-      console.warn("Match " + index + " reached the recording time limit; preserving the footage.");
-      await page.evaluate(() => {
-        if (window.__NIGHTFALL_GAME__) window.__NIGHTFALL_GAME__.destroy();
-        window.__NIGHTFALL_DONE__ = true;
+    const expected = expectedOutcomes[index] || null;
+    let saved = false;
+    let lastSummary = null;
+    for (let attempt = 1; attempt <= (expected ? MAX_ATTEMPTS : 1); attempt++) {
+      const context = await browser.newContext({
+        viewport: { width: WIDTH, height: HEIGHT },
+        deviceScaleFactor: 1,
+        recordVideo: { dir: outputDir, size: { width: WIDTH, height: HEIGHT } },
       });
+      const page = await context.newPage();
+      page.setDefaultTimeout(15000);
+      page.on("pageerror", error => console.error("Match " + index + " browser error:", error.message));
+      const started = Date.now();
+      await page.goto(BASE_URL + "?ciMatch=1&index=" + index + "&attempt=" + attempt, { waitUntil: "networkidle" });
+      await page.waitForFunction(() => window.__NIGHTFALL_READY__ === true, null, { timeout: 30000 });
+      let completed = false;
+      try {
+        await page.waitForFunction(() => window.__NIGHTFALL_DONE__ === true, null, { timeout: 300000 });
+        completed = true;
+      } catch {
+        console.warn("Match " + index + " attempt " + attempt + " reached the recording time limit.");
+        await page.evaluate(() => {
+          if (window.__NIGHTFALL_GAME__) window.__NIGHTFALL_GAME__.destroy();
+          window.__NIGHTFALL_DONE__ = true;
+        });
+      }
+      await delay(300);
+      const result = await page.evaluate(() => window.__NIGHTFALL_RESULT__ || window.__NIGHTFALL_GAME__?.result || null);
+      const video = page.video();
+      await context.close();
+      const recordedPath = await video.path();
+      const outcome = result?.playerOutcome || result?.winner || "recording-time-limit";
+      const accepted = !expected || outcome === expected;
+      const number = String(index).padStart(2, "0");
+      const webm = outputDir + "/match-" + number + ".webm";
+      lastSummary = {
+        match: index, attempt, completed,
+        mode: result?.mode || (index <= 2 ? "survivor" : "killer"),
+        killer: result?.killerType || ["trapper","stalker","stalker","trapper","infector"][index-1],
+        outcome, expectedOutcome: expected, seconds: Number(((Date.now()-started)/1000).toFixed(1)),
+        video: accepted ? webm : null,
+      };
+      if (accepted) {
+        await rename(recordedPath, webm);
+        saved = true;
+        console.log(JSON.stringify(lastSummary));
+        break;
+      }
+      await rm(recordedPath, { force: true });
+      console.warn("Match " + index + " produced " + outcome + "; retrying for " + expected + " (attempt " + attempt + "/" + MAX_ATTEMPTS + ").");
     }
-    await delay(300);
-    const result = await page.evaluate(() => window.__NIGHTFALL_RESULT__ || window.__NIGHTFALL_GAME__?.result || null);
-    const video = page.video();
-    await context.close();
-    const recordedPath = await video.path();
-    const number = String(index).padStart(2, "0");
-    const webm = outputDir + "/match-" + number + ".webm";
-    await rename(recordedPath, webm);
-    console.log(JSON.stringify({ match: index, completed, seconds: Number(((Date.now() - started) / 1000).toFixed(1)), outcome: result?.playerOutcome || result?.winner || "recording-time-limit", video: webm }));
+    if (!saved) throw new Error("Could not record required " + expected + " result for match " + index + " after " + MAX_ATTEMPTS + " attempts. Last result: " + JSON.stringify(lastSummary));
+    matchSummaries.push(lastSummary);
   }
+  console.log("Five-match recording set: " + JSON.stringify(matchSummaries));
 } finally {
   if (browser) await browser.close();
   server.kill("SIGTERM");
