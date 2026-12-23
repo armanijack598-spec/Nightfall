@@ -583,6 +583,13 @@ function moveToward(game, k, tx, ty, speed, dt, direct) {
     ai.pathTimer = 0.55 + Math.random() * 0.2;
   }
   const v = followPath(k, speed, dt);
+  if (v.stuck) {
+    k.vx = 0;
+    k.vy = 0;
+    ai.pathTimer = 0.1;
+    k.path = null;
+    return;
+  }
   if (v.arrived) {
     k.vx = 0;
     k.vy = 0;
