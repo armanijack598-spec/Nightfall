@@ -152,6 +152,15 @@ function think(game, k, seen) {
     }
   }
 
+  // A recent unhook is a high-value event: investigate the hook area when not chasing.
+  if (ai.lastUnhooked && time - ai.lastUnhooked.t < 12 && !seen && ai.state !== "chase" && ai.state !== "carry" && ai.state !== "pickup") {
+    ai.investigatePos = { x: ai.lastUnhooked.x, y: ai.lastUnhooked.y };
+    ai.investigateUntil = Math.max(ai.investigateUntil || 0, ai.lastUnhooked.t + 8);
+    ai.state = "investigate";
+    ai.path = null;
+    ai.pathTimer = 0;
+  }
+
   // ---- Noise clues (sound range limited) ----
   const hearRange = def.soundRange * ((k.mods && k.mods.clueRange) || 1);
   let newestNoise = null;
@@ -229,6 +238,17 @@ function think(game, k, seen) {
     const visible = seen && seen.id === target.id;
     const hasTargetLOS = hasLOS(game.map, k.x, k.y, target.x, target.y);
     if (hasTargetLOS) ai.targetLastLOSTAt = time;
+    if (visible && seen.id !== target.id) {
+      const alternateScore = dist(k.x, k.y, seen.x, seen.y) - (seen.status === "downed" ? 90 : seen.status === "injured" ? 28 : 0);
+      const currentScore = dist(k.x, k.y, target.x, target.y) - (target.status === "downed" ? 90 : target.status === "injured" ? 28 : 0);
+      if (alternateScore + 72 < currentScore && time >= (seen.recentlyUnhookedUntil || 0)) {
+        ai.targetId = seen.id;
+        ai.lastKnown = { x: seen.x, y: seen.y, t: time };
+        ai.lastSeenAt = time;
+        ai.targetLastLOSTAt = time;
+        return;
+      }
+    }
     if (visible) {
       ai.lastSeenAt = time;
       ai.targetSeenAt = time;
@@ -474,6 +494,14 @@ function act(game, k, dt, seen) {
     return;
   }
 
+  // Close an open hatch once no immediate chase or carry takes precedence.
+  if (game.hatch?.open) {
+    const hd = dist(k.x, k.y, game.hatch.x, game.hatch.y);
+    if (hd < 48) { game.startKillerAction(k, "close_hatch", { hatchId: game.hatch.id }); return; }
+    moveToward(game, k, game.hatch.x, game.hatch.y, speed, dt, false);
+    return;
+  }
+
   // ---- Patrol ----
   const target = choosePatrolTarget(game, k);
   if (!target) return;
@@ -506,42 +534,30 @@ function act(game, k, dt, seen) {
 
 function choosePatrolTarget(game, k) {
   const ai = k.ai;
-  const def = game.killerDef;
-
-  // Trapper: prioritize placing traps at strategic spots
+  // Prepare useful choke points, but do not let setup work eclipse urgent objectives.
   if (k.type === "trapper" && k.trapsLeft > 0 && ai.trapSpots) {
-    let best = null;
-    let bestD = Infinity;
-    for (const sp of ai.trapSpots) {
-      if (sp.placed) continue;
-      const d = dist(k.x, k.y, sp.x, sp.y);
-      // slight priority weighting: generators first, then pallets/windows, then routes
-      const w = d + sp.priority * 90;
-      if (w < bestD) {
-        bestD = w;
-        best = sp;
-      }
-    }
-    if (best) return { type: "trapspot", x: best.x, y: best.y };
+    const best = ai.trapSpots.filter(sp => !sp.placed)
+      .map(sp => ({ sp, score: dist(k.x,k.y,sp.x,sp.y) + sp.priority * 105 }))
+      .sort((x,y) => x.score-y.score)[0];
+    if (best && best.score < 260) return { type:"trapspot", x:best.sp.x, y:best.sp.y };
   }
-
-  // Endgame: watch the exit gates
   if (game.gensDone >= 5) {
-    const gates = game.gates;
-    const g = gates[(ai.patrolIndex || 0) % gates.length];
-    if (g) {
+    const gate = game.gates.map(g => {
       const x = g.side === "left" ? 70 : WORLD_W - 70;
-      return { type: "gate", x, y: g.y };
-    }
+      const active = g.open ? 260 : g.powered ? 120 : 0;
+      return { g, x, score: dist(k.x,k.y,x,g.y) - active - (g.progress || 0) * 0.9 };
+    }).sort((x,y)=>x.score-y.score)[0];
+    if (gate) return { type:"gate", x:gate.x, y:gate.g.y };
   }
-
-  // Generators
-  const incomplete = game.generators.filter((g) => !g.repaired);
-  const list = incomplete.length > 0 ? incomplete : game.generators;
-  if (list.length === 0) return null;
-  const idx = (ai.patrolIndex || 0) % list.length;
-  const g = list[idx];
-  return { type: "gen", x: g.x, y: g.y };
+  const incomplete = game.generators.filter(g => !g.repaired);
+  const candidates = (incomplete.length ? incomplete : game.generators).map(g => {
+    const workers = game.survivors.filter(s => s.repairTargetId === g.id && s.status !== "hooked" && s.status !== "downed" && s.status !== "carried").length;
+    const recent = (game.noiseEvents || []).reduce((v,n)=>Math.max(v,n.type === "repair" && dist(n.x,n.y,g.x,g.y)<90 ? Math.max(0,8-(game.time-n.t)) : 0),0);
+    const score = dist(k.x,k.y,g.x,g.y) - Math.min(95,(g.progress || 0)*85) - workers*42 - recent*7;
+    return { g, score };
+  }).sort((x,y)=>x.score-y.score);
+  const target = candidates[0]?.g;
+  return target ? { type:"gen", x:target.x, y:target.y } : null;
 }
 
 function moveToward(game, k, tx, ty, speed, dt, direct) {
@@ -553,7 +569,7 @@ function moveToward(game, k, tx, ty, speed, dt, direct) {
     k.vy = 0;
     return;
   }
-  const canDirect = direct || pathClear(game.map, k.x, k.y, tx, ty, opts);
+  const canDirect = pathClear(game.map, k.x, k.y, tx, ty, opts);
   if (canDirect) {
     const ang = Math.atan2(ty - k.y, tx - k.x);
     k.facing = ang;
