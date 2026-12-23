@@ -208,6 +208,7 @@ export default function GameApp() {
             </div>
             <div className="mt-5 flex flex-wrap justify-center gap-2">
               <button onClick={() => replayFileRef.current?.click()} className="rounded-xl border border-amber-400/50 bg-amber-400/10 px-4 py-3 text-xs font-black uppercase tracking-wider text-amber-200">Import match replays</button>
+              {replayData && <button onClick={() => setScreen("replay-list")} className="rounded-xl border border-slate-700 px-4 py-3 text-xs font-bold text-slate-200">Open replay library</button>}
               <input ref={replayFileRef} type="file" accept=".json,application/json" className="hidden" onChange={async (event) => {
                 const file = event.target.files?.[0];
                 if (!file) return;
@@ -233,7 +234,6 @@ export default function GameApp() {
             <div className="grid gap-2 sm:grid-cols-2">
               {replayData.matches.map((match, index) => <button key={match.match || index} onClick={() => { setSelectedReplay(index); setScreen("replay"); }} className="rounded-xl border border-slate-800 bg-slate-900 p-3 text-left hover:border-amber-400/60"><div className="flex items-center justify-between"><span className="font-bold">Match {match.match || index + 1}</span><span className="text-[10px] uppercase text-amber-300">{match.killer}</span></div><p className="mt-1 text-xs text-slate-400">{match.mode} mode · {match.result?.outcome || "Recorded"}</p><p className="mt-2 text-[10px] text-slate-500">{match.frames?.length || 0} frames · {(match.events || []).length} events</p></button>)}
             </div>
-            <button onClick={() => replayFileRef.current?.click()} className="mt-4 rounded-lg border border-amber-400/40 px-3 py-2 text-xs text-amber-200">Import another replay file</button>
           </div>
         </div>
       )}
