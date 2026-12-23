@@ -51,7 +51,7 @@ export function startSkillCheck(game, s, gen) {
     s.skillTimer = SURVIVOR_BASE.skillIntervalMin + Math.random() * (SURVIVOR_BASE.skillIntervalMax - SURVIVOR_BASE.skillIntervalMin);
     return;
   }
-  if (s.isPlayer) {
+  if (s.isPlayer && !game.config?.simulationAI) {
     const saveBestStacks = Math.min(8, game.killer?.perkStacks?.save_best || 0);
     const killerPressure = (game.killer?.mods?.skillZonePressure || 1) * (1 - saveBestStacks * 0.05);
     const zoneWidth = Math.PI * 2 * SURVIVOR_BASE.skillZone * mods.skillZone * killerPressure;
@@ -67,7 +67,7 @@ export function startSkillCheck(game, s, gen) {
     game.audio.skillCheckStart();
   } else {
     // AI auto-resolves after a short beat
-    const baseChance = s.archetype ? s.archetype.skillChance : 0.8;
+    const baseChance = game.config?.simulationAI && s.isPlayer ? 0.94 : (s.archetype ? s.archetype.skillChance : 0.8);
     const saveBestStacks = Math.min(8, game.killer?.perkStacks?.save_best || 0);
     const pressure = (game.killer?.mods?.skillZonePressure || 1) * (1 - saveBestStacks * 0.05);
     const chance = Math.max(0.05, Math.min(0.98, baseChance * pressure + Math.max(0, mods.skillZone - 1) * 0.2));
@@ -492,14 +492,14 @@ export function applyHit(game, k, s) {
     s.healProgress = 0;
     s.selfHealing = false;
     s.hasteUntil = game.time + 2;
-    s.hasteMult = 1.2;
+    s.hasteMult = 1.5;
     game.applyStatusEffect?.(s, "haste", 2);
     s.hitProtectionUntil = game.time + 2.2;
 
   } else if (s.status === "injured" && mods.extraHit && (s.perkHitCount || 0) < 1) {
     s.perkHitCount = (s.perkHitCount || 0) + 1;
     s.hasteUntil = game.time + 2;
-    s.hasteMult = 1.2;
+    s.hasteMult = 1.5;
     game.applyStatusEffect?.(s, "haste", 2);
     s.hitProtectionUntil = game.time + 2.2;
     game.pushMessage(`${s.isPlayer ? "Your" : s.name + "’s"} Iron Skin absorbed the hit!`);
