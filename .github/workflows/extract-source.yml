@@ -1,5 +1,6 @@
 name: Extract uploaded source
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths:
