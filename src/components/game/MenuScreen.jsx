@@ -48,17 +48,26 @@ function StatBar({ label, value }) {
 
 function effectTone(line) {
   const text = line.toLowerCase();
-  if (/cooldown|recharge|recovery/.test(text) && /[-−]\s*\d/.test(text)) return "good";
-  if (/cooldown|recharge|recovery/.test(text) && /[+]\s*\d/.test(text)) return "bad";
-  if (/speed|range|reach|width|duration|progress|success zone|bonus|haste|healing|repair|vault|aura|detection|stun/.test(text) && /[-−]\s*\d/.test(text)) return "bad";
-  if (/speed|range|reach|width|duration|progress|success zone|bonus|haste|healing|repair|vault|aura|detection|stun/.test(text) && /[+]\s*\d/.test(text)) return "good";
-  if (/reduced|slower|shorter|penalty|drains faster|takes longer|less\b|decreased/.test(text)) return "bad";
-  if (/increased|faster|larger|longer|more\b|gain|grants|revealed|avoid/.test(text)) return "good";
+  // Split trade-offs first; classify explicit drawbacks before benefits.
+  if (/penalty|takes longer|drains faster|slower|reduced|decreased|less\\b|shorter duration|smaller|but|however/.test(text)) return "bad";
+  if (/faster|increased|larger|more\\b|bonus|gain|grants|revealed|avoid|additional|extra|longer stun|longer hit protection/.test(text)) return "good";
   return "neutral";
 }
 function EffectLines({ description }) {
-  const lines = String(description || "No description is available for this entry.").split(/\n|;\s*/).map((line) => line.replace(/^•\s*/, "").trim()).filter(Boolean);
-  return <div className="space-y-2">{lines.map((line, index) => { const tone = effectTone(line); const style = tone === "good" ? "border-emerald-400/40 bg-emerald-500/10 text-emerald-200" : tone === "bad" ? "border-rose-400/40 bg-rose-500/10 text-rose-200" : "border-slate-700 bg-slate-800/70 text-slate-200"; const label = tone === "good" ? "Positive" : tone === "bad" ? "Negative" : "Effect"; return <div key={index} className={`rounded-lg border px-3 py-2 ${style}`}><span className="mb-1 block text-[9px] font-black uppercase tracking-[0.16em] opacity-80">{label}</span><p className="text-sm leading-relaxed">{line}</p></div>; })}</div>;
+  const rawLines = String(description || "No description is available for this entry.")
+    .split(/\\n|;\\s*/)
+    .map((line) => line.replace(/^•\\s*/, "").trim())
+    .filter(Boolean);
+  const lines = rawLines.flatMap((line) => line.split(/\\s+but\\s+/i).map((part) => part.trim()).filter(Boolean));
+  return <div className="space-y-2">{lines.map((line, index) => {
+    const tone = effectTone(line);
+    const color = tone === "good" ? "text-emerald-300" : tone === "bad" ? "text-red-400" : "text-slate-300";
+    const label = tone === "good" ? "Positive effect" : tone === "bad" ? "Negative effect" : "Effect";
+    return <div key={index} className="rounded-lg bg-slate-800/50 px-3 py-2">
+      <span className={`mb-1 block text-[9px] font-black uppercase tracking-[0.16em] ${color}`}>{label}</span>
+      <p className={`text-sm leading-relaxed ${color}`}>{line}</p>
+    </div>;
+  })}</div>;
 }
 
 export default function MenuScreen({ config, setConfig, onStart, onTutorial, onSettings }) {
