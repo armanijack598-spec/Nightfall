@@ -590,9 +590,10 @@ function annotateSideFlags(item, owner) {
   };
   item.beneficialTo = ["survivor", "killer"].filter((side) => item.sideFlags[side].beneficial);
   item.harmfulTo = ["survivor", "killer"].filter((side) => item.sideFlags[side].harmful);
-  item.conditionFlags = (item.description || "").split(/\\n|[;]+/).map((condition) => condition.replace(/^\\s*[•-]\\s*/, "").trim()).filter(Boolean).map((condition, index) => ({
-    index, condition, implemented: item.implemented !== false,
-    beneficialTo: item.beneficialTo, harmfulTo: item.harmfulTo,
+  const clauses = (item.description || "").split(/[\\n;]+/).map((condition) => condition.replace(/^\\s*[•-]\\s*/, "").trim()).filter(Boolean);
+  item.conditionFlags = effectFlags.map((flag, index) => ({
+    ...flag, index, description: clauses[index] || clauses[0] || flag.condition,
+    implemented: item.implemented !== false,
   }));
 }
 const SURVIVOR_ADDON_EFFECT_FLAGS = {
@@ -617,19 +618,20 @@ for (const addon of KILLER_ADDONS) annotateSideFlags(addon, "killer");
 
 // Surface exact-effect duplicates as explicit similarity groups for the loadout UI/audit.
 function buildSimilarityFlags(items) {
-  const signatures = new Map();
-  for (const item of items) {
-    const entries = Object.entries(item.effects || {}).sort(([a], [b]) => a.localeCompare(b));
-    if (!entries.length) continue;
-    const signature = JSON.stringify(entries);
-    if (!signatures.has(signature)) signatures.set(signature, []);
-    signatures.get(signature).push(item.id);
-  }
-  for (const item of items) {
-    const signature = JSON.stringify(Object.entries(item.effects || {}).sort(([a], [b]) => a.localeCompare(b)));
-    const matches = signatures.get(signature) || [];
-    item.similarPerksOrAddons = matches.length > 1 ? matches.filter((id) => id !== item.id) : [];
-    item.hasSimilarEffect = item.similarPerksOrAddons.length > 0;
+  const effectSets = items.map((item) => ({ item, keys: new Set(Object.keys(item.effects || {})) }));
+  for (const current of effectSets) {
+    const matches = effectSets.filter((candidate) => {
+      if (candidate.item.id === current.item.id || !candidate.keys.size || !current.keys.size) return false;
+      const overlap = [...current.keys].filter((key) => candidate.keys.has(key)).length;
+      const score = overlap / new Set([...current.keys, ...candidate.keys]).size;
+      return score >= 0.6;
+    }).map((candidate) => ({
+      id: candidate.item.id,
+      score: Number(([...current.keys].filter((key) => candidate.keys.has(key)).length / new Set([...current.keys, ...candidate.keys]).size).toFixed(2)),
+    }));
+    current.item.similarityScores = matches;
+    current.item.similarPerksOrAddons = matches.map((match) => match.id);
+    current.item.hasSimilarEffect = matches.length > 0;
   }
 }
 buildSimilarityFlags(SURVIVOR_PERKS);
