@@ -6,7 +6,7 @@ import { setTimeout as delay } from "node:timers/promises";
 const MATCHES = 20;
 const WIDTH = 1280;
 const HEIGHT = 720;
-const BASE_URL = "http://127.0.0.1:4173/Nightfall";
+const BASE_URL = "http://127.0.0.1:4173/";
 const outputDir = "reports/gameplay";
 const rawDir = "reports/gameplay-webm";
 await mkdir(outputDir, { recursive: true });
@@ -22,15 +22,18 @@ function run(command, args, options = {}) {
   });
 }
 
-const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "--host", "127.0.0.1", "--port", "4173", "--strictPort"], { stdio: "ignore" });
+const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "--base", "/", "--host", "127.0.0.1", "--port", "4173", "--strictPort"], { stdio: ["ignore", "pipe", "pipe"] });
 let browser;
 try {
+  let serverOutput = "";
+  server.stdout.on("data", chunk => { serverOutput += chunk.toString(); });
+  server.stderr.on("data", chunk => { serverOutput += chunk.toString(); });
   let ready = false;
   for (let i = 0; i < 120; i++) {
     try { const response = await fetch(BASE_URL); if (response.ok) { ready = true; break; } } catch {}
     await delay(500);
   }
-  if (!ready) throw new Error("Vite server did not become ready.");
+  if (!ready) throw new Error("Vite server did not become ready. Server output: " + serverOutput.slice(-5000));
   browser = await chromium.launch({ headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage", "--autoplay-policy=no-user-gesture-required", "--mute-audio"] });
 
   for (let index = 1; index <= MATCHES; index++) {
