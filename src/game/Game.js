@@ -566,14 +566,14 @@ export class Game {
     const canFire = (playerFiring || aiFiring) && k.status === "idle" && !k.carryingId && !k.action && !k.vault && k.attack.phase === "ready" && !k.sporeRecharging && k.abilityCooldown <= 0 && k.sporeCharge > 0;
     if (!canFire) { this.sporeStream = null; return; }
 
-    const drain = ab.chargeDrainPerSecond || 20;
+    const drain = (ab.chargeDrainPerSecond || 20) * (k.mods?.sporeChargeDrainMult || 1);
     const chargeBefore = k.sporeCharge;
     const activeDt = Math.min(dt, chargeBefore / drain);
     k.sporeCharge = Math.max(0, chargeBefore - drain * activeDt);
     const angle = k.facing || 0;
     const dx = Math.cos(angle), dy = Math.sin(angle);
     const sx = k.x + dx * 18, sy = k.y + dy * 18;
-    let length = ab.streamRange || 330;
+    let length = (ab.streamRange || 330) * (k.mods?.sporeRangeMult || 1);
     // Stop the stream at the first wall so it cannot infect through obstacles.
     for (let d = 8; d <= length; d += 8) {
       if (this.map.isBlockedTile(Math.floor((sx + dx * d) / TILE), Math.floor((sy + dy * d) / TILE))) {
@@ -582,7 +582,7 @@ export class Game {
       }
     }
     const ex = sx + dx * length, ey = sy + dy * length;
-    const width = ab.streamWidth || 23;
+    const width = (ab.streamWidth || 23) * (k.mods?.sporeWidthMult || 1);
     this.sporeStream = { x1: sx, y1: sy, x2: ex, y2: ey, width, angle };
 
     const segLenSq = Math.max(1, (ex - sx) ** 2 + (ey - sy) ** 2);
@@ -593,13 +593,17 @@ export class Game {
       if (I.dist(px, py, survivor.x, survivor.y) > width + survivor.radius) continue;
       survivor.infection = Math.min(100, (survivor.infection || 0) + (ab.infectionPerSecond || 38) * activeDt * (k.mods?.sporeInfectionMult || 1));
       survivor.infectionLastHitAt = this.time;
+      if (this.time >= (survivor.sporeSplashAt || 0)) {
+        survivor.sporeSplashAt = this.time + 0.35;
+        this.spawnBurst(survivor.x, survivor.y, "#a3e635", 2);
+      }
       if (survivor.infection >= 100 && !survivor.hasImplant) this.implantSurvivor(survivor, k);
     }
 
     if (k.sporeCharge <= 0.001) {
       k.sporeCharge = 0;
       k.sporeRecharging = true;
-      k.abilityCooldown = ab.rechargeTime || 8;
+      k.abilityCooldown = (ab.rechargeTime || 8) * (k.mods?.sporeRechargeMult || 1);
       this.sporeStream = null;
       this.pushMessage("Spore tank empty — recharging");
     }
