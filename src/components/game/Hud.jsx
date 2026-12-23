@@ -126,6 +126,7 @@ export default function Hud({ snapshot, settings, onPause, onLoadout, onToggleDe
                     />
                   </div>
                 )}
+                {s.selfUnhookAnimation > 0 && <div className="mt-1 animate-pulse text-[8px] font-black uppercase tracking-wider text-amber-300">Attempting self-unhook…</div>}
                 {!s.hasImplant && s.infection > 0 && <div className="mt-0.5 text-[8px] font-bold text-lime-300">Spore infection · {Math.round(s.infection)}%</div>}
                 {s.hasImplant && s.implantMax > 0 && (
                   <div className="mt-1">
