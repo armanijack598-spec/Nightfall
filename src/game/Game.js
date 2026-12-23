@@ -44,12 +44,12 @@ const STATUS_EFFECT_SIDES = {
 };
 
 export class Game {
-  constructor({ canvas, config, input, audio, settings, onSnapshot, onEnd }) {
+  constructor({ canvas, config, input, audio, settings, onSnapshot, onEnd, layout }) {
     this.config = config;
     this.mode = config.mode || "survivor";
     this.killerType = config.killerType || "stalker";
     this.killerDef = KILLERS[this.killerType] || KILLERS.stalker;
-    this.layout = this._randomizeLayout();
+    this.layout = layout || this._randomizeLayout();
     this.map = buildMap(this.layout);
     this.worldW = WORLD_W;
     this.worldH = WORLD_H;
