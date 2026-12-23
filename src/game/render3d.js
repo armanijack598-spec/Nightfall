@@ -99,8 +99,6 @@ export class Renderer3D {
           } else {
             this.world.add(box(TILE * 0.78, 18, 5, materials.window, x, 23, z));
           }
-        } else if (tile === T_GATE) {
-          this.world.add(box(TILE * 0.72, 40, 5, materials.gate, x, 20, z));
         }
       }
     }
@@ -108,7 +106,8 @@ export class Renderer3D {
     for (const p of game.pallets) {
       const plank = box(p.dir === "h" ? 30 : 8, p.state === "up" ? 38 : 7, p.dir === "h" ? 8 : 30, materials.pallet, p.x, p.state === "up" ? 20 : 4, p.y);
       plank.rotation.y = p.dir === "h" ? 0 : Math.PI / 2;
-      this.world.add(plank);
+      this.dynamic.add(plank);
+      p._mesh3d = plank;
     }
     for (const w of game.windows) {
       const frame = box(34, 35, 5, materials.window, w.x, 20, w.y);
@@ -145,6 +144,14 @@ export class Renderer3D {
       const g = box(24, 42, 18, materials.locker, locker.x, 21, locker.y);
       this.dynamic.add(g);
       locker._mesh3d = g;
+    }
+    for (const gate of game.gates || []) {
+      const g = new THREE.Group();
+      const leaf = box(gate.w * TILE * 0.78, 42, 7, materials.gate, 0, 21, 0);
+      g.add(leaf);
+      g.position.set(gate.x, 0, gate.y);
+      this.dynamic.add(g);
+      gate._mesh3d = g;
     }
     for (const station of game.removalBoxes || []) {
       const g = box(22, 24, 22, materials.green, station.x, 12, station.y);
