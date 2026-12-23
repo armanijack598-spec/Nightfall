@@ -595,6 +595,21 @@ function annotateSideFlags(item, owner) {
     beneficialTo: item.beneficialTo, harmfulTo: item.harmfulTo,
   }));
 }
+const SURVIVOR_ADDON_EFFECT_FLAGS = {
+  scraps_wire: { bonusSkillZone: 1.5 }, clean_cloth: { selfHealSpeed: 1.15 },
+  rusted_key: { firstGenBonus: 25 }, map_fragment: { showPalletAuras: true, showHookAuras: true, nearestGeneratorAura: true },
+  styptic: { avoidHitChance: 0.15 }, syringe: { selfHealSpeed: 1.5 }, firecracker: { palletStunBonus: 2 },
+  broken_compass: { survivorAuraRange: 400 }, stress_pill: { selfRecoverSpeed: 1.15 },
+  field_dressing: { selfHealSpeed: 1.15, repairSpeed: 0.96 }, signal_thread: { survivorAuraRange: 280 },
+  pocket_compass: { showPalletAuras: true, nearestGeneratorAura: true }, tuned_coil: { skillZone: 1.18, skillSweepSpeed: 1.08 },
+  reinforced_boots: { runSpeed: 1.04, vaultSpeed: 0.95 }, quick_patch: { repairSpeed: 1.08, skillFailPenaltyMult: 1.15 },
+  medic_wrap: { healSpeed: 1.15, selfHealSpeed: 1.05 }, spare_cell: { firstGenBonus: 8, skillBonus: 1 },
+  chalk_marks: { showPalletAuras: true }, silent_solder: { silentSkillFail: true, repairSpeed: 0.95 },
+  worn_leather: { runSpeed: 1.1 }, polished_lens: { skillSweepSpeed: 0.85 }, gauze: { selfHealSpeed: 1.25 },
+  cracked_watch: { skillFailPenaltyMult: 0.95 }, greased_gears: { skillBonus: 2 },
+  spring_insert: { chaseCooldown: -3 }, lucky_coin: { avoidHitChance: 0.2 },
+};
+for (const addon of ADDON_CATALOGUE) addon.effects = SURVIVOR_ADDON_EFFECT_FLAGS[addon.id] || {};
 for (const perk of SURVIVOR_PERKS) annotateSideFlags(perk, "survivor");
 for (const perk of KILLER_PERKS) annotateSideFlags(perk, "killer");
 for (const addon of ADDON_CATALOGUE) annotateSideFlags(addon, "survivor");
