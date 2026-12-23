@@ -1,0 +1,38 @@
+name: Nightfall full build and 20-match audit
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightfall-audit
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install dependencies
+        run: npm install
+      - name: Check patch formatting
+        run: git diff --check "${{ github.event.before }}" "${{ github.sha }}" || git diff --check
+      - name: Run perk and AI regression tests
+        run: npm test
+      - name: Build production website
+        run: npm run build
+      - name: Simulate and record 20 matches
+        run: node scripts/test-matches.mjs
