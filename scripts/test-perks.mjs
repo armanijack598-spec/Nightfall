@@ -12,6 +12,7 @@ const [perks, game, interactions, ai, render, killerAI, gameApp, recorder] = awa
   read("../src/components/game/GameApp.jsx"),
   read("./record-gameplay.mjs"),
 ]);
+const menu = await read("../src/components/game/MenuScreen.jsx");
 const runtime = [game, interactions, ai, render].join("\n");
 const checks = [];
 
@@ -55,9 +56,14 @@ assert.ok(game.includes('st.didHit ? 2.7 : 1.5') && game.includes('recoveryMinSp
 assert.ok(interactions.includes('s.hasteUntil = game.time + 1.8;') && interactions.includes('s.hasteMult = 1.5;') && interactions.includes('game.applyStatusEffect?.(s, "haste", 1.8)'), "Survivors must receive 50 percent Haste for 1.8 seconds after a hit");
 assert.ok(game.includes("allowedSides.includes(entity.kind)") && game.includes("[...this.survivors, this.killer]"), "Timed status effects must be side-validated and expire for both sides");
 assert.ok(perks.includes("addon.implemented = !!addonEffects[addon.id]") && perks.includes('"attackCooldown", "attackWindupMult", "moveSpeedMult"'), "Killer add-on implementation flags and advertised modifiers must be wired");
-assert.match(perks, /function annotateSideFlags\(item, owner\)/, "Every perk and add-on must receive side-benefit metadata");
-assert.match(perks, /item\.effectFlags = effectFlags/, "Each individual effect condition must receive a side flag");
-assert.match(perks, /intendedFor: owner, beneficialTo: \[\], harmfulTo: \[\]/, "Unsupported catalogue-only conditions must be explicitly flagged as inactive");
+assert.doesNotMatch(perks, /ownerEffectIsBeneficial|beneficialTo|harmfulTo|sideFlags|effectFlags/, "Perks and add-ons must not classify effects as positive or negative");
+assert.doesNotMatch(menu, /Positive Effect|Negative Effect|effectTone|beneficial|harmful/, "Effect descriptions must be displayed evenly without polarity groups");
+assert.match(menu, /<div className="space-y-2">[\s\S]{0,300}lines\.map/, "All effect lines must use one evenly spaced display group");
+assert.match(game, /d > effectiveReach \|\| !hasLOS\(this\.map, k\.x, k\.y, s\.x, s\.y\)/, "Basic attacks must not hit through walls");
+assert.match(game, /I\.dist\(k\.x, k\.y, s\.x, s\.y\)[\s\S]{0,150}hasLOS\(this\.map, k\.x, k\.y, s\.x, s\.y\)/, "Special attacks must also respect walls");
+assert.match(game, /removalStations \|\| \[\]\)\.slice\(0, 4\)/, "Infector must use no more than four fixed removal stations");
+assert.match(game, /pallets\.some\(q => \(Math\.abs\(q\.y-p\.y\) < 1/, "Pallet spawns must avoid placing pallets in lines");
+assert.match(killerAI, /const canDirect = pathClear\(game\.map, k\.x, k\.y, tx, ty, opts\)/, "Killer AI must use a valid path rather than direct steering through walls");
 assert.match(perks, /item\.similarPerksOrAddons =/, "Exact/near duplicate effect groups must be surfaced for review");
 assert.match(perks, /gauze: \{ selfHealSpeed: 1\.25 \}/, "Gauze must be distinct from Clean Cloth");
 assert.match(perks, /lucky_coin: \{ avoidHitChance: 0\.2 \}/, "Lucky Coin must be distinct from Styptic");
