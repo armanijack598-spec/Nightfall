@@ -522,6 +522,31 @@ function scoreArenaCandidate(layout) {
   };
 }
 
+
+// Offline build-time generation: run from scripts/build-permanent-maps.mjs.
+export function generatePermanentMapAssets() {
+  const candidates = [];
+  for (const seed of CANDIDATE_SEEDS) {
+    try {
+      const layout = buildArenaCandidate(seed);
+      const rating = scoreArenaCandidate(layout);
+      const m = rating.metrics;
+      if (m.spawnConnectivity && m.loopVariety >= 4 && m.palletSpots >= 6 &&
+          m.windowSpots >= 4 && m.generatorSpots >= 7 && m.hookSpots >= 9) {
+        candidates.push({ layout, score: rating.score, metrics: rating.metrics });
+      }
+    } catch (error) {
+      // Invalid candidates are excluded from the permanent catalogue.
+    }
+  }
+  candidates.sort((a, b) => b.score - a.score || a.layout.mapSeed - b.layout.mapSeed);
+  if (candidates.length < 3) throw new Error("Fewer than three maps passed offline validation: " + candidates.length);
+  return candidates.slice(0, 3).map((candidate, index) => ({
+    ...candidate,
+    id: "nightfall-" + (index + 1),
+    name: ["The Overgrowth", "The Broken Circuit", "The Hollow Grounds"][index],
+  }));
+}
 function getPermanentMaps() {
   if (permanentMapCache) return permanentMapCache;
   const candidates = [];
