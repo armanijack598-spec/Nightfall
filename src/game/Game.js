@@ -118,86 +118,99 @@ export class Game {
   }
 
   _randomizeLayout() {
-    const base = buildMap(MAP_DEF);
     const layout = {
       ...MAP_DEF,
-      windows: MAP_DEF.windows.map((p) => ({ ...p })),
+      wallRects: MAP_DEF.wallRects.map((r) => ({ ...r })),
+      gaps: MAP_DEF.gaps.map((r) => ({ ...r })),
+      windows: [],
       generators: MAP_DEF.generators.map((p) => ({ ...p })),
       hooks: MAP_DEF.hooks.map((p) => ({ ...p })),
       pallets: MAP_DEF.pallets.map((p) => ({ ...p })),
       gates: MAP_DEF.gates.map((p) => ({ ...p })),
+      crates: MAP_DEF.crates.map((p) => ({ ...p })),
+      loopTiles: [],
     };
-    const spawns = MAP_DEF.survivorSpawns;
-    const lockers = MAP_DEF.lockers;
-    const farFrom = (p, list, min) => list.every((q) => Math.hypot(p.x - q.x, p.y - q.y) >= min);
-    const floor = [];
-    for (let y = 2; y < MAP_H - 2; y++) for (let x = 2; x < MAP_W - 2; x++) {
-      if (base.tileAt(x, y) !== 0) continue;
-      if (!farFrom({ x, y }, spawns, 2.5) || !farFrom({ x, y }, lockers, 1.8)) continue;
-      floor.push({ x, y });
-    }
-    const pickFloor = (count, occupied, minGap, extraCheck = () => true) => {
-      const pool = [...floor].sort(() => Math.random() - 0.5);
-      const picked = [];
-      for (const p of pool) {
-        if (!farFrom(p, occupied.concat(picked), minGap) || !extraCheck(p)) continue;
-        picked.push(p);
-        if (picked.length >= count) break;
-      }
-      return picked;
-    };
-    // Seven randomized generator locations; survivors still need five to power the exits.
-    const gens = pickFloor(7, [], 5.2);
-    if (gens.length >= 7) layout.generators = gens;
-    const hooks = pickFloor(9, layout.generators, 5.0);
-    if (hooks.length >= 7) layout.hooks = hooks;
+    const addWall = (x1,y1,x2,y2) => layout.wallRects.push({x1,y1,x2,y2});
+    const addGap = (x,y) => layout.gaps.push({x1:x,y1:y,x2:x,y2:y});
+    // Fixed, authored loop families; their resource spawns are randomized separately.
+    addWall(22,6,33,6); addWall(22,6,22,9); addWall(33,6,33,9);
+    layout.loopTiles.push({type:"long_wall",x:22,y:6,w:12,h:4});
+    addWall(4,18,9,18); addWall(4,18,4,23);
+    layout.loopTiles.push({type:"L",x:4,y:18,w:6,h:6});
+    addWall(47,17,47,23); addWall(52,17,52,23); addWall(47,23,52,23);
+    layout.loopTiles.push({type:"U",x:47,y:17,w:6,h:7});
+    addWall(22,34,33,34); addWall(22,39,33,39);
+    addWall(22,34,22,39); addWall(33,34,33,39);
+    for (const [x,y] of [[23,34],[32,34],[25,39],[30,39],[22,36],[33,37]]) addGap(x,y);
+    layout.loopTiles.push({type:"jungle_gym",x:22,y:34,w:12,h:6});
 
-    // Pallets are drawn from wall-adjacent corridor tiles rather than open floor.
-    const isWallChoke = (p) => {
-      const n = base.tileAt(p.x, p.y - 1) !== 0;
-      const s = base.tileAt(p.x, p.y + 1) !== 0;
-      const w = base.tileAt(p.x - 1, p.y) !== 0;
-      const e = base.tileAt(p.x + 1, p.y) !== 0;
-      const blockedSides = [n, s, w, e].filter(Boolean).length;
-      const horizontalPassage = base.tileAt(p.x - 1, p.y) === 0 && base.tileAt(p.x + 1, p.y) === 0;
-      const verticalPassage = base.tileAt(p.x, p.y - 1) === 0 && base.tileAt(p.x, p.y + 1) === 0;
-      return blockedSides >= 2 && (horizontalPassage || verticalPassage);
-    };
-    const strictChokes = floor.filter(isWallChoke);
-    const fallbackChokes = floor.filter((p) => !isWallChoke(p) && [base.tileAt(p.x, p.y - 1), base.tileAt(p.x, p.y + 1), base.tileAt(p.x - 1, p.y), base.tileAt(p.x + 1, p.y)].some((t) => t !== 0));
-    const chokePool = [...strictChokes.sort(() => Math.random() - 0.5), ...fallbackChokes.sort(() => Math.random() - 0.5)];
-    const pallets = [];
-    for (const p of chokePool) {
-      if (!farFrom(p, layout.generators.concat(layout.hooks, pallets), 1.8)) continue;
-      const horizontalCross = base.tileAt(p.x - 1, p.y) === 0 && base.tileAt(p.x + 1, p.y) === 0;
-      const verticalCross = base.tileAt(p.x, p.y - 1) === 0 && base.tileAt(p.x, p.y + 1) === 0;
-      pallets.push({ ...p, dir: horizontalCross ? "v" : "h" });
-      if (pallets.length >= 12) break;
-    }
-    if (pallets.length >= 8) layout.pallets = pallets;
-
-    // Place the two randomized exits directly in the perimeter wall.
     const leftY = 7 + Math.floor(Math.random() * (MAP_H - 15));
     let rightY = 7 + Math.floor(Math.random() * (MAP_H - 15));
-    if (Math.abs(rightY - leftY) < 8) rightY = Math.min(MAP_H - 5, leftY + 9);
-    layout.gates = [
-      { x: 0, y: leftY, w: 1, h: 2, side: "left" },
-      { x: MAP_W - 1, y: rightY, w: 1, h: 2, side: "right" },
-    ];
-
-    const windowCandidates = [];
-    for (let y = 2; y < MAP_H - 2; y++) for (let x = 2; x < MAP_W - 2; x++) {
-      const t = base.tileAt(x, y);
-      if (t !== 1 && t !== 2) continue;
-      const horizontal = base.tileAt(x - 1, y) === 0 && base.tileAt(x + 1, y) === 0;
-      const vertical = base.tileAt(x, y - 1) === 0 && base.tileAt(x, y + 1) === 0;
-      if (horizontal || vertical) windowCandidates.push({ x, y, axis: horizontal ? "h" : "v" });
+    if (Math.abs(rightY-leftY)<8) rightY=Math.min(MAP_H-5,leftY+9);
+    layout.gates=[{x:0,y:leftY,w:1,h:2,side:"left"},{x:MAP_W-1,y:rightY,w:1,h:2,side:"right"}];
+    const base=buildMap(layout);
+    const spawns=MAP_DEF.survivorSpawns, lockers=MAP_DEF.lockers;
+    const shuffle=(items)=>[...items].sort(()=>Math.random()-0.5);
+    const farFrom=(p,list,min)=>list.every(q=>Math.hypot(p.x-q.x,p.y-q.y)>=min);
+    const floor=[];
+    for(let y=2;y<MAP_H-2;y++)for(let x=2;x<MAP_W-2;x++){
+      if(base.tileAt(x,y)!==0||!farFrom({x,y},spawns,2.5)||!farFrom({x,y},lockers,1.8))continue;
+      const open=[[1,0],[-1,0],[0,1],[0,-1]].filter(([dx,dy])=>base.tileAt(x+dx,y+dy)===0).length;
+      if(open>=2)floor.push({x,y});
     }
-    const selectedWindows = windowCandidates.sort(() => Math.random() - 0.5).slice(0, 8);
-    if (selectedWindows.length >= 4) layout.windows = selectedWindows;
+    const regions=[];
+    const xb=[[2,17],[18,36],[37,53]],yb=[[2,13],[14,27],[28,39]];
+    for(let row=0;row<3;row++)for(let col=0;col<3;col++)regions.push({x1:xb[col][0],x2:xb[col][1],y1:yb[row][0],y2:yb[row][1]});
+    const pickDistributed=(count,candidates,occupied,minGap,check=()=>true)=>{
+      const picked=[];
+      for(const region of shuffle(regions)){
+        const pool=shuffle(candidates.filter(p=>p.x>=region.x1&&p.x<=region.x2&&p.y>=region.y1&&p.y<=region.y2&&farFrom(p,occupied.concat(picked),minGap)&&check(p)));
+        if(pool.length)picked.push(pool[0]);
+        if(picked.length>=count)break;
+      }
+      if(picked.length<count)for(const p of shuffle(candidates)){if(farFrom(p,occupied.concat(picked),minGap)&&check(p))picked.push(p);if(picked.length>=count)break;}
+      return picked;
+    };
+    const generatorCandidates=floor.filter(p=>[[1,0],[-1,0],[0,1],[0,-1]].filter(([dx,dy])=>base.tileAt(p.x+dx,p.y+dy)===0).length>=3);
+    const gens=pickDistributed(7,generatorCandidates,[],4.7);
+    if(gens.length>=7)layout.generators=gens;
+    layout.generatorSpots=generatorCandidates.map(p=>({...p}));
+    const hookCandidates=floor.filter(p=>layout.generators.some(g=>Math.hypot(p.x-g.x,p.y-g.y)<=10.5));
+    let hooks=pickDistributed(9,hookCandidates,layout.generators,3.2);
+    if(hooks.length<7)hooks=pickDistributed(9,floor,layout.generators,2.8);
+    if(hooks.length>=7)layout.hooks=hooks;
+    layout.hookSpots=hookCandidates.map(p=>({...p}));
+
+    // Pallets must sit in a true two-wall choke with a clear crossing lane.
+    const palletCandidates=[];
+    for(const p of floor){
+      const n=base.tileAt(p.x,p.y-1)===1,s=base.tileAt(p.x,p.y+1)===1;
+      const w=base.tileAt(p.x-1,p.y)===1,e=base.tileAt(p.x+1,p.y)===1;
+      if(n&&s&&base.tileAt(p.x-1,p.y)===0&&base.tileAt(p.x+1,p.y)===0)palletCandidates.push({...p,dir:"v"});
+      else if(w&&e&&base.tileAt(p.x,p.y-1)===0&&base.tileAt(p.x,p.y+1)===0)palletCandidates.push({...p,dir:"h"});
+    }
+    const pallets=[];
+    for(const p of shuffle(palletCandidates)){
+      if(!farFrom(p,layout.generators.concat(layout.hooks,lockers,pallets),1.7)||!farFrom(p,spawns,2))continue;
+      pallets.push(p);if(pallets.length>=10)break;
+    }
+    if(pallets.length>=6)layout.pallets=pallets;
+    layout.palletSpots=palletCandidates.map(p=>({...p}));
+
+    // A window is one wall opening, supported by two side walls and open crossing space.
+    const windowCandidates=[];
+    for(let y=2;y<MAP_H-2;y++)for(let x=2;x<MAP_W-2;x++){
+      if(base.tileAt(x,y)!==1)continue;
+      const h=base.tileAt(x-1,y)===0&&base.tileAt(x+1,y)===0&&base.tileAt(x,y-1)===1&&base.tileAt(x,y+1)===1;
+      const v=base.tileAt(x,y-1)===0&&base.tileAt(x,y+1)===0&&base.tileAt(x-1,y)===1&&base.tileAt(x+1,y)===1;
+      if(h)windowCandidates.push({x,y,axis:"h"});else if(v)windowCandidates.push({x,y,axis:"v"});
+    }
+    const selectedWindows=[];
+    for(const w of shuffle(windowCandidates)){if(!farFrom(w,selectedWindows,7))continue;selectedWindows.push(w);if(selectedWindows.length>=6)break;}
+    if(selectedWindows.length>=4)layout.windows=selectedWindows;
+    layout.windowSpots=windowCandidates.map(p=>({...p}));
     return layout;
   }
-
   _setupEntities() {
     this.generators = this.layout.generators.map((p, i) => createGenerator(tileCenter(p.x, p.y), i));
     if (this.mode === "survivor" && this.playerMods.firstGenBonus > 0 && this.generators[0]) this.generators[0].progress = this.playerMods.firstGenBonus;
@@ -768,6 +781,8 @@ export class Game {
     let speed = baseOverride ?? (running ? SURVIVOR_BASE.runSpeed : SURVIVOR_BASE.walkSpeed);
     if (s.status === "downed") return SURVIVOR_BASE.crawlSpeed * (mods.crawlSpeed || 1);
     if (running) speed *= mods.runSpeed || 1;
+    if (this.config.simulationBalance === "survivor_favored") speed *= 1.06;
+    else if (this.config.simulationBalance === "killer_favored") speed *= 0.94;
     if (s.status === "injured") speed *= mods.injuredRunSpeed || 1;
     if (s.hasImplant) speed *= (this.killerDef.implant?.moveSpeedMult || 0.8) * (this.killer.mods?.implantMoveMult || 1);
     if (this.hasStatusEffect(s, "hindered")) speed *= 0.85;
@@ -901,7 +916,19 @@ export class Game {
     const trackingHealing = killerMods.trackHealing && this.survivors.some((s) => s.selfHealing || s.healingTargetId);
     const failureHaste = this.time < (this.killer.perkHasteUntil || 0) ? (killerMods.skillFailSpeedBoost || 1) : 1;
     const chaseMultiplier = this.killer.ai?.state === "chase" ? (killerMods.chaseSpeed || 1) : 1;
-    this.killer.speed = this.killerDef.speed * (killerMods.moveSpeedMult || 1) * Math.min(1.8, killerPerkSpeed * (this.powerOn ? (killerMods.endgameSpeed || 1) : 1) * failureHaste * (trackingHealing ? 1.12 : 1) * chaseMultiplier) * (this.killer.attack.phase === "recover" ? 0.5 : 1) * (this.hasStatusEffect(this.killer, "hindered") ? 0.85 : 1) * (this.hasStatusEffect(this.killer, "haste") ? 1.2 : 1) * (this.killerType === "infector" && (this.killer.sporeWindup > 0 || this.sporeStream) ? 0.82 : 1);
+    const recovery = this.killer.attack.phase === "recover" ? this.killer.attack : null;
+    let recoverySpeed = 1;
+    if (recovery) {
+      const duration = Math.max(0.001, recovery.recoveryDuration || recovery.timer || 1);
+      const progress = Math.max(0, Math.min(1, 1 - recovery.timer / duration));
+      const floorSpeed = recovery.recoveryMinSpeed || 0.125;
+      const smooth = (v) => v * v * (3 - 2 * v);
+      if (progress < 0.25) recoverySpeed = 0.5 - (0.5 - floorSpeed) * smooth(progress / 0.25);
+      else if (progress <= 0.75) recoverySpeed = floorSpeed;
+      else recoverySpeed = floorSpeed + (0.5 - floorSpeed) * smooth((progress - 0.75) / 0.25);
+    }
+    const simulationBalance = this.config.simulationBalance === "survivor_favored" ? 0.9 : this.config.simulationBalance === "killer_favored" ? 1.12 : 1;
+    this.killer.speed = this.killerDef.speed * (killerMods.moveSpeedMult || 1) * simulationBalance * Math.min(1.8, killerPerkSpeed * (this.powerOn ? (killerMods.endgameSpeed || 1) : 1) * failureHaste * (trackingHealing ? 1.12 : 1) * chaseMultiplier) * recoverySpeed * (this.hasStatusEffect(this.killer, "hindered") ? 0.85 : 1) * (this.hasStatusEffect(this.killer, "haste") ? 1.2 : 1) * (this.killerType === "infector" && (this.killer.sporeWindup > 0 || this.sporeStream) ? 0.82 : 1);
     this.killerAuraRange = Math.max(killerMods.auraRange || 0, this.powerOn ? (killerMods.endgameAuraRange || 0) : 0) * (killerMods.auraRangeMult || 1) + (killerMods.auraRangeBonus || 0);
 
     for (const s of this.survivors) {
@@ -1850,8 +1877,10 @@ export class Game {
           }
         }
         atk.phase = "recover";
-        const antiTunnelDelay = hitTarget && this.time < (hitTarget.recentlyUnhookedUntil || 0) ? 0.9 : 0;
-        atk.timer = this.cheats.noCooldowns ? 0.08 : Math.max(hit ? 2.7 : 0, this.killerDef.attackCooldown * (mods.attackCooldown || 1)) + antiTunnelDelay + (hit ? 0 : this.killerDef.attackMissSlow);
+        atk.recoveryKind = hit ? "hit" : "miss";
+        atk.recoveryDuration = this.cheats.noCooldowns ? 0.08 : (hit ? 2.7 : 1.5) * (mods.attackCooldown || 1);
+        atk.recoveryMinSpeed = hit ? 0.125 : 0.25;
+        atk.timer = atk.recoveryDuration;
         atk.cooldown = atk.timer;
       }
     } else if (atk.phase === "recover") {
@@ -1890,12 +1919,12 @@ export class Game {
         k.abilityState = null;
         k.vx = 0;
         k.vy = 0;
-        if (!st.didHit) {
-          k.attack.phase = "recover";
-          k.attack.timer = 0.9;
-          k.attack.cooldown = 0.9;
-          k.abilityCooldown = Math.max(k.abilityCooldown || 0, 0.9);
-        }
+        k.attack.phase = "recover";
+        k.attack.recoveryKind = st.didHit ? "hit" : "miss";
+        k.attack.recoveryDuration = this.cheats.noCooldowns ? 0.08 : (st.didHit ? 2.7 : 1.5) * (mods.attackCooldown || 1);
+        k.attack.recoveryMinSpeed = st.didHit ? 0.125 : 0.25;
+        k.attack.timer = k.attack.recoveryDuration;
+        k.attack.cooldown = k.attack.timer;
       }
     }
 
