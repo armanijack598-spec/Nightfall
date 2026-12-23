@@ -37,6 +37,39 @@ for (let i = 0; i < MATCHES; i++) {
   assert.equal(game.generators.length, 7, "Each match should create seven generators");
   assert.ok(game.pallets.length >= 6, "Each match should create a playable pallet layout");
   assert.ok(game.windows.length >= 4, "Each match should create windows");
+  assert.ok(game.layout.loopTiles?.some((tile) => tile.type === "long_wall") && game.layout.loopTiles?.some((tile) => tile.type === "L") && game.layout.loopTiles?.some((tile) => tile.type === "U") && game.layout.loopTiles?.some((tile) => tile.type === "jungle_gym"), "Each map must contain the authored loop families");
+  for (const pallet of game.layout.pallets) {
+    assert.equal(game.map.tileAt(pallet.x,pallet.y), 0, "Pallet must occupy floor");
+    if (pallet.dir === "v") {
+      assert.equal(game.map.tileAt(pallet.x,pallet.y-1), 1, "Vertical pallet must have a north wall");
+      assert.equal(game.map.tileAt(pallet.x,pallet.y+1), 1, "Vertical pallet must have a south wall");
+      assert.equal(game.map.tileAt(pallet.x-1,pallet.y), 0, "Vertical pallet must have a west crossing lane");
+      assert.equal(game.map.tileAt(pallet.x+1,pallet.y), 0, "Vertical pallet must have an east crossing lane");
+    } else {
+      assert.equal(game.map.tileAt(pallet.x-1,pallet.y), 1, "Horizontal pallet must have a west wall");
+      assert.equal(game.map.tileAt(pallet.x+1,pallet.y), 1, "Horizontal pallet must have an east wall");
+      assert.equal(game.map.tileAt(pallet.x,pallet.y-1), 0, "Horizontal pallet must have a north crossing lane");
+      assert.equal(game.map.tileAt(pallet.x,pallet.y+1), 0, "Horizontal pallet must have a south crossing lane");
+    }
+  }
+  for (const window of game.layout.windows) {
+    assert.equal(game.map.tileAt(window.x,window.y), 2, "Window must occupy a single wall opening");
+    if (window.axis === "v") {
+      assert.equal(game.map.tileAt(window.x-1,window.y), 1, "Vertical window must have a west support wall");
+      assert.equal(game.map.tileAt(window.x+1,window.y), 1, "Vertical window must have an east support wall");
+      assert.equal(game.map.tileAt(window.x,window.y-1), 0, "Vertical window must have a north crossing lane");
+      assert.equal(game.map.tileAt(window.x,window.y+1), 0, "Vertical window must have a south crossing lane");
+    } else {
+      assert.equal(game.map.tileAt(window.x,window.y-1), 1, "Horizontal window must have a north support wall");
+      assert.equal(game.map.tileAt(window.x,window.y+1), 1, "Horizontal window must have a south support wall");
+      assert.equal(game.map.tileAt(window.x-1,window.y), 0, "Horizontal window must have a west crossing lane");
+      assert.equal(game.map.tileAt(window.x+1,window.y), 0, "Horizontal window must have an east crossing lane");
+    }
+  }
+  for (let a=0;a<game.layout.windows.length;a++) for (let b=a+1;b<game.layout.windows.length;b++) {
+    assert.ok(Math.hypot(game.layout.windows[a].x-game.layout.windows[b].x,game.layout.windows[a].y-game.layout.windows[b].y)>=7, "Windows must not spawn as adjacent duplicates");
+  }
+
 
   let steps = 0;
   let nextCapture = 0;
