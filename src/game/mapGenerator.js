@@ -195,6 +195,22 @@ function buildArenaCandidate(seed) {
       }
     }
   }
+  layout.mapSkeleton = {
+    columns, rows,
+    modules: observed.map((patternIndex, moduleId) => {
+      const col = moduleId % columns;
+      const row = Math.floor(moduleId / columns);
+      const pattern = PATTERNS[patternIndex] || PATTERNS[0];
+      const edge = row === 0 || col === 0 || row === rows - 1 || col === columns - 1;
+      const landmark = !edge && col >= Math.floor(columns / 2) - 1 && col <= Math.floor(columns / 2) &&
+        row >= Math.floor(rows / 2) - 1 && row <= Math.floor(rows / 2);
+      return {
+        moduleId, col, row, prefabId: pattern.name,
+        role: edge ? "edge" : landmark ? "landmark" : pattern.name === "open" ? "filler" : "maze",
+        rotation: 0,
+      };
+    }),
+  };
   layout.wallRects = [...wallSet].map((value) => {
     const [x, y] = value.split(",").map(Number);
     return { x1:x, y1:y, x2:x, y2:y };
@@ -323,6 +339,13 @@ function buildArenaCandidate(seed) {
   }
   layout.hooks = hooks.slice(0, 9);
   layout.hookSpots = hookCandidates;
+  layout.placementSockets = {
+    pallets: palletCandidates.map((point) => ({ ...point, kind: "pallet" })),
+    windows: windowCandidates.map((point) => ({ ...point, kind: "window" })),
+    generators: floor.map((point) => ({ ...point, kind: "generator" })),
+    hooks: hookCandidates.map((point) => ({ ...point, kind: "hook" })),
+  };
+  layout.chaseBudget = scoreChaseResourceBudget(layout);
   return layout;
 }
 
@@ -402,6 +425,63 @@ function sectorCoverage(points) {
   return sectors.size;
 }
 
+
+// 3x3 regional chase-resource budget. Loop families contribute baseline safety;
+// pallets and windows consume additional budget so strong resources cannot pile
+// into one corner while other regions become dead zones.
+const LOOP_SAFETY = { open: 0, long_wall: 1.15, L: 1.45, U: 1.8, jungle_gym: 1.9, offset_loop: 1.2 };
+function sectorIndex(point) {
+  const col = Math.min(2, Math.max(0, Math.floor(point.x / MAP_W * 3)));
+  const row = Math.min(2, Math.max(0, Math.floor(point.y / MAP_H * 3)));
+  return row * 3 + col;
+}
+export function scoreChaseResourceBudget(layout) {
+  const sectors = Array.from({ length: 9 }, (_, index) => ({
+    index, loops: 0, strongLoops: 0, pallets: 0, windows: 0, resourceUnits: 0,
+  }));
+  for (const loop of layout.loopTiles || []) {
+    const sector = sectors[sectorIndex({ x: loop.x + loop.w / 2, y: loop.y + loop.h / 2 })];
+    const strength = LOOP_SAFETY[loop.type] || 0;
+    sector.loops++;
+    sector.resourceUnits += strength;
+    if (strength >= 1.7) sector.strongLoops++;
+  }
+  for (const point of layout.pallets || []) {
+    const sector = sectors[sectorIndex(point)];
+    sector.pallets++;
+    sector.resourceUnits += 1.35;
+  }
+  for (const point of layout.windows || []) {
+    const sector = sectors[sectorIndex(point)];
+    sector.windows++;
+    sector.resourceUnits += 1;
+  }
+  const active = sectors.filter((sector) => sector.loops > 0);
+  const coveredSectors = sectors.filter((sector) => sector.pallets + sector.windows > 0).length;
+  const overloadedSectors = active.filter((sector) =>
+    sector.resourceUnits > 5.4 || sector.strongLoops > 2 || sector.pallets > 2 || sector.windows > 2
+  ).length;
+  const underServedSectors = active.filter((sector) =>
+    sector.pallets + sector.windows === 0 && sector.loops >= 2
+  ).length;
+  const averageUnits = active.length
+    ? active.reduce((sum, sector) => sum + sector.resourceUnits, 0) / active.length
+    : 0;
+  const variance = active.length
+    ? active.reduce((sum, sector) => sum + (sector.resourceUnits - averageUnits) ** 2, 0) / active.length
+    : 0;
+  const balanceScore = Math.max(0, Math.min(100,
+    100 - overloadedSectors * 18 - underServedSectors * 8 - Math.sqrt(variance) * 8
+  ));
+  return {
+    sectors,
+    coveredSectors,
+    overloadedSectors,
+    underServedSectors,
+    balanceScore: Math.round(balanceScore),
+  };
+}
+
 function scoreArenaCandidate(layout) {
   const geometry = buildMap({ ...layout, windows: [], gates: [], crates: [] });
   const reachable = getSpawnReachableTiles(geometry, layout);
@@ -432,6 +512,8 @@ function scoreArenaCandidate(layout) {
   const topologyScore = Math.min(1, topology.cycleRank / 150);
   const deadEndPenalty = Math.max(0, topology.deadEndRatio - 0.16);
   const sectorScore = (objectiveSpread / 9) * 0.6 + (loopSpread / 9) * 0.4;
+  const chaseBudget = scoreChaseResourceBudget(layout);
+  const chaseBudgetScore = chaseBudget.balanceScore / 100;
   const spawnTravelScore = spawnGenDistances.length
     ? Math.min(1, spawnGenDistances.reduce((a, b) => a + b, 0) / spawnGenDistances.length / 34)
     : 0;
@@ -443,7 +525,8 @@ function scoreArenaCandidate(layout) {
     routeOptionScore * 14 +
     topologyScore * 10 +
     patrolDistanceScore * 9 +
-    sectorScore * 10 +
+    sectorScore * 8 +
+    chaseBudgetScore * 8 +
     spawnTravelScore * 6 +
     Math.min(1, (layout.generatorSpots?.length || 0) / 7) * 3 +
     Math.min(1, (layout.hookSpots?.length || 0) / 9) * 2 -
@@ -464,6 +547,10 @@ function scoreArenaCandidate(layout) {
       objectiveSectorCoverage: objectiveSpread,
       loopSectorCoverage: loopSpread,
       averageGeneratorPathDistance: Number(genDistances.toFixed(1)),
+      chaseBudgetScore: chaseBudget.balanceScore,
+      chaseResourceSectorCoverage: chaseBudget.coveredSectors,
+      overloadedChaseSectors: chaseBudget.overloadedSectors,
+      underServedChaseSectors: chaseBudget.underServedSectors,
     },
   };
 }
@@ -499,21 +586,32 @@ function clonePoints(points) {
   return (points || []).map((point) => ({ ...point }));
 }
 
-function selectPallets(candidates, protectedPoints, rng) {
+function selectPallets(candidates, protectedPoints, rng, loopTiles = []) {
   const picked = [];
   const modules = new Set();
+  const sectorCounts = Array(9).fill(0);
+  const loopStrength = Array(9).fill(0);
+  for (const loop of loopTiles) {
+    const sector = sectorIndex({ x: loop.x + loop.w / 2, y: loop.y + loop.h / 2 });
+    loopStrength[sector] += LOOP_SAFETY[loop.type] || 0;
+  }
   for (const point of shuffle(candidates, rng)) {
+    const sector = sectorIndex(point);
+    if (sectorCounts[sector] >= 2 || loopStrength[sector] + (sectorCounts[sector] + 1) * 1.35 > 5.4) continue;
     if (modules.has(point.moduleId) || !farFrom(point, protectedPoints, 2.1) || !farFrom(point, picked, 5.2)) continue;
     if (picked.some((other) => (other.y === point.y && Math.abs(other.x - point.x) < 9) ||
       (other.x === point.x && Math.abs(other.y - point.y) < 9))) continue;
     picked.push({ ...point });
+    sectorCounts[sector]++;
     modules.add(point.moduleId);
     if (picked.length === 12) break;
   }
   if (picked.length < 6) {
     for (const point of shuffle(candidates, rng)) {
-      if (modules.has(point.moduleId) || !farFrom(point, protectedPoints, 1.7) || !farFrom(point, picked, 3.8)) continue;
+      const sector = sectorIndex(point);
+      if (sectorCounts[sector] >= 3 || modules.has(point.moduleId) || !farFrom(point, protectedPoints, 1.7) || !farFrom(point, picked, 3.8)) continue;
       picked.push({ ...point });
+      sectorCounts[sector]++;
       modules.add(point.moduleId);
       if (picked.length >= 6) break;
     }
@@ -521,7 +619,7 @@ function selectPallets(candidates, protectedPoints, rng) {
   return picked;
 }
 
-function selectWindows(candidates, map, reachable, pallets, rng) {
+function selectWindows(candidates, map, reachable, pallets, rng, loopTiles = []) {
   const palletWalls = new Set();
   for (const point of pallets) {
     if (point.dir === "v") {
@@ -534,7 +632,17 @@ function selectWindows(candidates, map, reachable, pallets, rng) {
   }
   const picked = [];
   const modules = new Set();
+  const sectorCounts = Array(9).fill(0);
+  const loopStrength = Array(9).fill(0);
+  for (const loop of loopTiles) {
+    const sector = sectorIndex({ x: loop.x + loop.w / 2, y: loop.y + loop.h / 2 });
+    loopStrength[sector] += LOOP_SAFETY[loop.type] || 0;
+  }
   for (const point of shuffle(candidates, rng)) {
+    const sector = sectorIndex(point);
+    const palletCount = pallets.filter((pallet) => sectorIndex(pallet) === sector).length;
+    if (sectorCounts[sector] >= 2 || palletCount + sectorCounts[sector] >= 3 ||
+        loopStrength[sector] + palletCount * 1.35 + sectorCounts[sector] + 1 > 5.4) continue;
     if (modules.has(point.moduleId) || palletWalls.has(key(point.x, point.y)) || !farFrom(point, picked, 8)) continue;
     if (point.axis === "h") {
       if (map.tileAt(point.x - 1, point.y) !== 0 || map.tileAt(point.x + 1, point.y) !== 0 ||
@@ -542,13 +650,17 @@ function selectWindows(candidates, map, reachable, pallets, rng) {
     } else if (map.tileAt(point.x, point.y - 1) !== 0 || map.tileAt(point.x, point.y + 1) !== 0 ||
       !reachable.has(key(point.x, point.y - 1)) || !reachable.has(key(point.x, point.y + 1))) continue;
     picked.push({ ...point });
+    sectorCounts[sector]++;
     modules.add(point.moduleId);
     if (picked.length >= 8) break;
   }
   if (picked.length < 4) {
     for (const point of shuffle(candidates, rng)) {
-      if (modules.has(point.moduleId) || palletWalls.has(key(point.x, point.y)) || !farFrom(point, picked, 5)) continue;
+      const sector = sectorIndex(point);
+      const palletCount = pallets.filter((pallet) => sectorIndex(pallet) === sector).length;
+      if (sectorCounts[sector] >= 3 || palletCount + sectorCounts[sector] >= 4 || modules.has(point.moduleId) || palletWalls.has(key(point.x, point.y)) || !farFrom(point, picked, 5)) continue;
       picked.push({ ...point });
+      sectorCounts[sector]++;
       modules.add(point.moduleId);
       if (picked.length >= 4) break;
     }
@@ -563,6 +675,7 @@ function randomizeObjects(base, mapRecord, seed) {
     wallRects: clonePoints(base.wallRects),
     gaps: clonePoints(base.gaps),
     loopTiles: clonePoints(base.loopTiles),
+    mapSkeleton: base.mapSkeleton ? { ...base.mapSkeleton, modules: clonePoints(base.mapSkeleton.modules) } : null,
     survivorSpawns: clonePoints(base.survivorSpawns),
     killerSpawns: Object.fromEntries(Object.entries(base.killerSpawns).map(([type, point]) => [type, { ...point }])),
     crates: [],
@@ -591,7 +704,8 @@ function randomizeObjects(base, mapRecord, seed) {
   layout.pallets = selectPallets(
     (base.palletSpots || []).filter((point) => reachable.has(key(point.x, point.y))),
     protectedPoints,
-    rng
+    rng,
+    layout.loopTiles
   );
   if (layout.pallets.length < 6) layout.pallets = clonePoints(base.pallets);
   layout.windows = selectWindows(
@@ -599,7 +713,8 @@ function randomizeObjects(base, mapRecord, seed) {
     structuralMap,
     reachable,
     layout.pallets,
-    rng
+    rng,
+    layout.loopTiles
   );
   if (layout.windows.length < 4) layout.windows = clonePoints(base.windows);
 
@@ -627,7 +742,19 @@ function randomizeObjects(base, mapRecord, seed) {
   const stations = chooseDistributed(4, stationPool, [], 3.0, rng);
   layout.removalStations = stations.length >= 4 ? stations.slice(0, 4) : clonePoints(base.removalStations);
   layout.spawnConnectivity = protectedPoints.every((point) => reachable.has(key(point.x, point.y)));
-  layout.mapMetrics = mapRecord.metrics;
+  layout.placementSockets = {
+    pallets: clonePoints(base.palletSpots || []).map((point) => ({ ...point, kind: "pallet" })),
+    windows: clonePoints(base.windowSpots || []).map((point) => ({ ...point, kind: "window" })),
+    generators: clonePoints(base.generatorSpots || []).map((point) => ({ ...point, kind: "generator" })),
+    hooks: clonePoints(base.hookSpots || []).map((point) => ({ ...point, kind: "hook" })),
+  };
+  layout.chaseBudget = scoreChaseResourceBudget(layout);
+  layout.mapMetrics = { ...mapRecord.metrics, ...layout.chaseBudget,
+    chaseBudgetScore: layout.chaseBudget.balanceScore,
+    chaseResourceSectorCoverage: layout.chaseBudget.coveredSectors,
+    overloadedChaseSectors: layout.chaseBudget.overloadedSectors,
+    underServedChaseSectors: layout.chaseBudget.underServedSectors,
+  };
   return layout;
 }
 
