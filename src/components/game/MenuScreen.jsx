@@ -111,22 +111,38 @@ function effectTone(line, role = "survivor") {
 }
 
 function EffectLines({ description, role = "survivor" }) {
-  // Each trade-off clause is its own effect. "But" is a separator, never
-  // part of the effect text, so one clause cannot color the next one.
+  // Split every independently stated effect before classifying it.
   const lines = String(description || "No description is available for this entry.")
-    .split(/\r?\n|;\s*|\s*,?\s+\bbut\b\s+/i)
-    .map((line) => line.replace(/^\s*[•·-]\s*/, "").trim().replace(/[;,]\s*$/, "").trim())
-    .filter(Boolean);
+    .split(/\\r?\\n|;\\s*|\\s*,?\\s+\\bbut\\b\\s+/i)
+    .flatMap((part) => part.split(/\\s+\\band\\b\\s+(?=(?:your|the|a|an|survivors?|killer|generator|skill check|movement|repair|healing|vault|range|duration|cooldown|tank|stream|spray|implant|aura|removal|infection|action|movement|implant|spore)\\b)/i))
+    .map((line) => line.replace(/^\\s*[•·-]\\s*/, "").trim().replace(/[;,]\\s*$/, "").replace(/[.]$/, "").trim())
+    .filter(Boolean)
+    .map((line, index) => ({ id: index, line, tone: effectTone(line, role) }));
 
-  return <div className="space-y-2">{lines.map((line, index) => {
-    const tone = effectTone(line, role);
-    const color = tone === "good" ? "text-emerald-300" : tone === "bad" ? "text-red-400" : "text-slate-300";
-    const label = tone === "good" ? "Positive Effect" : tone === "bad" ? "Negative Effect" : "Effect";
-    return <div key={index} className="rounded-lg bg-slate-800/50 px-3 py-2">
-      <span className={"mb-1 block text-[9px] font-black uppercase tracking-[0.16em] " + color}>• {label}</span>
-      <p className={"text-sm leading-relaxed " + color}>{line}</p>
-    </div>;
-  })}</div>;
+  const positives = lines.filter((effect) => effect.tone === "good");
+  const negatives = lines.filter((effect) => effect.tone === "bad");
+  const other = lines.filter((effect) => effect.tone === "neutral");
+
+  const renderGroup = (effects, title, color) => effects.length > 0 && (
+    <section className="space-y-2">
+      <h3 className={"text-[10px] font-black uppercase tracking-[0.18em] " + color}>
+        • {title}{effects.length > 1 ? "s" : ""}
+      </h3>
+      {effects.map((effect) => (
+        <div key={effect.id} className="rounded-lg bg-slate-800/50 px-3 py-2">
+          <p className={"text-sm leading-relaxed " + color}>{effect.line}</p>
+        </div>
+      ))}
+    </section>
+  );
+
+  return (
+    <div className="space-y-3">
+      {renderGroup(positives, "Positive Effect", "text-emerald-300")}
+      {renderGroup(negatives, "Negative Effect", "text-red-400")}
+      {renderGroup(other, "Other Effect", "text-slate-300")}
+    </div>
+  );
 }
 export default function MenuScreen({ config, setConfig, onStart, onTutorial, onSettings }) {
   const isSurvivor = config.mode === "survivor";
