@@ -91,7 +91,7 @@ checks.push("Last Resort", "5% self-unhook on both stages", "shared player/AI mo
 const navigation = await readFile(new URL("../src/game/navigation.js", import.meta.url), "utf8");
 assert.ok(navigation.includes("class MinHeap") && navigation.includes("open=new MinHeap()"), "Pathfinding must use a binary min-heap rather than a linear open-list scan");
 assert.ok(navigation.includes("const offsets=[[0,0],[r,0],[-r,0],[0,r],[0,-r]"), "Path smoothing must check the moving character's clearance around the full body");
-assert.ok(killerAI.slice(killerAI.indexOf("function moveToward"), killerAI.indexOf("function checkPalletBlock")).includes("Never replace a failed route"), "Killer AI must stop and replan when no valid route exists");
+assert.ok(killerAI.slice(killerAI.indexOf("function moveToward"), killerAI.indexOf("function checkPalletBlock")).includes("A failed route is not permission"), "Killer AI must stop and replan when no valid route exists");
 const survivorNavigator = ai.slice(ai.indexOf("function navigate"), ai.indexOf("function avoidTraps"));
 assert.ok(!survivorNavigator.includes("fallback: steer directly") && !survivorNavigator.includes("const dx = tx - s.x"), "Survivor AI must not substitute direct steering for a failed path");
 assert.ok(game.includes("wallRects: [],"));
