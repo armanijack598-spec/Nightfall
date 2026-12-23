@@ -43,7 +43,11 @@ export class Renderer3D {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color("#070b14");
     this.scene.fog = new THREE.Fog("#070b14", 900, 2500);
-    this.camera = new THREE.OrthographicCamera(-400, 400, 250, -250, 1, 4000);
+    this.camera = new THREE.PerspectiveCamera(72, 16 / 9, 0.1, 3200);
+    this.camera.position.set(WORLD_W / 2, 90, WORLD_H / 2 + 120);
+    this.cameraTarget = new THREE.Vector3(WORLD_W / 2, 36, WORLD_H / 2);
+    this.cameraPosition = this.camera.position.clone();
+    this.raycaster = new THREE.Raycaster();
     this.camera.up.set(0, 1, 0);
     this.webgl = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance", preserveDrawingBuffer: true });
     this.webgl.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
@@ -168,25 +172,54 @@ export class Renderer3D {
   resize(width, height) {
     this.webgl.setSize(Math.max(1, Math.round(width)), Math.max(1, Math.round(height)), false);
     this.camera.aspect = width / Math.max(1, height);
+    this.camera.updateProjectionMatrix();
   }
 
-  render(width, height, focus, zoom, gameTime) {
+  render(width, height, focus, mode, gameTime) {
     this.resize(width, height);
-    const viewHeight = height / Math.max(0.1, zoom);
-    const viewWidth = width / Math.max(0.1, zoom);
-    this.camera.left = -viewWidth / 2;
-    this.camera.right = viewWidth / 2;
-    this.camera.top = viewHeight / 2;
-    this.camera.bottom = -viewHeight / 2;
-    this.camera.updateProjectionMatrix();
+    const game = this.game;
+    const entity = focus || game.playerSurvivor || game.killer;
+    if (!entity) return;
 
-    const target = new THREE.Vector3(focus.x, 0, focus.y);
-    const cameraHeight = Math.max(620, viewHeight * 1.2);
-    this.camera.position.set(focus.x, cameraHeight, focus.y + cameraHeight * 0.58);
-    this.camera.lookAt(target);
+    // Dead by Daylight-style viewpoints: survivors use a trailing third-person
+    // camera; the Killer uses a first-person camera at eye height.
+    const facing = Number.isFinite(entity.facing) ? entity.facing : 0;
+    const forward = new THREE.Vector3(Math.sin(facing), 0, -Math.cos(facing));
+    const right = new THREE.Vector3(forward.z, 0, -forward.x);
+    const firstPerson = mode === "killer" && entity === game.killer;
+    const target = new THREE.Vector3(
+      entity.x + (firstPerson ? forward.x * 10 : forward.x * 42),
+      firstPerson ? 39 : 39,
+      entity.y + (firstPerson ? forward.z * 10 : forward.z * 42)
+    );
+    let desiredPosition;
+    if (firstPerson) {
+      desiredPosition = new THREE.Vector3(entity.x, 39, entity.y).addScaledVector(forward, 5);
+    } else {
+      desiredPosition = new THREE.Vector3(entity.x, 0, entity.y)
+        .addScaledVector(forward, -112)
+        .addScaledVector(right, 24);
+      desiredPosition.y = 91;
+      // Keep the shoulder camera from passing through nearby walls.
+      const rayDirection = desiredPosition.clone().sub(target);
+      const cameraDistance = rayDirection.length();
+      rayDirection.normalize();
+      this.raycaster.set(target, rayDirection);
+      this.raycaster.far = cameraDistance;
+      const obstruction = this.raycaster.intersectObjects(this.world.children, true)
+        .find((hit) => hit.distance > 2);
+      if (obstruction) {
+        desiredPosition.copy(target).addScaledVector(rayDirection, Math.max(24, obstruction.distance - 12));
+      }
+    }
+
+    const positionBlend = firstPerson ? 0.42 : 0.22;
+    this.cameraPosition.lerp(desiredPosition, positionBlend);
+    this.cameraTarget.lerp(target, firstPerson ? 0.5 : 0.28);
+    this.camera.position.copy(this.cameraPosition);
+    this.camera.lookAt(this.cameraTarget);
     this.camera.updateMatrixWorld();
 
-    const game = this.game;
     for (const entity of [...(game.survivors || []), game.killer].filter(Boolean)) {
       const mesh = this.actors.get(entity.id);
       if (!mesh) continue;
@@ -194,7 +227,7 @@ export class Renderer3D {
       mesh.rotation.y = -(entity.facing || 0);
       const down = entity.status === "downed" || entity.status === "carried" || entity.status === "hooked";
       mesh.scale.y = down ? 0.48 : 1;
-      mesh.visible = entity.status !== "sacrificed" && entity.status !== "escaped";
+      mesh.visible = entity.status !== "sacrificed" && entity.status !== "escaped" && !(mode === "killer" && entity === game.killer);
       if (entity.vault) {
         const progress = Math.max(0, Math.min(1, entity.vault.t ?? 0));
         mesh.position.y = 8 + Math.sin(progress * Math.PI) * 22;
@@ -203,8 +236,8 @@ export class Renderer3D {
     for (const gen of game.generators || []) {
       if (gen._mesh3d) gen._mesh3d.children[0].material = gen.repaired ? materials.green : materials.generator;
     }
-    this.scene.fog.near = viewHeight * 0.9;
-    this.scene.fog.far = viewHeight * 2.8;
+    this.scene.fog.near = 420;
+    this.scene.fog.far = 2200;
     this.webgl.render(this.scene, this.camera);
   }
 
