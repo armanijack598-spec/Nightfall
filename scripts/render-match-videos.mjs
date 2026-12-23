@@ -39,20 +39,26 @@ function line(buf, x0, y0, x1, y1, color, thickness = 1) {
 function worldPoint(x, y) {
   return { x: Math.round((x / TILE) * TILE_PX), y: Math.round((y / TILE) * TILE_PX) };
 }
-function drawFrame(replay, frame, previous, progress, timestamp) {
+function mapGeometry(replay) {
+  const map = replay.map || {};
+  const mapW = map.width || 56, mapH = map.height || 42;
+  return { mapW, mapH, ox: Math.floor((WIDTH - mapW * TILE_PX) / 2), oy: 12 + Math.floor((HEIGHT - 24 - mapH * TILE_PX) / 2) };
+}
+function buildMapBackground(replay) {
   const buf = Buffer.alloc(WIDTH * HEIGHT * 3);
   for (let i = 0; i < buf.length; i += 3) { buf[i] = 10; buf[i + 1] = 14; buf[i + 2] = 23; }
-  const map = replay.map || {};
-  const grid = map.grid || [];
-  const mapW = map.width || 56, mapH = map.height || 42;
-  const ox = Math.floor((WIDTH - mapW * TILE_PX) / 2);
-  const oy = 12 + Math.floor((HEIGHT - 24 - mapH * TILE_PX) / 2);
+  const { mapW, mapH, ox, oy } = mapGeometry(replay);
+  const grid = replay.map?.grid || [];
   for (let y = 0; y < mapH; y++) for (let x = 0; x < mapW; x++) {
     const wall = grid[y * mapW + x] !== 0;
-    const c = wall ? [48, 58, 72] : [22, 31, 43];
-    rect(buf, ox + x * TILE_PX, oy + y * TILE_PX, TILE_PX - 1, TILE_PX - 1, c);
+    rect(buf, ox + x * TILE_PX, oy + y * TILE_PX, TILE_PX - 1, TILE_PX - 1, wall ? [48, 58, 72] : [22, 31, 43]);
   }
-  const layout = map.layout || {};
+  return buf;
+}
+function drawFrame(replay, frame, previous, progress, timestamp, background) {
+  const buf = Buffer.from(background);
+  const { ox, oy } = mapGeometry(replay);
+  const layout = replay.map?.layout || {};
   for (let i = 0; i < (layout.generators || []).length; i++) {
     const p = layout.generators[i], state = frame.generators?.[i];
     const x = ox + p.x * TILE_PX + 4, y = oy + p.y * TILE_PX + 4;
@@ -105,6 +111,7 @@ async function renderOne(file) {
   const replay = data.match;
   if (!replay?.frames?.length || !replay.map?.grid) throw new Error("Invalid replay: " + file);
   const frames = replay.frames;
+  const background = buildMapBackground(replay);
   const duration = Math.max(1, frames[frames.length - 1].t);
   const output = join(outputDir, file.replace(/\.json$/i, ".mp4"));
   const args = [
@@ -124,7 +131,7 @@ async function renderOne(file) {
     const a = frames[index], b = frames[Math.min(index + 1, frames.length - 1)];
     const span = Math.max(0.001, b.t - a.t);
     const p = clamp((t - a.t) / span, 0, 1);
-    const frame = drawFrame(replay, b, a, p, t);
+    const frame = drawFrame(replay, b, a, p, t, background);
     if (!ff.stdin.write(frame)) await new Promise((resolve) => ff.stdin.once("drain", resolve));
   }
   ff.stdin.end();
