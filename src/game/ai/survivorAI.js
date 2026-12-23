@@ -4,6 +4,7 @@ import { findPath, followPath, setPath, hasLOS, pathClear } from "../navigation"
 import {
   dist,
   dropPallet,
+  dropCarried,
   startVault,
   enterLocker,
   exitLocker,
@@ -24,6 +25,10 @@ export function updateSurvivorAI(game, s, dt) {
   if (!p) return;
   const ai = s.ai;
 
+  if (s.status === "carried" && game.killer?.carryingId === s.id) {
+    s.wiggle = Math.min(1, (s.wiggle || 0) + dt * 0.42);
+    if (s.wiggle >= 1) dropCarried(game, game.killer, "wiggle");
+  }
   if (s.status === "hooked" || s.status === "carried" || s.status === "sacrificed" || s.status === "escaped") {
     s.repairTargetId = null;
     s.rescueTargetId = null;
@@ -82,6 +87,10 @@ function decide(game, s) {
   if (s.metaBuildType === "rescue") { p.rescuePriority *= 1.6; p.healPriority *= 1.15; p.repairWeight *= 0.8; }
 
   if (s.status === "downed") {
+    if (game.hatch?.open && game.survivors.filter((sv) => sv.status !== "escaped" && sv.status !== "sacrificed").length === 1) {
+      ai.action = "escape_hatch";
+      return;
+    }
     ai.action = "recover";
     return;
   }
@@ -290,6 +299,7 @@ function execute(game, s, dt) {
   const opts = game.getPathOpts();
 
   // default: release all hold flags (AI re-applies when in position)
+  s.hatchInteracting = false;
   s.repairTargetId = null;
   s.healingTargetId = null;
   s.rescueTargetId = null;
@@ -303,6 +313,16 @@ function execute(game, s, dt) {
 
   // ---- Downed: self-recovery + crawl away from a nearby killer ----
   if (s.status === "downed") {
+    const onlySurvivor = game.survivors.filter((sv) => sv.status !== "escaped" && sv.status !== "sacrificed").length === 1;
+    if (game.hatch?.open && onlySurvivor) {
+      if (dist(s.x, s.y, game.hatch.x, game.hatch.y) < 46) {
+        s.hatchInteracting = true;
+        s.vx = 0; s.vy = 0;
+      } else {
+        navigate(game, s, game.hatch.x, game.hatch.y, SURVIVOR_BASE.crawlSpeed * (s.mods?.crawlSpeed || 1), dt, opts);
+      }
+      return;
+    }
     s.recovering = true;
     const kk = freshKnown(game, s);
     if (time >= (s.pinnedUntil || 0) && kk && dist(s.x, s.y, kk.x, kk.y) < 190) {
@@ -476,8 +496,8 @@ function executeFlee(game, s, dt, opts) {
     }
   }
 
-  // Use nearby pallets and windows against the killer
-  if (kk) {
+  // Use nearby pallets and windows against the killer. Do not throw a pallet merely to save a carried teammate.
+  if (kk && !killer.carryingId) {
     const kd = dist(s.x, s.y, kk.x, kk.y);
     // Short lateral jukes break the killer's direct line and punish predictable lunges.
     if (kd < 112 && time >= (ai.jukeUntil || 0)) {
@@ -553,7 +573,7 @@ function executeFlee(game, s, dt, opts) {
   if (kk) {
     const kd = dist(s.x, s.y, kk.x, kk.y);
     const anchors = [
-      ...game.pallets.filter((pl) => pl.state !== "broken").map((pl) => ({ x: pl.x, y: pl.y })),
+      ...(killer.carryingId ? [] : game.pallets.filter((pl) => pl.state !== "broken").map((pl) => ({ x: pl.x, y: pl.y }))),
       ...game.windows.map((w) => ({ x: w.x, y: w.y })),
     ].filter((a) => dist(s.x, s.y, a.x, a.y) < 155);
     anchors.sort((a, b) => dist(s.x, s.y, a.x, a.y) - dist(s.x, s.y, b.x, b.y));
