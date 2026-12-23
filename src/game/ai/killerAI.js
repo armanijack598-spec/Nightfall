@@ -92,7 +92,12 @@ export function updateKillerAI(game, k, dt) {
     if (killerSight(game, k, s)) {
       const d = dist(k.x, k.y, s.x, s.y);
       // Avoid repeatedly reacquiring a survivor who was just unhooked when another target is available.
-      const priorityDistance = d + (game.time < (s.recentlyUnhookedUntil || 0) ? 190 : 0);
+      // Favor a vulnerable injured target when distances are comparable,
+      // while avoiding recently-unhooked protection.
+      const injuryPriority = s.status === "injured" ? 34 : 0;
+      const downedPriority = s.status === "downed" ? 120 : 0;
+      const priorityDistance = d - injuryPriority - downedPriority +
+        (game.time < (s.recentlyUnhookedUntil || 0) ? 190 : 0);
       if (priorityDistance < bestD) {
         bestD = priorityDistance;
         seen = s;
