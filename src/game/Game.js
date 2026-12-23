@@ -210,9 +210,19 @@ export class Game {
     layout.palletSpots=palletCandidates.map(p=>({...p}));
 
     // A window is one wall opening, supported by two side walls and open crossing space.
+    const palletSupportWalls = new Set();
+    for (const p of layout.pallets) {
+      if (p.dir === "v") {
+        palletSupportWalls.add(`${p.x},${p.y-1}`);
+        palletSupportWalls.add(`${p.x},${p.y+1}`);
+      } else {
+        palletSupportWalls.add(`${p.x-1},${p.y}`);
+        palletSupportWalls.add(`${p.x+1},${p.y}`);
+      }
+    }
     const windowCandidates=[];
     for(let y=2;y<MAP_H-2;y++)for(let x=2;x<MAP_W-2;x++){
-      if(base.tileAt(x,y)!==1)continue;
+      if(base.tileAt(x,y)!==1 || palletSupportWalls.has(`${x},${y}`))continue;
       const h=base.tileAt(x-1,y)===0&&base.tileAt(x+1,y)===0&&base.tileAt(x,y-1)===1&&base.tileAt(x,y+1)===1;
       const v=base.tileAt(x,y-1)===0&&base.tileAt(x,y+1)===0&&base.tileAt(x-1,y)===1&&base.tileAt(x+1,y)===1;
       if(h)windowCandidates.push({x,y,axis:"h"});else if(v)windowCandidates.push({x,y,axis:"v"});
