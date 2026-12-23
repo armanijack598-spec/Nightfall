@@ -143,6 +143,18 @@ function decide(game, s) {
   const panic = threatDist < p.fleeAt;
   const danger = threatDist < p.threatRadius;
 
+  if (danger && !panic && p.hideBonus > 0.4 && kk) {
+    const cover = computeFleePoint(game, s, kk);
+    if (!hasLOS(game.map, kk.x, kk.y, cover.x, cover.y) && dist(s.x, s.y, cover.x, cover.y) > 42) {
+      ai.action = "flee";
+      ai.fleeUntil = time + 1.35;
+      ai.fleePoint = cover;
+      ai.path = null;
+      ai.pathTimer = 0;
+      return;
+    }
+  }
+
   if (panic) {
     ai.action = "flee";
     ai.fleeUntil = time + 2.2;
@@ -715,7 +727,8 @@ function computeFleePoint(game, s, kk) {
       const wx = tx * 32 + 16;
       const wy = ty * 32 + 16;
       let score = kk ? dist(wx, wy, kk.x, kk.y) : 0;
-      // prefer points reachable with clear path
+      // Prefer hard cover and a clear route, not only the farthest straight-line point.
+      if (kk && !hasLOS(map, kk.x, kk.y, wx, wy)) score += 120;
       if (pathClear(map, s.x, s.y, wx, wy, game.getPathOpts())) score += 60;
       if (score > bestScore) {
         bestScore = score;
