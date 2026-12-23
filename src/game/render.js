@@ -258,7 +258,7 @@ export class Renderer {
     const cam = this.cam;
 
     if (this.renderer3d) {
-      this.renderer3d.render(w, h, cam, cam.scale, game.time);
+      this.renderer3d.render(w, h, focus, game.mode, game.time);
       ctx.drawImage(this.renderer3d.webgl.domElement, 0, 0, w, h);
     } else {
           ctx.save();
