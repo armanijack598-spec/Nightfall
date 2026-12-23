@@ -200,7 +200,8 @@ export function startVault(game, entity, type, obj) {
   const isKiller = entity.kind === "killer";
   const mods = getMods(game, entity);
   const baseTime = isKiller ? game.killerDef.vaultTime : SURVIVOR_BASE.vaultTime;
-  const duration = baseTime / (mods.vaultSpeed || 1) / (mods.allActionSpeed || 1);
+  const resilience = entity.kind === "survivor" && entity.status === "injured" && mods.resilience ? 1.09 : 1;
+  const duration = baseTime / (mods.vaultSpeed || 1) / (mods.allActionSpeed || 1) / resilience;
   entity.vault = {
     fromX: entity.x,
     fromY: entity.y,
@@ -434,6 +435,14 @@ export function rescueSurvivor(game, s, target) {
   target.recoverProgress = 0;
   target.stunTimer = 0;
   s.stats.rescued++;
+  const rescuerMods = getMods(game, s);
+  if (rescuerMods.rescueHaste > 1) {
+    const hasteUntil = game.time + (rescuerMods.rescueHasteTime || 4);
+    for (const actor of [s, target]) {
+      actor.hasteUntil = Math.max(actor.hasteUntil || 0, hasteUntil);
+      actor.hasteMult = Math.max(actor.hasteMult || 1, rescuerMods.rescueHaste);
+    }
+  }
   game.audio.escape();
   game.pushMessage(`${s.isPlayer ? "You" : s.name} rescued ${target.isPlayer ? "you" : target.name}`);
   addClue(game, target.x, target.y, "rescue");
