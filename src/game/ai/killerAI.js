@@ -198,6 +198,7 @@ function think(game, k, seen) {
     ai.chaseTime = 0;
     ai.lastSeenAt = time;
     ai.targetSeenAt = time;
+    ai.targetLastLOSTAt = time;
     ai.lastKnown = { x: seen.x, y: seen.y, t: time };
     ai.lockerSearchId = null;
     return;
@@ -210,6 +211,7 @@ function think(game, k, seen) {
       ai.chaseTime = 0;
       ai.lastSeenAt = time;
       ai.targetSeenAt = time;
+      ai.targetLastLOSTAt = time;
       ai.lastKnown = { x: seen.x, y: seen.y, t: time };
       return;
     }
@@ -225,29 +227,26 @@ function think(game, k, seen) {
       }
     }
     const visible = seen && seen.id === target.id;
+    const hasTargetLOS = hasLOS(game.map, k.x, k.y, target.x, target.y);
+    if (hasTargetLOS) ai.targetLastLOSTAt = time;
     if (visible) {
       ai.lastSeenAt = time;
       ai.targetSeenAt = time;
+      ai.lastKnown = { x: target.x, y: target.y, t: time };
     }
-    // Abandon a bad chase (no hit for too long)
-    if ((ai.chaseTime || 0) > def.ai.abandonChaseTime && time - (ai.lastHitAt || 0) > def.ai.abandonChaseTime) {
-      if (seen && seen.id !== target.id) {
-        ai.targetId = seen.id;
-        ai.chaseTime = 0;
-        ai.lastSeenAt = time;
-        ai.targetSeenAt = time;
-      } else {
-        ai.state = "search";
-        ai.searchTimer = def.ai.searchTime;
-        ai.targetId = null;
-        ai.lockerSearchId = null;
-      }
-      return;
-    }
-    if (!visible && time - (ai.targetSeenAt || 0) > 2.0) {
+    // Public DBD chase-end rules: break pursuit beyond 18m or after 8s
+    // without line of sight. A chase is not abandoned just because no hit landed.
+    const chaseEndDistance = 18 * 28;
+    const lostLOSFor = time - (ai.targetLastLOSTAt ?? ai.targetSeenAt ?? time);
+    const targetDistance = dist(k.x, k.y, target.x, target.y);
+    if (targetDistance > chaseEndDistance || (!hasTargetLOS && lostLOSFor >= 8)) {
       ai.state = "search";
-      ai.searchTimer = def.ai.searchTime;
+      ai.searchTimer = Math.max(def.ai.searchTime, 5);
+      ai.lastKnown = { x: target.x, y: target.y, t: time };
+      ai.targetId = null;
       ai.lockerSearchId = null;
+      ai.chaseTime = 0;
+      ai.targetLastLOSTAt = 0;
       return;
     }
     if (target.status === "downed") {
@@ -590,13 +589,25 @@ function checkPalletBlock(game, k, target) {
 }
 
 function checkWindowVault(game, k, target) {
-  if (k.attack.phase !== "ready") return false;
+  if (k.attack.phase !== "ready" || k.carryingId || k.vault || k.action) return false;
   for (const w of game.windows) {
-    if (dist(k.x, k.y, w.x, w.y) > 42) continue;
-    const opposite = (k.x - w.x) * (target.x - w.x) < 0;
-    if (!opposite) continue;
-    if (dist(k.x, k.y, target.x, target.y) > 150) continue;
-    if (startVault(game, k, "window", w)) return true;
+    const axis = w.axis === "v" ? "y" : "x";
+    const killerSide = k[axis] - w[axis];
+    const targetSide = target[axis] - w[axis];
+    if (killerSide * targetSide >= 0) continue;
+    if (dist(target.x, target.y, w.x, w.y) > 175) continue;
+    const d = dist(k.x, k.y, w.x, w.y);
+    if (d > 210) continue;
+    if (d <= 44) {
+      if (startVault(game, k, "window", w)) return true;
+      continue;
+    }
+    const approach = { x: w.x, y: w.y };
+    if (axis === "y") approach.y += Math.sign(killerSide || 1) * 28;
+    else approach.x += Math.sign(killerSide || 1) * 28;
+    if (!pathClear(game.map, k.x, k.y, approach.x, approach.y, game.getPathOpts())) continue;
+    moveToward(game, k, approach.x, approach.y, k.speed, 1 / 30, true);
+    return true;
   }
   return false;
 }
