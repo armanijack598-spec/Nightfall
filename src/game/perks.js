@@ -125,10 +125,10 @@ const SURVIVOR_EFFECT_TEXT = {
   all_or_nothing: "Skill Check success zones and bonus zones are 20% larger.",
   nimble_fingers: "Skill Check needles move 15% slower.",
   streetwise: "Good Skill Checks grant +2 additional Generator progress.",
-  adrenaline_rush: "When the Exit Gates are powered, gain 35% Haste for 4 seconds.",
+  adrenaline_rush: "When the Exit Gates are powered, heal one health state and gain 50% Haste for 4 seconds.",
   marathoner: "While outside the Killer's Terror Radius, your movement speed is increased by 8%.",
-  sprint_burst: "When a chase begins, gain 35% Haste for 2.5 seconds. This Perk then goes on a 45-second cooldown.",
-  lithe: "After vaulting a Window, gain 35% Haste for 2.5 seconds. This Perk then goes on a 45-second cooldown.",
+  sprint_burst: "When you start running, gain 50% Haste for 2 seconds. This Perk then goes on a 40-second cooldown.",
+  lithe: "After a rushed Window vault, gain 50% Haste for 3 seconds. This Perk then goes on a 40-second cooldown.",
   dead_hard: "While running, press [F] to avoid a hit for 0.5 seconds. This Perk then goes on a 30-second cooldown.",
   iron_skin: "You can withstand one additional hit before being put into the Dying State.",
   last_stand: "While in the Dying State, your crawling speed is increased by 60%.",
@@ -155,7 +155,7 @@ const SURVIVOR_EFFECT_TEXT = {
   overcome: "After vaulting, gain 20% Haste for 4 seconds.",
   deliverance: "Your unhooking speed is increased by 25%.",
   borrowed_time: "After being unhooked, gain 5 seconds of hit protection.",
-  wells_make_it: "After unhooking another Survivor, your healing speed when healing others is increased by 50%.",
+  wells_make_it: "After unhooking another Survivor, heal other Survivors 100% faster for 90 seconds.",
   botany_knowledge: "Your self-healing speed is increased by 15%.",
   unbreakable: "Your recovery speed while in the Dying State is increased by 35%. Once per Trial, fully recover from the Dying State without help.",
   second_wind: "Your self-healing speed is increased by 15%.",
@@ -210,7 +210,7 @@ const sourceSurvivorPerks = sourceCatalogue.PERKS.map((perk) => {
     overcome: { postVaultHaste: 1.2, postVaultHasteTime: 4 },
     deliverance: { rescueSpeed: 1.25 },
     borrowed_time: { unhookProtectionTime: 5 },
-    wells_make_it: { healSpeed: 1.5 },
+    wells_make_it: { wellMakeIt: true },
     high_stakes: { bonusSkillProgress: 3, skillFailPenaltyMult: 1.03 },
     botany_knowledge: { selfHealSpeed: 1.2 },
     buckle_up: { selfRecoverSpeed: 1.2 },
@@ -583,6 +583,7 @@ export function emptyModifiers() {
     bleedoutDurationMult: 1,
     unbreakable: false,
     resilience: false,
+    wellMakeIt: false,
     rescueHaste: 1,
     rescueHasteTime: 0,
     allActionSpeed: 1,
@@ -665,6 +666,7 @@ export function computeModifiers(perkIds, addonIds = []) {
     mods.bleedoutDurationMult *= e.bleedoutDurationMult ?? 1;
     mods.unbreakable = mods.unbreakable || !!e.unbreakable;
     mods.resilience = mods.resilience || !!e.resilience;
+    mods.wellMakeIt = mods.wellMakeIt || !!e.wellMakeIt;
     if (e.rescueHaste) {
       mods.rescueHaste = Math.max(mods.rescueHaste, e.rescueHaste);
       mods.rescueHasteTime = Math.max(mods.rescueHasteTime, e.rescueHasteTime || 0);
