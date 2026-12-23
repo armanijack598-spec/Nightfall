@@ -110,7 +110,7 @@ export default function GameApp() {
       settings,
       onSnapshot: (snap) => setSnapshot(snap),
       onEnd: (res) => {
-        if (window.__NIGHTFALL_CI__) window.__NIGHTFALL_DONE__ = true;
+        if (window.__NIGHTFALL_CI__) { window.__NIGHTFALL_RESULT__ = res; window.__NIGHTFALL_DONE__ = true; }
         setResult(res);
         setPaused(false);
         setScreen("ended");
