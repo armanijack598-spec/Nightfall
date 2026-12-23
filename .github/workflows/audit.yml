@@ -32,6 +32,8 @@ jobs:
           node-version: 20
       - name: Install dependencies
         run: npm install
+      - name: Install Chromium for real gameplay capture
+        run: npx playwright install --with-deps chromium
       - name: Check patch formatting
         run: git diff --check "${{ github.event.before }}" "${{ github.sha }}" || git diff --check
       - name: Run perk and AI regression tests
@@ -40,8 +42,8 @@ jobs:
         run: npm run build
       - name: Simulate and record 20 matches
         run: node scripts/test-matches.mjs
-      - name: Render detailed MP4 match videos
-        run: node scripts/render-match-videos.mjs
+      - name: Record actual rendered gameplay as MP4
+        run: node scripts/record-gameplay.mjs
       - name: Upload downloadable match metrics and videos
         if: always()
         uses: actions/upload-artifact@v4
@@ -50,6 +52,6 @@ jobs:
           path: |
             reports/nightfall-match-*.*
             reports/replays/*.json
-            reports/videos/*.mp4
+            reports/gameplay/*.mp4
           if-no-files-found: warn
           retention-days: 30
