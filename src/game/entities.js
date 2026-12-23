@@ -27,6 +27,9 @@ export function createSurvivor(opts) {
     infection: 0,
     infectionLastHitAt: -999,
     statusEffects: {},
+    selfUnhookAnimation: 0,
+    nextSelfUnhookAt: 0,
+    lastResortUsed: false,
     implantSearched: [],
     implantKeyBoxId: null,
     implantSearchProgress: 0,
@@ -107,6 +110,7 @@ export function createKiller(killerDef, spawn, mods, isPlayer) {
     radius: killerDef.radius,
     speed: killerDef.speed,
     status: "idle", // idle | stunned | attacking | vaulting | breaking | carrying | placing | picking | hooking
+    statusEffects: {},
     carryingId: null,
     stunTimer: 0,
     attack: {
