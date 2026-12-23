@@ -1472,7 +1472,9 @@ export class Game {
     for (const g of this.gates) g.opening = false;
 
     for (const s of this.survivors) {
-      if (this.isSurvivorInvincible(s)) continue;
+      if (this.isSurvivorInvincible(s) && ["downed", "carried", "hooked", "sacrificed"].includes(s.status)) {
+        this.enforceRecorderInvincibility();
+      }
       if (s.status === "downed") {
         if (!s.bleedoutStarted) {
           const downedMods = s.isPlayer ? this.playerMods : (s.mods || this.emptyMods);
