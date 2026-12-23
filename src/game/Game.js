@@ -386,6 +386,28 @@ export class Game {
     entity.vy = vy;
   }
 
+  resolveActorCollisions() {
+    const actors = [this.killer, ...this.survivors].filter((actor) =>
+      actor && !actor.vault && !actor.inLockerId &&
+      !["hooked", "carried", "escaped", "sacrificed", "dormant"].includes(actor.status)
+    );
+    for (let i = 0; i < actors.length; i++) {
+      for (let j = i + 1; j < actors.length; j++) {
+        const a = actors[i], b = actors[j];
+        let dx = b.x - a.x, dy = b.y - a.y;
+        let d = Math.hypot(dx, dy);
+        const min = a.radius + b.radius;
+        if (d >= min) continue;
+        if (d < 0.001) { dx = 1; dy = 0; d = 1; }
+        const push = (min - d) * 0.5;
+        const nx = dx / d, ny = dy / d;
+        const ar = resolveCollision(this.map, a.x - nx * push, a.y - ny * push, a.radius, this.getPathOpts());
+        const br = resolveCollision(this.map, b.x + nx * push, b.y + ny * push, b.radius, this.getPathOpts());
+        a.x = ar.x; a.y = ar.y; b.x = br.x; b.y = br.y;
+      }
+    }
+  }
+
   resolveEntityPos(entity, x, y) {
     return resolveCollision(this.map, x, y, entity.radius, this.getPathOpts());
   }
@@ -772,6 +794,7 @@ export class Game {
     this.updateInfections(dt);
     this.updateKiller(dt);
     this.updateSporeStream(dt);
+    this.resolveActorCollisions();
     this.updateTraps(dt);
     this.updateSkillChecks(dt);
     this.updateEscapes();
@@ -865,39 +888,41 @@ export class Game {
     }
 
     if (s.status === "hooked") {
-      if (interactPressed && s.hookStage >= 2 && s.hookTimer > 0) {
-        if (!s.selfUnhookAttempted) {
-          s.selfUnhookAttempted = true;
-          if (Math.random() < 0.05) {
+      if (interactPressed && s.hookTimer > 0) {
+        if (s.hookStage === 1 && (s.selfUnhookAttempts || 0) < 3) {
+          s.selfUnhookAttempts = (s.selfUnhookAttempts || 0) + 1;
+          if (Math.random() < 0.04) {
             const hook = this.hooks.find((h) => h.id === s.hookId);
             if (hook) hook.survivorId = null;
             s.status = "injured"; s.hookId = null; s.hookedBy = null; s.hookTimer = 0;
             s.hitProtectionUntil = this.time + 4; s.hasteUntil = this.time + 2; s.hasteMult = 1.15;
-            this.pushMessage("A desperate escape from the hook!");
+            this.pushMessage("You escaped the hook!");
           } else {
-            s.hookTimer = Math.max(1, s.hookTimer - 5);
-            this.pushMessage("The escape attempt failed — hook time reduced.");
+            s.hookTimer = Math.max(1, s.hookTimer - 2);
+            this.pushMessage(`Escape attempt ${s.selfUnhookAttempts}/3 failed.`);
           }
+        } else if (s.hookStage >= 2) {
+          s.struggleGrip = 2.2;
         }
-        s.struggleGrip = 2.2;
         this.audio.hookStruggle();
         this.spawnBurst(s.x, s.y, "#ef4444", 2);
       }
       this.playerContext = {
         type: "struggle",
         hold: false,
-        label: s.hookStage >= 2 ? (s.selfUnhookAttempted ? "Tap to struggle!" : "Tap: 5% self-unhook attempt, then struggle") : "Hooked — wait for rescue",
+        label: s.hookStage >= 2 ? "Tap repeatedly to resist until rescued!" : `Self-unhook attempts: ${s.selfUnhookAttempts || 0}/3`,
       };
       return;
     }
     if (s.status === "carried") {
-      if (interactPressed && this.time >= (s.wiggleCooldownUntil || 0)) {
-        s.wiggle = Math.min(1, (s.wiggle || 0) + 0.03);
-        s.wiggleCooldownUntil = this.time + 0.12;
+      if (interactHeld) {
+        s.wiggle = Math.min(1, (s.wiggle || 0) + dt * 0.62);
         this.audio.hookStruggle();
         if (s.wiggle >= 1) I.dropCarried(this, this.killer, "wiggle");
+      } else {
+        s.wiggle = Math.max(0, (s.wiggle || 0) - dt * 0.08);
       }
-      this.playerContext = { type: "wiggle", hold: false, label: "Tap to break free!" };
+      this.playerContext = { type: "wiggle", hold: true, label: "Hold to struggle free!" };
       return;
     }
 
@@ -1014,6 +1039,7 @@ export class Game {
 
   getSurvivorContext(s) {
     if (s.inLockerId) return { type: "locker_exit", hold: false, label: "Leave locker" };
+    if (s.status === "downed" && this.hatch?.open && this.survivors.filter((sv) => sv.status !== "escaped" && sv.status !== "sacrificed").length === 1 && I.dist(s.x, s.y, this.hatch.x, this.hatch.y) < 48) return { type: "hatch", hold: true, obj: this.hatch, label: "Hold to crawl through the hatch" };
     if (s.status === "downed") return { type: "self_recover", hold: true, label: "Hold to recover (another survivor must revive you)" };
     if (s.hasImplant && s.status !== "hooked" && s.status !== "carried") {
       const box = this.removalBoxes.find((b) => I.dist(s.x, s.y, b.x, b.y) < 56 && !s.implantSearched.includes(b.id));
@@ -1202,6 +1228,9 @@ export class Game {
         case "hook":
           this.startKillerAction(k, "hook", { hookId: ctx.obj.id, survivorId: k.carryingId });
           break;
+        case "drop":
+          I.dropCarried(this, k, "manual");
+          break;
         case "pickup":
           this.startKillerAction(k, "pickup", { survivorId: ctx.obj.id });
           break;
@@ -1237,7 +1266,7 @@ export class Game {
         }
       }
       if (best) return { type: "hook", obj: best, label: "Hook survivor" };
-      return null;
+      return { type: "drop", obj: null, label: "Drop survivor" };
     }
     let best = null;
     let bd = 40;
@@ -1306,6 +1335,13 @@ export class Game {
     for (const g of this.gates) g.opening = false;
 
     for (const s of this.survivors) {
+      if (s.status === "downed") {
+        s.bleedoutTimer = Math.max(0, (s.bleedoutTimer ?? 90) - dt);
+        if (s.bleedoutTimer <= 0) {
+          this.sacrificeSurvivor(s, this.killer);
+          continue;
+        }
+      }
       if (s.status === "escaped" || s.status === "sacrificed" || s.status === "carried" || s.status === "hooked") continue;
       if (s.inLockerId) continue;
       if (this.time < (s.pinnedUntil || 0)) {
@@ -1524,6 +1560,14 @@ export class Game {
               this.pushMessage("Adrenaline Rush activated!");
             }
             for (const g of this.gates) g.powered = true;
+            for (const gen of this.generators) {
+              if (!gen.repaired) {
+                gen.blockedPermanently = true;
+                gen.blockedUntil = Infinity;
+                gen.repairingIds.length = 0;
+                gen.regressing = false;
+              }
+            }
             this.audio.gatePowered();
             this.pushMessage("The exit gates are powered!");
             this._opts = null;
@@ -1842,7 +1886,11 @@ export class Game {
 
   checkEnd() {
     if (this.ended) return;
-    const alive = this.survivors.filter((s) => s.status !== "escaped" && s.status !== "sacrificed");
+    let alive = this.survivors.filter((s) => s.status !== "escaped" && s.status !== "sacrificed");
+    if (this.endgameCollapse && alive.length > 0 && alive.every((s) => s.status === "hooked")) {
+      for (const survivor of alive) this.sacrificeSurvivor(survivor, this.killer);
+      alive = this.survivors.filter((s) => s.status !== "escaped" && s.status !== "sacrificed");
+    }
     if (alive.length === 1 && !this.hatchSpawned) {
       const occupied = [...this.generators, ...this.hooks, ...this.pallets, ...this.lockers, ...this.windows];
       const candidates = [];
@@ -1896,7 +1944,7 @@ export class Game {
       })),
       killerStats: { ...this.killer.stats },
       killerPerks: (this.mode === "killer" ? (this.config.perks || []) : (this.killer.perkIds || [])).map((id) => { const p = ALL_PERKS.find((item) => item.id === id); return p ? { id: p.id, name: p.name, icon: p.icon || "✦", description: p.description } : null; }).filter(Boolean),
-      survivorLoadouts: this.survivors.map((sv) => ({ name: sv.isPlayer ? "You" : sv.name, build: sv.metaBuildType || null, perks: (sv.isPlayer ? (this.mode === "survivor" ? (this.config.perks || []) : []) : (sv.perkIds || [])).map((id) => { const p = ALL_PERKS.find((item) => item.id === id); return p ? { id: p.id, name: p.name, icon: p.icon || "✦", description: p.description } : null; }).filter(Boolean) })),
+      survivorLoadouts: this.survivors.map((sv) => ({ name: sv.isPlayer ? "You" : sv.name, build: sv.metaBuildType || null, perks: (sv.isPlayer ? (this.mode === "survivor" ? (this.config.perks || []) : []) : (sv.perkIds || [])).map((id) => { const p = ALL_PERKS.find((item) => item.id === id); return p ? { id: p.id, name: p.name, icon: p.icon || "✦", description: p.description } : null; }).filter(Boolean), addons: (sv.isPlayer && this.mode === "survivor" ? (this.config.addons || []) : []).map((id) => { const a = ADDON_CATALOGUE.find((item) => item.id === id); return a ? { id: a.id, name: a.name, description: a.description } : null; }).filter(Boolean) })),
       survivorPerks: (this.mode === "survivor" ? (this.config.perks || []) : []).map((id) => { const p = ALL_PERKS.find((item) => item.id === id); return p ? { id: p.id, name: p.name, icon: p.icon || "✦", description: p.description } : null; }).filter(Boolean),
       playerStats: this.mode === "survivor" ? { ...this.playerSurvivor.stats } : { ...this.killer.stats },
     };
@@ -1951,6 +1999,7 @@ export class Game {
         hookStage: s.hookStage,
         hookTimer: s.hookTimer,
         recover: s.status === "downed" ? s.recoverProgress : 0,
+        bleedout: s.status === "downed" ? (s.bleedoutTimer ?? 90) : 0,
         revive: s.status === "downed" ? s.reviveProgress : 0,
         heal: s.status === "injured" ? s.healProgress : 0,
         rescue: s.status === "hooked" ? s.rescueProgress : 0,
