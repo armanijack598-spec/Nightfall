@@ -85,7 +85,7 @@ export const KILLERS = {
     speed: 126,
     carryingSpeedMult: 0.84,
     attackRange: 58,
-    attackArc: 1.1,
+    attackArc: 1.15,
     attackWindup: 0.4,
     attackCooldown: 1.75,
     attackMissSlow: 0.4,
@@ -276,6 +276,9 @@ export const MAP_DEF = {
     { x: 17, y: 10, dir: "h" },
     { x: 22, y: 17, dir: "h" },
   ],
+  removalStations: [
+    { x: 14, y: 5 }, { x: 25, y: 14 }, { x: 14, y: 24 }, { x: 35, y: 23 },
+  ],
   lockers: [
     { x: 12, y: 3 },
     { x: 27, y: 4 },
@@ -304,7 +307,7 @@ const MAP_OFFSET_X = 8;
 const MAP_OFFSET_Y = 7;
 for (const r of MAP_DEF.wallRects) { r.x1 += MAP_OFFSET_X; r.x2 += MAP_OFFSET_X; r.y1 += MAP_OFFSET_Y; r.y2 += MAP_OFFSET_Y; }
 for (const r of MAP_DEF.gaps) { r.x1 += MAP_OFFSET_X; r.x2 += MAP_OFFSET_X; r.y1 += MAP_OFFSET_Y; r.y2 += MAP_OFFSET_Y; }
-for (const key of ["windows", "crates", "generators", "hooks", "pallets", "lockers", "survivorSpawns"]) {
+for (const key of ["windows", "crates", "generators", "hooks", "pallets", "lockers", "survivorSpawns", "removalStations"]) {
   for (const p of MAP_DEF[key]) { p.x += MAP_OFFSET_X; p.y += MAP_OFFSET_Y; }
 }
 for (const p of Object.values(MAP_DEF.killerSpawns)) { p.x += MAP_OFFSET_X; p.y += MAP_OFFSET_Y; }
