@@ -195,7 +195,10 @@ export class Renderer3D {
       const down = entity.status === "downed" || entity.status === "carried" || entity.status === "hooked";
       mesh.scale.y = down ? 0.48 : 1;
       mesh.visible = entity.status !== "sacrificed" && entity.status !== "escaped";
-      if (entity.vault) {\n        const progress = Math.max(0, Math.min(1, entity.vault.t ?? 0));\n        mesh.position.y = 8 + Math.sin(progress * Math.PI) * 22;\n      }
+      if (entity.vault) {
+        const progress = Math.max(0, Math.min(1, entity.vault.t ?? 0));
+        mesh.position.y = 8 + Math.sin(progress * Math.PI) * 22;
+      }
     }
     for (const gen of game.generators || []) {
       if (gen._mesh3d) gen._mesh3d.children[0].material = gen.repaired ? materials.green : materials.generator;
