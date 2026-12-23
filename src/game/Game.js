@@ -171,11 +171,15 @@ export class Game {
       if(picked.length<count)for(const p of shuffle(candidates)){if(farFrom(p,occupied.concat(picked),minGap)&&check(p))picked.push(p);if(picked.length>=count)break;}
       return picked;
     };
-    const generatorCandidates=floor.filter(p=>[[1,0],[-1,0],[0,1],[0,-1]].filter(([dx,dy])=>base.tileAt(p.x+dx,p.y+dy)===0).length>=3);
+    const insideLoopBuffer = (p) => layout.loopTiles.some((tile) =>
+      p.x >= tile.x-1 && p.x <= tile.x+tile.w+1 && p.y >= tile.y-1 && p.y <= tile.y+tile.h+1
+    );
+    const objectiveFloor = floor.filter((p) => !insideLoopBuffer(p));
+    const generatorCandidates=objectiveFloor.filter(p=>[[1,0],[-1,0],[0,1],[0,-1]].filter(([dx,dy])=>base.tileAt(p.x+dx,p.y+dy)===0).length>=3);
     const gens=pickDistributed(7,generatorCandidates,[],4.7);
     if(gens.length>=7)layout.generators=gens;
     layout.generatorSpots=generatorCandidates.map(p=>({...p}));
-    const hookCandidates=floor.filter(p=>layout.generators.some(g=>Math.hypot(p.x-g.x,p.y-g.y)<=10.5));
+    const hookCandidates=objectiveFloor.filter(p=>layout.generators.some(g=>Math.hypot(p.x-g.x,p.y-g.y)<=10.5));
     let hooks=pickDistributed(9,hookCandidates,layout.generators,3.2);
     if(hooks.length<7)hooks=pickDistributed(9,floor,layout.generators,2.8);
     if(hooks.length>=7)layout.hooks=hooks;
