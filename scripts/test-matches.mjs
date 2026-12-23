@@ -84,7 +84,7 @@ for (let i = 0; i < MATCHES; i++) {
     killerPerks: [...(game.killer?.perkIds || [])],
     killerPerkNames: (game.killer?.perkIds || []).map(perkName),
     killerAddons: [...(game.killer?.addonIds || [])],
-    killerAddonNames: (game.killer?.addonIds || []).map(addonName)
+    killerAddonNames: (game.killer?.addonIds || []).map(addonName),
     runtimeMs: Math.round(performance.now() - started)
   };
   for (let frameIndex = 1; frameIndex < frames.length; frameIndex++) {
