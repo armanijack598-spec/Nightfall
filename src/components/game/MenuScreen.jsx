@@ -46,6 +46,21 @@ function StatBar({ label, value }) {
   );
 }
 
+function effectTone(line) {
+  const text = line.toLowerCase();
+  if (/cooldown|recharge|recovery/.test(text) && /[-−]\s*\d/.test(text)) return "good";
+  if (/cooldown|recharge|recovery/.test(text) && /[+]\s*\d/.test(text)) return "bad";
+  if (/speed|range|reach|width|duration|progress|success zone|bonus|haste|healing|repair|vault|aura|detection|stun/.test(text) && /[-−]\s*\d/.test(text)) return "bad";
+  if (/speed|range|reach|width|duration|progress|success zone|bonus|haste|healing|repair|vault|aura|detection|stun/.test(text) && /[+]\s*\d/.test(text)) return "good";
+  if (/reduced|slower|shorter|penalty|drains faster|takes longer|less\b|decreased/.test(text)) return "bad";
+  if (/increased|faster|larger|longer|more\b|gain|grants|revealed|avoid/.test(text)) return "good";
+  return "neutral";
+}
+function EffectLines({ description }) {
+  const lines = String(description || "No description is available for this entry.").split(/\n|;\s*/).map((line) => line.replace(/^•\s*/, "").trim()).filter(Boolean);
+  return <div className="space-y-2">{lines.map((line, index) => { const tone = effectTone(line); const style = tone === "good" ? "border-emerald-400/40 bg-emerald-500/10 text-emerald-200" : tone === "bad" ? "border-rose-400/40 bg-rose-500/10 text-rose-200" : "border-slate-700 bg-slate-800/70 text-slate-200"; const label = tone === "good" ? "Positive" : tone === "bad" ? "Negative" : "Effect"; return <div key={index} className={`rounded-lg border px-3 py-2 ${style}`}><span className="mb-1 block text-[9px] font-black uppercase tracking-[0.16em] opacity-80">{label}</span><p className="text-sm leading-relaxed">{line}</p></div>; })}</div>;
+}
+
 export default function MenuScreen({ config, setConfig, onStart, onTutorial, onSettings }) {
   const isSurvivor = config.mode === "survivor";
   const perks = isSurvivor ? SURVIVOR_PERKS : KILLER_PERKS;
@@ -331,7 +346,7 @@ export default function MenuScreen({ config, setConfig, onStart, onTutorial, onS
               {detail.implemented === false && <p className="mb-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-300">Not active in gameplay · Catalogue entry only</p>}
               <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-4">
                 <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">Effect</p>
-                <p className="whitespace-pre-line text-sm leading-relaxed text-slate-200">{detail.description || "No description is available for this entry."}</p>
+                <EffectLines description={detail.description} />
               </div>
               {detail.rarity && <p className="mt-3 text-[10px] font-bold uppercase tracking-wider text-slate-500">Rarity: {detail.rarity}</p>}
             </section>
