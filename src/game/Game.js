@@ -120,14 +120,14 @@ export class Game {
   _randomizeLayout() {
     const layout = {
       ...MAP_DEF,
-      wallRects: MAP_DEF.wallRects.map((r) => ({ ...r })),
-      gaps: MAP_DEF.gaps.map((r) => ({ ...r })),
+      wallRects: [],
+      gaps: [],
       windows: [],
       generators: MAP_DEF.generators.map((p) => ({ ...p })),
       hooks: MAP_DEF.hooks.map((p) => ({ ...p })),
       pallets: MAP_DEF.pallets.map((p) => ({ ...p })),
       gates: MAP_DEF.gates.map((p) => ({ ...p })),
-      crates: MAP_DEF.crates.map((p) => ({ ...p })),
+      crates: [],
       removalStations: (MAP_DEF.removalStations || []).map((p) => ({ ...p })),
       loopTiles: [],
     };
@@ -209,19 +209,24 @@ export class Game {
       else if(w&&e&&base.tileAt(p.x,p.y-1)===0&&base.tileAt(p.x,p.y+1)===0)palletCandidates.push({...p,dir:"h"});
     }
     const pallets=[];
+    const usedPalletLoops = new Set();
     for(const p of shuffle(palletCandidates)){
+      const loopIndex = layout.loopTiles.findIndex(t => p.x >= t.x-1 && p.x <= t.x+t.w+1 && p.y >= t.y-1 && p.y <= t.y+t.h+1);
+      if (loopIndex < 0 || usedPalletLoops.has(loopIndex)) continue;
       if(!farFrom(p,layout.generators.concat(layout.hooks,lockers,pallets),2.4)||!farFrom(p,spawns,2.5))continue;
       if (pallets.some(q => Math.abs(q.x-p.x) < 3 && Math.abs(q.y-p.y) < 3)) continue;
       if (pallets.some(q => (Math.abs(q.y-p.y) < 1 && Math.abs(q.x-p.x) < 6) || (Math.abs(q.x-p.x) < 1 && Math.abs(q.y-p.y) < 6))) continue;
-      pallets.push(p);if(pallets.length>=8)break;
+      pallets.push(p);usedPalletLoops.add(loopIndex);if(pallets.length>=8)break;
     }
     // If dense objectives consume too many preferred spots, relax spacing only;
     // never fall back to an invalid/open-floor pallet coordinate.
     if(pallets.length<6){
       for(const p of shuffle(palletCandidates)){
+        const loopIndex = layout.loopTiles.findIndex(t => p.x >= t.x-1 && p.x <= t.x+t.w+1 && p.y >= t.y-1 && p.y <= t.y+t.h+1);
+        if (loopIndex < 0 || usedPalletLoops.has(loopIndex)) continue;
         if(!farFrom(p,layout.generators.concat(layout.hooks,lockers,pallets),1.8)||!farFrom(p,spawns,2))continue;
         if (pallets.some(q => Math.abs(q.x-p.x) < 3 && Math.abs(q.y-p.y) < 3)) continue;
-        pallets.push(p);if(pallets.length>=6)break;
+        pallets.push(p);usedPalletLoops.add(loopIndex);if(pallets.length>=6)break;
       }
     }
     if(pallets.length>=6)layout.pallets=pallets;
