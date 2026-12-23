@@ -483,7 +483,7 @@ function executeRemoveImplant(game, s, dt, opts) {
 
 function navigate(game, s, tx, ty, speed, dt, opts) {
   const ai = s.ai;
-  speed = game.getSurvivorMovementSpeed(s, s.status !== "downed", speed);
+  speed = game.getSurvivorMovementSpeed(s, s.status !== "downed" && speed >= SURVIVOR_BASE.runSpeed - 0.001, speed);
   ai.pathTimer -= dt;
   const targetChanged = !s.pathTarget || dist(s.pathTarget.x, s.pathTarget.y, tx, ty) > 26;
   if (ai.pathTimer <= 0 || targetChanged || !s.path) {
@@ -549,7 +549,7 @@ function executeFlee(game, s, dt, opts) {
     if (kd > 130 && kd < 300) {
       const locker = game.lockers.find((l) => !l.occupantId && dist(s.x, s.y, l.x, l.y) < 130);
       if (locker) {
-        const arrived = navigate(game, s, locker.x, locker.y, SURVIVOR_BASE.runSpeed * (s.mods?.runSpeed || 1), dt, opts);
+        const arrived = navigate(game, s, locker.x, locker.y, SURVIVOR_BASE.runSpeed, dt, opts);
         if (arrived || dist(s.x, s.y, locker.x, locker.y) < 32) {
           enterLocker(game, s, locker);
           ai.hideUntil = time + 3;
@@ -599,7 +599,7 @@ function executeFlee(game, s, dt, opts) {
             return;
           }
         } else {
-          navigate(game, s, pal.x, pal.y, SURVIVOR_BASE.runSpeed * (s.mods?.runSpeed || 1), dt, opts);
+          navigate(game, s, pal.x, pal.y, SURVIVOR_BASE.runSpeed, dt, opts);
           return;
         }
       }
@@ -658,7 +658,7 @@ function executeFlee(game, s, dt, opts) {
         }
       }
       if (ai.fleePoint && time < (ai.loopUntil || 0)) {
-        navigate(game, s, ai.fleePoint.x, ai.fleePoint.y, SURVIVOR_BASE.runSpeed * (s.mods?.runSpeed || 1), dt, opts);
+        navigate(game, s, ai.fleePoint.x, ai.fleePoint.y, SURVIVOR_BASE.runSpeed, dt, opts);
         return;
       }
     }
@@ -672,7 +672,7 @@ function executeFlee(game, s, dt, opts) {
     ai.pathTimer = 0;
   }
   const target = ai.fleePoint;
-  const runSpeed = SURVIVOR_BASE.runSpeed * (s.mods?.runSpeed || 1);
+  const runSpeed = SURVIVOR_BASE.runSpeed;
   navigate(game, s, target.x, target.y, runSpeed, dt, opts);
 }
 
@@ -717,7 +717,7 @@ function executeRepair(game, s, dt, opts) {
   }
   const d = dist(s.x, s.y, gen.x, gen.y);
   if (d > 42) {
-    const speed = d > 170 ? SURVIVOR_BASE.runSpeed * (s.mods?.runSpeed || 1) : SURVIVOR_BASE.walkSpeed;
+    const speed = d > 170 ? SURVIVOR_BASE.runSpeed : SURVIVOR_BASE.walkSpeed;
     navigate(game, s, gen.x, gen.y, speed, dt, opts);
   } else {
     s.vx = 0;
@@ -737,7 +737,7 @@ function executeRescue(game, s, dt, opts) {
   const hook = game.hooks.find((h) => h.id === target.hookId) || target;
   const d = dist(s.x, s.y, hook.x, hook.y);
   if (d > 38) {
-    const speed = d > 150 ? SURVIVOR_BASE.runSpeed * (s.mods?.runSpeed || 1) : SURVIVOR_BASE.walkSpeed;
+    const speed = d > 150 ? SURVIVOR_BASE.runSpeed : SURVIVOR_BASE.walkSpeed;
     navigate(game, s, hook.x, hook.y, speed, dt, opts);
   } else {
     s.vx = 0;
@@ -755,7 +755,7 @@ function executeRevive(game, s, dt, opts) {
   }
   const d = dist(s.x, s.y, target.x, target.y);
   if (d > 34) {
-    const speed = d > 150 ? SURVIVOR_BASE.runSpeed * (s.mods?.runSpeed || 1) : SURVIVOR_BASE.walkSpeed;
+    const speed = d > 150 ? SURVIVOR_BASE.runSpeed : SURVIVOR_BASE.walkSpeed;
     navigate(game, s, target.x, target.y, speed, dt, opts);
   } else {
     s.vx = 0;
@@ -794,7 +794,7 @@ function executeEscape(game, s, dt, opts) {
   if (gate.open) {
     const d = dist(s.x, s.y, gate.x, gate.y);
     if (d > 6) {
-      navigate(game, s, gate.x, gate.y, SURVIVOR_BASE.runSpeed * (s.mods?.runSpeed || 1), dt, opts);
+      navigate(game, s, gate.x, gate.y, SURVIVOR_BASE.runSpeed, dt, opts);
     }
     return;
   }
