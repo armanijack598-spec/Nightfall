@@ -1,6 +1,19 @@
 import React from "react";
 import { Pause, Bug, Zap, Timer, Crosshair, BookOpen } from "lucide-react";
 
+const STATUS_EFFECT_META = {
+  haste: { label: "Haste", tone: "good" },
+  endurance: { label: "Endurance", tone: "good" },
+  exposed: { label: "Exposed", tone: "bad" },
+  exhausted: { label: "Exhausted", tone: "bad" },
+  hindered: { label: "Hindered", tone: "bad" },
+  hemorrhage: { label: "Hemorrhage", tone: "bad" },
+  blindness: { label: "Blindness", tone: "bad" },
+  oblivious: { label: "Oblivious", tone: "bad" },
+  mangled: { label: "Mangled", tone: "bad" },
+  broken: { label: "Broken", tone: "bad" },
+};
+
 const STATUS_LABEL = {
   healthy: "Healthy",
   injured: "Injured",
@@ -121,7 +134,7 @@ export default function Hud({ snapshot, settings, onPause, onLoadout, onToggleDe
                     {s.removeProgress > 0 && <MiniBar value={s.removeProgress} className="bg-cyan-300" />}
                   </div>
                 )}
-                {!!s.statusEffects?.length && <div className="mt-1 flex flex-wrap gap-1">{s.statusEffects.map((effect) => <span key={effect.name} title={`${effect.name} · ${Math.ceil(effect.time)}s`} className="rounded border border-slate-600/70 bg-slate-800/80 px-1 py-px text-[7px] font-bold uppercase tracking-wide text-slate-300">{effect.name}</span>)}</div>}
+                {!!s.statusEffects?.length && <div className="mt-1 flex flex-wrap gap-1">{s.statusEffects.map((effect) => { const meta = STATUS_EFFECT_META[String(effect.name || "").toLowerCase()] || { label: effect.name, tone: "neutral" }; const tone = meta.tone === "good" ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-200" : meta.tone === "bad" ? "border-rose-400/40 bg-rose-500/15 text-rose-200" : "border-slate-600/70 bg-slate-800/80 text-slate-300"; return <span key={effect.name} title={`${meta.label} · ${Math.ceil(effect.time)}s`} className={`rounded border px-1 py-px text-[7px] font-bold uppercase tracking-wide ${tone}`}>{meta.tone === "good" ? "＋ " : meta.tone === "bad" ? "− " : ""}{meta.label}</span>; })}</div>}
                 {s.status === "downed" && (
                   <div className="mt-1">
                     <MiniBar value={(s.bleedout || 0) / 90} className="bg-red-400" />
@@ -155,6 +168,7 @@ export default function Hud({ snapshot, settings, onPause, onLoadout, onToggleDe
             const positions = ["left-1/2 top-0 -translate-x-1/2", "left-0 top-1/2 -translate-y-1/2", "right-0 top-1/2 -translate-y-1/2", "bottom-0 left-1/2 -translate-x-1/2"];
             return <div key={perk.id} title={`${perk.name}${perk.cooldownTotal > 0 ? ` · ${perk.cooldownRemaining > 0 ? `${Math.ceil(perk.cooldownRemaining)}s` : "READY"}` : ""}`} className={`absolute ${positions[index]} flex h-6 w-6 rotate-45 items-center justify-center border-2 bg-slate-950/95 shadow-lg ${perk.implemented ? "border-amber-400/80" : "border-slate-600/60 opacity-60"}`}>
               <span className="-rotate-45 text-[9px]">{perk.icon && perk.icon.length <= 4 ? perk.icon : "✦"}</span>
+              {perk.cooldownTotal > 0 && perk.cooldownRemaining > 0 && <span aria-hidden="true" className="pointer-events-none absolute inset-[-2px] -rotate-45 rounded-sm" style={{ background: `conic-gradient(rgba(2,6,23,.88) 0deg ${Math.min(360, Math.max(0, perk.cooldownRemaining / perk.cooldownTotal * 360))}deg, transparent ${Math.min(360, Math.max(0, perk.cooldownRemaining / perk.cooldownTotal * 360))}deg 360deg)` }} />}
               {perk.cooldownTotal > 0 && <span className="absolute -bottom-2 -right-2 -rotate-45 rounded bg-slate-950 px-0.5 text-[6px] font-bold text-amber-300">{perk.cooldownRemaining > 0 ? `${Math.ceil(perk.cooldownRemaining)}s` : "RDY"}</span>}
               {perk.stacks > 0 && <span className="absolute -right-2 -top-2 -rotate-45 rounded-full border border-amber-300/60 bg-amber-500 px-1 text-[7px] font-black leading-3 text-slate-950">{perk.stacks}</span>}
             </div>;
