@@ -57,7 +57,7 @@ for (let i = 0; i < MATCHES; i++) {
         gates: game.gates.map((g) => ({ id: g.id, progress: Math.round(g.progress * 10) / 10, open: !!g.open })),
         gensDone: game.gensDone,
       });
-      nextCapture = game.time + 1;
+      nextCapture = game.time + 0.5;
     }
     while (seenMessages < game.messages.length) {
       const message = game.messages[seenMessages++];
@@ -154,7 +154,7 @@ for (const replay of replays) {
   await writeFile(`${replayDir}/match-${number}.json`, JSON.stringify({
     format: "nightfall-replay-match-v1",
     generatedAt: replayGeneratedAt,
-    captureIntervalSeconds: 1,
+    captureIntervalSeconds: 0.5,
     match: replay,
   }));
 }
