@@ -61,7 +61,7 @@ function effectTone(line, role = "survivor") {
     if (!/\bkiller(?:'s)? aura\b.*\b(revealed|shown)\b/.test(text)) affectedSide = "killer";
   }
   if (/\b(survivors?|their)\b/.test(text) && /\b(aura|revealed|shown|tracked|detected)\b/.test(text)) affectedSide = "survivor";
-  if (/\byou\b|\byour\b/.test(text) && !/\bsurvivors?\b/.test(text) && !/\bkiller\b/.test(text)) affectedSide = role;
+  if (!affectedSide && /\byou\b|\byour\b/.test(text)) affectedSide = role;
   if (!affectedSide) affectedSide = role;
 
   const change = text.match(/\b(increased?|raises?|raised|boosted|boosts?|gains?|gained|reduced?|decreased?|lowers?|lowered|shortened?|shortens?|lengthened?|lengthens?|faster|slower|greater|higher|lower|longer|shorter|wider|narrower)\b/);
@@ -95,7 +95,7 @@ function effectTone(line, role = "survivor") {
   // Skill Check penalties, aura information, and stun duration.
   if (/\bskill check\b/.test(text) && /\bpenalt/.test(text)) helpsAffectedSide = direction === "down";
   if (/\b(aura|revealed|shown|tracked|detected)\b/.test(text)) {
-    if (/\b(survivors?|survivor aura)\b/.test(text)) helpsAffectedSide = isKiller;
+    if (/\b(survivors?|survivor aura)\b/.test(text)) { affectedSide = "killer"; helpsAffectedSide = true; }
     if (/\bkiller(?:'s)? aura\b/.test(text)) helpsAffectedSide = !isKiller;
   }
   if (/\bstun\b/.test(text)) helpsAffectedSide = /longer|increased|extended|greater/.test(change?.[0] || "") ? !isKiller : isKiller;
