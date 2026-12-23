@@ -9,7 +9,7 @@ const [{ Game }, { Input }] = await Promise.all([
 ]);
 const STEP = 1 / 30;
 const MATCHES = 20;
-const MAX_SECONDS = 240;
+const MAX_SECONDS = 360;
 const killerTypes = ["stalker", "trapper", "infector"];
 const results = [];
 const audio = new Proxy({}, { get: (_target, key) => key === "ctx" || key === "ambientNodes" ? null : () => {} });
