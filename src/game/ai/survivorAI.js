@@ -542,6 +542,7 @@ function executeFlee(game, s, dt, opts) {
   const time = game.time;
   const kk = freshKnown(game, s);
   const killer = game.killer;
+  const evadeSpeed = () => game.getSurvivorMovementSpeed(s, true, SURVIVOR_BASE.runSpeed);
 
   // Cautious survivors duck into nearby lockers when the killer is closing in
   if (p.hideBonus > 0.4 && kk && !s.inLockerId) {
@@ -549,7 +550,7 @@ function executeFlee(game, s, dt, opts) {
     if (kd > 130 && kd < 300) {
       const locker = game.lockers.find((l) => !l.occupantId && dist(s.x, s.y, l.x, l.y) < 130);
       if (locker) {
-        const arrived = navigate(game, s, locker.x, locker.y, SURVIVOR_BASE.runSpeed, dt, opts);
+        const arrived = navigate(game, s, locker.x, locker.y, evadeSpeed(), dt, opts);
         if (arrived || dist(s.x, s.y, locker.x, locker.y) < 32) {
           enterLocker(game, s, locker);
           ai.hideUntil = time + 3;
@@ -599,7 +600,7 @@ function executeFlee(game, s, dt, opts) {
             return;
           }
         } else {
-          navigate(game, s, pal.x, pal.y, SURVIVOR_BASE.runSpeed, dt, opts);
+          navigate(game, s, pal.x, pal.y, evadeSpeed(), dt, opts);
           return;
         }
       }
@@ -658,7 +659,7 @@ function executeFlee(game, s, dt, opts) {
         }
       }
       if (ai.fleePoint && time < (ai.loopUntil || 0)) {
-        navigate(game, s, ai.fleePoint.x, ai.fleePoint.y, SURVIVOR_BASE.runSpeed, dt, opts);
+        navigate(game, s, ai.fleePoint.x, ai.fleePoint.y, evadeSpeed(), dt, opts);
         return;
       }
     }
@@ -672,7 +673,7 @@ function executeFlee(game, s, dt, opts) {
     ai.pathTimer = 0;
   }
   const target = ai.fleePoint;
-  const runSpeed = SURVIVOR_BASE.runSpeed;
+  const runSpeed = evadeSpeed();
   navigate(game, s, target.x, target.y, runSpeed, dt, opts);
 }
 
