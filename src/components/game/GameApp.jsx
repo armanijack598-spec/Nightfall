@@ -3,7 +3,7 @@ import { RotateCcw } from "lucide-react";
 import { Input } from "@/game/input";
 import { AudioEngine } from "@/game/audio";
 import { Game } from "@/game/Game";
-import { generateArenaLayoutAsync } from "@/game/mapGenerator";
+import { generateArenaLayoutInWorker } from "@/game/mapGenerationClient";
 import MenuScreen from "@/components/game/MenuScreen";
 import Hud from "@/components/game/Hud";
 import TouchControls from "@/components/game/TouchControls";
@@ -109,7 +109,7 @@ export default function GameApp() {
 
     (async () => {
       try {
-        const layout = await generateArenaLayoutAsync();
+        const layout = await generateArenaLayoutInWorker();
         if (cancelled) return;
         audio.init();
         audio.setEnabled(settings.sound);
