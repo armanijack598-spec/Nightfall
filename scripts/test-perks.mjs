@@ -67,7 +67,9 @@ assert.match(interactions, /target\.mods\?\.unhookProtectionTime/, "AI survivors
 assert.match(killerAI, /function checkWindowVault[\s\S]{0,1100}startVault\(game, k, "window", w\)/, "Killer AI must be able to vault windows to follow a survivor");
 assert.match(killerAI, /moveToward\(game, k, approach\.x, approach\.y/, "Killer AI must path to the correct side of a window before vaulting");
 assert.match(killerAI, /18 \* 28[\s\S]{0,420}lostLOSFor >= 8/, "Killer chase termination must use DBD's 18m and 8-second public thresholds");
-assert.match(ai, /DBD_LOST_SIGHT_SECONDS = 8[\s\S]{0,240}DBD_CHASE_END_DISTANCE = 18 \* DBD_UNITS_PER_METER/, "Survivor AI must clear stale killer knowledge using DBD chase rules");
+assert.match(ai, /DBD_CHASE_END_DISTANCE = 18 \* DBD_UNITS_PER_METER[\s\S]{0,120}DBD_LOST_SIGHT_SECONDS = 8/, "Survivor AI must clear stale killer knowledge using DBD chase rules");
+assert.match(interactions, /s\.inLockerSince = game\.time/, "Locker entry must timestamp the start of the five-second chase-break window");
+assert.match(killerAI, /target\.inLockerSince \|\| time\) >= 5/, "Killer AI must honor the five-second locker chase break");
 assert.match(game, /type:"long_wall"[\s\S]{0,250}type:"L"[\s\S]{0,500}type:"U"[\s\S]{0,500}type:"jungle_gym"/, "Map must include varied authored loop tile families");
 assert.match(game, /Pallets must sit in a true two-wall choke/, "Pallet placement must reject open-floor fallback positions");
 assert.match(game, /A window is one wall opening, supported by two side walls/, "Window placement must require a single supported opening");
