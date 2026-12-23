@@ -69,6 +69,7 @@ export class Game {
     this.messages = [];
     this.particles = [];
     this.sporeProjectiles = [];
+    this.sporeStream = null;
     this.endgameCollapse = null;
     this.alerts = [];
     this.playerContext = null;
@@ -511,7 +512,7 @@ export class Game {
 
   useKillerAbility(k) {
     if (k.abilityCooldown > 0 || k.abilityState) return;
-    if (this.killerDef.id === "infector") { this.shootSpores(k); return; }
+    if (this.killerDef.id === "infector") return; // The stream is activated by holding the power input.
     if (this.killerDef.id === "stalker") {
       this.startLunge(k);
     } else {
@@ -523,48 +524,62 @@ export class Game {
     }
   }
 
+  // AI Infector uses the same sustained stream for a short controlled burst.
   shootSpores(k) {
-    if (!k || k.abilityCooldown > 0 || k.abilityState || k.carryingId) return;
-    const ab = this.killerDef.ability;
-    const angle = k.facing || 0;
-    this.sporeProjectiles.push({
-      id: `spore_${this.time}_${Math.random()}`,
-      x: k.x + Math.cos(angle) * 18,
-      y: k.y + Math.sin(angle) * 18,
-      vx: Math.cos(angle) * ab.projectileSpeed * (k.mods?.abilitySpeedMult || 1) * (k.mods?.sporeProjectileSpeedMult || 1),
-      vy: Math.sin(angle) * ab.projectileSpeed * (k.mods?.abilitySpeedMult || 1) * (k.mods?.sporeProjectileSpeedMult || 1),
-      radius: ab.projectileRadius,
-      life: ab.projectileLife * (k.mods?.sporeProjectileLifeMult || 1),
-      hitIds: [],
-    });
-    k.abilityCooldown = ab.cooldown * (k.mods?.abilityCooldownMult || 1);
-    this.spawnBurst(k.x + Math.cos(angle) * 18, k.y + Math.sin(angle) * 18, "#a3e635", 4);
+    if (!k || k.abilityCooldown > 0 || (k.sporeCharge || 0) <= 0) return;
+    k.sporeAiFiringUntil = this.time + 0.7;
   }
 
-  updateSporeProjectiles(dt) {
-    if (this.killerType !== "infector") return;
+  updateSporeStream(dt) {
+    if (this.killerType !== "infector") { this.sporeStream = null; return; }
+    const k = this.killer;
     const ab = this.killerDef.ability;
-    for (const shot of this.sporeProjectiles) {
-      shot.life -= dt;
-      const nx = shot.x + shot.vx * dt;
-      const ny = shot.y + shot.vy * dt;
-      const tx = Math.floor(nx / TILE), ty = Math.floor(ny / TILE);
-      if (this.map.isBlockedTile(tx, ty)) { shot.life = 0; continue; }
-      shot.x = nx; shot.y = ny;
-      for (const survivor of this.survivors) {
-        if (shot.hitIds.includes(survivor.id) || survivor.hasImplant || !["healthy", "injured"].includes(survivor.status) || survivor.inLockerId) continue;
-        if (I.dist(shot.x, shot.y, survivor.x, survivor.y) > shot.radius + survivor.radius) continue;
-        shot.hitIds.push(survivor.id);
-        survivor.infection = Math.min(100, (survivor.infection || 0) + ab.infectionPerHit * (this.killer.mods?.sporeInfectionMult || 1));
-        survivor.infectionLastHitAt = this.time;
-        this.spawnBurst(survivor.x, survivor.y, "#a3e635", 7);
-        this.pushMessage(`${survivor.isPlayer ? "You are" : survivor.name + " is"} ${survivor.infection >= 100 ? "fully infected" : "being infected"} (${Math.round(survivor.infection)}%)`);
-        if (survivor.infection >= 100 && !survivor.hasImplant) this.implantSurvivor(survivor, this.killer);
-        shot.life = 0;
+    if (k.sporeRecharging && k.abilityCooldown <= 0) {
+      k.sporeCharge = 100;
+      k.sporeRecharging = false;
+    }
+    const playerFiring = this.mode === "killer" && this.input.isHeld("ability");
+    const aiFiring = !k.isPlayer && this.time < (k.sporeAiFiringUntil || 0);
+    const canFire = (playerFiring || aiFiring) && k.status === "idle" && !k.carryingId && !k.action && !k.vault && k.attack.phase === "ready" && !k.sporeRecharging && k.abilityCooldown <= 0 && k.sporeCharge > 0;
+    if (!canFire) { this.sporeStream = null; return; }
+
+    const drain = ab.chargeDrainPerSecond || 20;
+    const chargeBefore = k.sporeCharge;
+    const activeDt = Math.min(dt, chargeBefore / drain);
+    k.sporeCharge = Math.max(0, chargeBefore - drain * activeDt);
+    const angle = k.facing || 0;
+    const dx = Math.cos(angle), dy = Math.sin(angle);
+    const sx = k.x + dx * 18, sy = k.y + dy * 18;
+    let length = ab.streamRange || 330;
+    // Stop the stream at the first wall so it cannot infect through obstacles.
+    for (let d = 8; d <= length; d += 8) {
+      if (this.map.isBlockedTile(Math.floor((sx + dx * d) / TILE), Math.floor((sy + dy * d) / TILE))) {
+        length = Math.max(0, d - 8);
         break;
       }
     }
-    this.sporeProjectiles = this.sporeProjectiles.filter((shot) => shot.life > 0);
+    const ex = sx + dx * length, ey = sy + dy * length;
+    const width = ab.streamWidth || 23;
+    this.sporeStream = { x1: sx, y1: sy, x2: ex, y2: ey, width, angle };
+
+    const segLenSq = Math.max(1, (ex - sx) ** 2 + (ey - sy) ** 2);
+    for (const survivor of this.survivors) {
+      if (survivor.hasImplant || !["healthy", "injured"].includes(survivor.status) || survivor.inLockerId) continue;
+      const t = Math.max(0, Math.min(1, ((survivor.x - sx) * (ex - sx) + (survivor.y - sy) * (ey - sy)) / segLenSq));
+      const px = sx + (ex - sx) * t, py = sy + (ey - sy) * t;
+      if (I.dist(px, py, survivor.x, survivor.y) > width + survivor.radius) continue;
+      survivor.infection = Math.min(100, (survivor.infection || 0) + (ab.infectionPerSecond || 38) * activeDt * (k.mods?.sporeInfectionMult || 1));
+      survivor.infectionLastHitAt = this.time;
+      if (survivor.infection >= 100 && !survivor.hasImplant) this.implantSurvivor(survivor, k);
+    }
+
+    if (k.sporeCharge <= 0.001) {
+      k.sporeCharge = 0;
+      k.sporeRecharging = true;
+      k.abilityCooldown = ab.rechargeTime || 8;
+      this.sporeStream = null;
+      this.pushMessage("Spore tank empty — recharging");
+    }
   }
 
   startKillerAction(k, type, data) {
@@ -755,7 +770,7 @@ export class Game {
     this.updateHooks(dt);
     this.updateInfections(dt);
     this.updateKiller(dt);
-    this.updateSporeProjectiles(dt);
+    this.updateSporeStream(dt);
     this.updateTraps(dt);
     this.updateSkillChecks(dt);
     this.updateEscapes();
@@ -1969,6 +1984,8 @@ export class Game {
               abilityName: this.killerDef.ability.name,
               abilityCooldown: k.abilityCooldown,
               abilityMax: this.killerDef.ability.cooldown,
+              sporeCharge: k.sporeCharge ?? 100,
+              sporeRecharging: !!k.sporeRecharging,
               trapsLeft: k.trapsLeft,
               maxTraps: this.killerDef.ability.maxTraps || 0,
               carrying: !!k.carryingId,
