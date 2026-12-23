@@ -1188,6 +1188,12 @@ export class Game {
     const attackPressed = input.consumePressed("primary");
     const interactPressed = input.consumePressed("secondary");
     const abilityPressed = input.consumePressed("ability");
+    const dropPressed = input.consumePressed("drop");
+    if (dropPressed && k.carryingId) {
+      I.dropCarried(this, k, "manual");
+      this.playerContext = null;
+      return;
+    }
 
     if (k.status === "dormant" || k.status === "stunned" || k.status === "vaulting") {
       this.playerContext = null;
