@@ -1218,6 +1218,13 @@ export class Renderer {
     const px = -fy;
     const py = fx;
     ctx.save();
+    if (k.abilityState?.type === "lunge") {
+      const dashAngle = Math.atan2(k.abilityState.dirY, k.abilityState.dirX);
+      const lean = Math.atan2(Math.sin(dashAngle - (k.facing || 0)), Math.cos(dashAngle - (k.facing || 0)));
+      ctx.translate(x, y);
+      ctx.rotate(Math.max(-0.28, Math.min(0.28, lean + 0.18)));
+      ctx.translate(-x, -y);
+    }
     if (auraReveal) {
       const auraPulse = 0.75 + Math.sin(time * 6) * 0.2;
       ctx.shadowColor = "#38bdf8"; ctx.shadowBlur = 24;
