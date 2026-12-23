@@ -591,10 +591,15 @@ function annotateSideFlags(item, owner) {
   item.beneficialTo = ["survivor", "killer"].filter((side) => item.sideFlags[side].beneficial);
   item.harmfulTo = ["survivor", "killer"].filter((side) => item.sideFlags[side].harmful);
   const clauses = (item.description || "").split(/[\n;]+/).map((condition) => condition.replace(/^\\s*[•-]\\s*/, "").trim()).filter(Boolean);
-  item.conditionFlags = effectFlags.map((flag, index) => ({
-    ...flag, index, description: clauses[index] || clauses[0] || flag.condition,
-    implemented: item.implemented !== false,
-  }));
+  item.conditionFlags = effectFlags.length
+    ? effectFlags.map((flag, index) => ({
+        ...flag, index, description: clauses[index] || clauses[0] || flag.condition,
+        implemented: item.implemented !== false,
+      }))
+    : clauses.map((condition, index) => ({
+        index, condition, description: condition, implemented: false,
+        intendedFor: owner, beneficialTo: [], harmfulTo: [],
+      }));
 }
 const SURVIVOR_ADDON_EFFECT_FLAGS = {
   scraps_wire: { bonusSkillZone: 1.5 }, clean_cloth: { selfHealSpeed: 1.15 },
