@@ -10,6 +10,7 @@ import EndScreen from "@/components/game/EndScreen";
 import TutorialOverlay from "@/components/game/TutorialOverlay";
 import SettingsPanel from "@/components/game/SettingsPanel";
 import PauseMenu from "@/components/game/PauseMenu";
+import ReplayViewer from "@/components/game/ReplayViewer";
 import { ALL_PERKS, ADDON_CATALOGUE, KILLER_ADDONS } from "@/game/perks";
 
 const DEFAULT_CONFIG = { mode: "survivor", killerType: "stalker", perks: [], addons: [] };
@@ -45,6 +46,9 @@ export default function GameApp() {
   const [cheatFlags, setCheatFlags] = useState({});
   const [ready, setReady] = useState(false);
   const [allowPortrait, setAllowPortrait] = useState(false);
+  const [replayData, setReplayData] = useState(null);
+  const [selectedReplay, setSelectedReplay] = useState(0);
+  const replayFileRef = useRef(null);
 
   const canvasRef = useRef(null);
   const gameRef = useRef(null);
@@ -202,8 +206,40 @@ export default function GameApp() {
                 <span className="mt-5 inline-block text-[10px] font-black uppercase tracking-[0.2em] text-red-300">Choose your prey →</span>
               </button>
             </div>
+            <div className="mt-5 flex flex-wrap justify-center gap-2">
+              <button onClick={() => replayFileRef.current?.click()} className="rounded-xl border border-amber-400/50 bg-amber-400/10 px-4 py-3 text-xs font-black uppercase tracking-wider text-amber-200">Import match replays</button>
+              <input ref={replayFileRef} type="file" accept=".json,application/json" className="hidden" onChange={async (event) => {
+                const file = event.target.files?.[0];
+                if (!file) return;
+                try {
+                  const parsed = JSON.parse(await file.text());
+                  if (parsed.format !== "nightfall-replay-v1" || !Array.isArray(parsed.matches) || !parsed.matches.length) throw new Error("This file is not a Nightfall replay recording.");
+                  setReplayData(parsed);
+                  setScreen("replay-list");
+                } catch (error) {
+                  window.alert(error.message || "Could not read that replay file.");
+                }
+                event.target.value = "";
+              }} />
+            </div>
           </div>
         </div>
+      )}
+
+      {screen === "replay-list" && replayData && (
+        <div className="h-full w-full overflow-y-auto bg-slate-950 p-4 text-slate-100">
+          <div className="mx-auto max-w-3xl">
+            <div className="mb-4 flex items-center justify-between"><div><p className="text-[10px] font-bold uppercase tracking-widest text-amber-300">Recorded matches</p><h1 className="text-2xl font-black">Replay Library</h1><p className="text-xs text-slate-400">{replayData.matches.length} matches · select one to watch</p></div><button onClick={() => setScreen("start")} className="rounded-lg border border-slate-700 px-3 py-2 text-xs">Back</button></div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {replayData.matches.map((match, index) => <button key={match.match || index} onClick={() => { setSelectedReplay(index); setScreen("replay"); }} className="rounded-xl border border-slate-800 bg-slate-900 p-3 text-left hover:border-amber-400/60"><div className="flex items-center justify-between"><span className="font-bold">Match {match.match || index + 1}</span><span className="text-[10px] uppercase text-amber-300">{match.killer}</span></div><p className="mt-1 text-xs text-slate-400">{match.mode} mode · {match.result?.outcome || "Recorded"}</p><p className="mt-2 text-[10px] text-slate-500">{match.frames?.length || 0} frames · {(match.events || []).length} events</p></button>)}
+            </div>
+            <button onClick={() => replayFileRef.current?.click()} className="mt-4 rounded-lg border border-amber-400/40 px-3 py-2 text-xs text-amber-200">Import another replay file</button>
+          </div>
+        </div>
+      )}
+
+      {screen === "replay" && replayData?.matches?.[selectedReplay] && (
+        <ReplayViewer replay={replayData.matches[selectedReplay]} onBack={() => setScreen("replay-list")} />
       )}
 
       {screen === "menu" && (
