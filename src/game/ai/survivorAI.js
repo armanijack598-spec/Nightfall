@@ -517,6 +517,13 @@ function navigate(game, s, tx, ty, speed, dt, opts) {
     ai.pathTimer = 0.7 + Math.random() * 0.25;
   }
   const v = followPath(s, speed, dt);
+  if (v.stuck) {
+    s.vx = 0;
+    s.vy = 0;
+    s.path = null;
+    ai.pathTimer = 0.1;
+    return false;
+  }
   if (v.arrived) {
     s.vx = 0;
     s.vy = 0;
