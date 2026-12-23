@@ -206,17 +206,17 @@ export default function Hud({ snapshot, settings, onPause, onLoadout, onToggleDe
           <div className="w-[176px] rounded-lg border border-slate-700/70 bg-slate-950/75 px-2.5 py-1.5 backdrop-blur-sm">
             <div className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-red-300">
-                <Zap className="h-3 w-3" /> {player.killerType === "infector" ? "Spore Shot" : player.abilityName}
+                <Zap className="h-3 w-3" /> {player.killerType === "infector" ? "Spore Stream" : player.abilityName}
               </span>
               <span className="font-mono text-[10px] text-slate-300">
-                {player.abilityCooldown > 0 ? `${player.abilityCooldown.toFixed(1)}s` : "READY"}
+                {player.killerType === "infector" ? (player.sporeRecharging ? `${player.abilityCooldown.toFixed(1)}s` : `${Math.ceil(player.sporeCharge)}%`) : (player.abilityCooldown > 0 ? `${player.abilityCooldown.toFixed(1)}s` : "READY")}
               </span>
             </div>
             <div className="mt-1 h-1 overflow-hidden rounded-full bg-slate-800">
               <div
                 className="h-full bg-gradient-to-r from-red-500 to-amber-400"
                 style={{
-                  width: `${Math.max(0, Math.min(1, 1 - player.abilityCooldown / (player.abilityMax || 1))) * 100}%`,
+                  width: `${player.killerType === "infector" ? Math.max(0, Math.min(100, player.sporeCharge || 0)) : Math.max(0, Math.min(1, 1 - player.abilityCooldown / (player.abilityMax || 1))) * 100}%`,
                 }}
               />
             </div>
@@ -233,7 +233,7 @@ export default function Hud({ snapshot, settings, onPause, onLoadout, onToggleDe
                 Carrying {player.carryingName} — find a hook
               </div>
             )}
-            {player.killerType === "infector" && <div className="mt-1 text-[9px] font-semibold text-lime-300">Shoot spores to infect Survivors. Hooks are separate.</div>}
+            {player.killerType === "infector" && <div className="mt-1 text-[9px] font-semibold text-lime-300">{player.sporeRecharging ? "Spore tank recharging." : "Hold Spore and drag to aim. Hooks are separate."}</div>}
             {player.dormantTimer > 0 && <div className="mt-1 text-[9px] font-semibold text-lime-200">Dormant {player.dormantTimer.toFixed(0)}s</div>}
             {player.stunTimer > 0 && (
               <div className="mt-1 text-[9px] font-semibold text-amber-300">
