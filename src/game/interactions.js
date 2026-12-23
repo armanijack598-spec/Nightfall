@@ -325,7 +325,7 @@ export function exitLocker(game, s, silent) {
 
 // ---- Carrying / hooking ----
 export function startCarry(game, k, s) {
-  if (!s || s.status !== "downed") return;
+  if (!s || game.isSurvivorInvincible?.(s) || s.status !== "downed") return;
   s.status = "carried";
   s.carriedBy = k.id;
   s.carryingId = null;
@@ -372,6 +372,10 @@ export function dropCarried(game, k, reason) {
 }
 
 export function hookSurvivor(game, k, s, hook) {
+  if (game.isSurvivorInvincible?.(s)) {
+    if (k.carryingId === s.id) k.carryingId = null;
+    return;
+  }
   k.carryingId = null;
   s.carriedBy = null;
   s.status = "hooked";
@@ -461,6 +465,7 @@ export function rescueSurvivor(game, s, target) {
 
 // ---- Attacks ----
 export function applyHit(game, k, s) {
+  if (game.isSurvivorInvincible?.(s)) return false;
   if (game.mode === "survivor" && s?.isPlayer && game.cheats?.godMode) return false;
   if (!s || game.time < (s.hitProtectionUntil || 0) || s.status === "hooked" || s.status === "carried" || s.status === "sacrificed" || s.status === "escaped") return false;
   if (s.vault && s.vault.type === "window" && s.vault.t > 0.25) return false; // already through window
