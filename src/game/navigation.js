@@ -1,5 +1,6 @@
 // Grid construction, collision, line-of-sight and A* navigation
 import { MAP_DEF, MAP_W, MAP_H, TILE, WORLD_W, WORLD_H } from "./config";
+import PF from "pathfinding";
 
 export const T_FLOOR = 0;
 export const T_WALL = 1;
