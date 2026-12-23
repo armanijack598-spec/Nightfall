@@ -619,7 +619,18 @@ export class Game {
       }
       return;
     }
-    if (k.sporeRecharging || (k.sporeCharge || 0) <= 0) {
+    if (k.sporeRecharging) {
+      this.sporeStream = null;
+      k.sporeWindup = 0;
+      k.sporeCharge = Math.min(100, (k.sporeCharge || 0) + 12.5 * dt);
+      if (k.sporeCharge >= 100) {
+        k.sporeRecharging = false;
+        k.abilityCooldown = 0;
+      }
+      return;
+    }
+    if ((k.sporeCharge || 0) <= 0) {
+      k.sporeRecharging = true;
       this.sporeStream = null;
       k.sporeWindup = 0;
       return;
