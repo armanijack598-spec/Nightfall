@@ -3,10 +3,11 @@ import { createServer } from "vite";
 
 globalThis.navigator ||= { userAgent: "Nightfall CI simulation" };
 const vite = await createServer({ configFile: "./vite.config.js", server: { middlewareMode: true }, appType: "custom" });
-const [{ Game }, { Input }, { ALL_PERKS, ADDON_CATALOGUE, KILLER_ADDONS }] = await Promise.all([
+const [{ Game }, { Input }, { ALL_PERKS, ADDON_CATALOGUE, KILLER_ADDONS }, { getSpawnReachableTiles }] = await Promise.all([
   vite.ssrLoadModule("/src/game/Game.js"),
   vite.ssrLoadModule("/src/game/input.js"),
   vite.ssrLoadModule("/src/game/perks.js"),
+  vite.ssrLoadModule("/src/game/mapGenerator.js"),
 ]);
 const perkName = (id) => ALL_PERKS.find((item) => item.id === id)?.name || id;
 const addonName = (id) => [...ADDON_CATALOGUE, ...KILLER_ADDONS].find((item) => item.id === id)?.name || id;
@@ -40,16 +41,19 @@ for (let i = 0; i < MATCHES; i++) {
   assert.ok(game.layout.loopTiles?.some((tile) => tile.type === "long_wall") && game.layout.loopTiles?.some((tile) => tile.type === "L") && game.layout.loopTiles?.some((tile) => tile.type === "U") && game.layout.loopTiles?.some((tile) => tile.type === "jungle_gym"), "Each map must contain the authored loop families");
   for (const pallet of game.layout.pallets) {
     assert.equal(game.map.tileAt(pallet.x,pallet.y), 0, "Pallet must occupy floor");
+    assert.ok(spawnReachable.has(`${pallet.x},${pallet.y}`), "Pallet must be reachable from the spawn-connected area");
     if (pallet.dir === "v") {
       assert.equal(game.map.tileAt(pallet.x,pallet.y-1), 1, "Vertical pallet must have a north wall");
       assert.equal(game.map.tileAt(pallet.x,pallet.y+1), 1, "Vertical pallet must have a south wall");
       assert.equal(game.map.tileAt(pallet.x-1,pallet.y), 0, "Vertical pallet must have a west crossing lane");
       assert.equal(game.map.tileAt(pallet.x+1,pallet.y), 0, "Vertical pallet must have an east crossing lane");
+      assert.ok(spawnReachable.has(`${pallet.x-1},${pallet.y}`) && spawnReachable.has(`${pallet.x+1},${pallet.y}`), "Both vertical pallet crossing lanes must be reachable");
     } else {
       assert.equal(game.map.tileAt(pallet.x-1,pallet.y), 1, "Horizontal pallet must have a west wall");
       assert.equal(game.map.tileAt(pallet.x+1,pallet.y), 1, "Horizontal pallet must have an east wall");
       assert.equal(game.map.tileAt(pallet.x,pallet.y-1), 0, "Horizontal pallet must have a north crossing lane");
       assert.equal(game.map.tileAt(pallet.x,pallet.y+1), 0, "Horizontal pallet must have a south crossing lane");
+      assert.ok(spawnReachable.has(`${pallet.x},${pallet.y-1}`) && spawnReachable.has(`${pallet.x},${pallet.y+1}`), "Both horizontal pallet crossing lanes must be reachable");
     }
   }
   for (const window of game.layout.windows) {
