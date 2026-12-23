@@ -21,7 +21,7 @@ for (let i = 0; i < MATCHES; i++) {
   const started = performance.now();
   const game = new Game({
     canvas: null,
-    config: { mode, killerType, perks: [], addons: [], killerAddons: [] },
+    config: { mode, killerType, perks: [], addons: [], killerAddons: [], simulationAI: true },
     input,
     audio,
     settings: { sound: false, debug: false },
