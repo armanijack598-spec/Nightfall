@@ -144,14 +144,14 @@ const SURVIVOR_EFFECT_TEXT = {
   hyperaware: "While injured, your vision range is increased by 15%.",
   blood_pact: "While injured, your movement speed is increased by 6%.",
   ghost_walker: "Your movement speed is increased by 3%.",
-  shadow_meld: "Your movement speed is increased by 3%.",
-  urban_evader: "Failing a Skill Check does not create a noise notification for the Killer.",
+  shadow_meld: "While outside the Killer's Terror Radius, your movement speed is increased by 6%.",
+  urban_evader: "Failed Skill Checks are silent, and Generator repair speed is increased by 3%.",
   spine_chill: "The Killer's Aura is revealed to you within 400 units.",
   kindred: "The Killer's Aura is revealed to you within 320 units.",
   saboteur: "Your recovery speed while in the Dying State is increased by 35%.",
   wiretap: "The Killer's Aura is revealed to you within 560 units.",
   quiet_step: "Your recovery speed while in the Dying State is increased by 10%.",
-  low_profile: "Failing a Skill Check does not create a noise notification for the Killer.",
+  low_profile: "While injured, your movement speed is increased by 3%.",
   overcome: "After vaulting, gain 20% Haste for 4 seconds.",
   deliverance: "Your unhooking speed is increased by 25%.",
   borrowed_time: "After being unhooked, gain 5 seconds of hit protection.",
@@ -162,7 +162,7 @@ const SURVIVOR_EFFECT_TEXT = {
   self_medicate: "Your self-healing speed is increased by 25%.",
   no_mither: "Your movement speed is increased by 5%. The Killer's Aura is revealed to you within 640 units.",
   high_stakes: "Gold Skill Checks grant +3 additional Generator progress. Failed Skill Checks cause 3% more Generator regression.",
-  buckle_up: "Your recovery speed while in the Dying State is increased by 15%.",
+  buckle_up: "Your recovery speed while in the Dying State is increased by 20%.",
   safety_net: "Your recovery speed while in the Dying State is increased by 15%.",
   safe_harbor: "Your recovery speed while in the Dying State is increased by 15%."
 };
@@ -172,7 +172,7 @@ const sourceSurvivorPerks = sourceCatalogue.PERKS.map((perk) => {
     hyperfocus: { bonusSkillProgress: 5 },
     steady_hands: { skillZone: 1.4 },
     balanced_landing: { vaultSpeed: 1.2 },
-    fixated: { runSpeed: 1.03 },
+    fixated: { runSpeed: 1.05 },
     resilience: { resilience: true },
     built_different: { vaultSpeed: 1.15 },
     made_for_this: { repairSpeed: 1.04, selfHealSpeed: 1.04 },
@@ -200,13 +200,13 @@ const sourceSurvivorPerks = sourceCatalogue.PERKS.map((perk) => {
     hyperaware: { injuredVisionMult: 1.15 },
     blood_pact: { injuredRunSpeed: 1.06 },
     ghost_walker: { runSpeed: 1.03 },
-    shadow_meld: { runSpeed: 1.03 },
-    urban_evader: { silentSkillFail: true },
+    shadow_meld: { outsideTerrorSpeed: 1.06 },
+    urban_evader: { silentSkillFail: true, repairSpeed: 1.03 },
     spine_chill: { survivorAuraRange: 400 },
     saboteur: { selfRecoverSpeed: 1.5 },
     wiretap: { survivorAuraRange: 560 },
     quiet_step: { selfRecoverSpeed: 1.1 },
-    low_profile: { silentSkillFail: true },
+    low_profile: { injuredRunSpeed: 1.03 },
     overcome: { postVaultHaste: 1.2, postVaultHasteTime: 4 },
     deliverance: { rescueSpeed: 1.25 },
     borrowed_time: { unhookProtectionTime: 5 },
@@ -214,7 +214,7 @@ const sourceSurvivorPerks = sourceCatalogue.PERKS.map((perk) => {
     high_stakes: { bonusSkillProgress: 3, skillFailPenaltyMult: 1.03 },
     botany_knowledge: { selfHealSpeed: 1.2 },
     buckle_up: { selfRecoverSpeed: 1.2 },
-    safety_net: { selfRecoverSpeed: 1.2 },
+    safety_net: { unhookProtectionTime: 2 },
     safe_harbor: { selfRecoverSpeed: 1.15 },
     no_mither: { runSpeed: 1.05, survivorAuraRange: 640 },
     kindred: { survivorAuraRange: 320 },
@@ -301,7 +301,7 @@ const sourceKillerPerks = sourceCatalogue.KILLER_PERKS.map((perk) => ({
   icon: "BookOpen",
   description: KILLER_EFFECT_TEXT[perk.id] || perk.desc || "This Perk has no description in the source catalogue yet.",
   effects: supportedKillerEffects[perk.id] || {},
-  implemented: !!supportedKillerEffects[perk.id] && perk.id !== "save_best",
+  implemented: !!supportedKillerEffects[perk.id],
   source: "uploaded_catalogue",
 }));
 for (const perk of sourceKillerPerks) {
@@ -313,7 +313,6 @@ for (const perk of sourceKillerPerks) {
 const ORIGINAL_KILLER_PERKS = [
   ["scorched_circuit", "Scorched Circuit", "Kicking a Generator removes 4 additional progress. Unattended Generators regress 0.15% faster per second.", { kickDamage: 4, passiveRegression: 0.15 }],
   ["pressure_valve", "Pressure Valve", "After a Generator is completed, the most-progressed remaining Generator is blocked for 8 seconds.", { deadlockDuration: 8 }],
-  ["sealed_fate", "Sealed Fate", "At the start of the Trial, two Generators are blocked for 30 seconds.", { corruptBlock: true }],
   ["clinical_instinct", "Clinical Instinct", "You can track Survivors while they heal themselves or another Survivor.", { trackHealing: true }],
   ["cruel_calibration", "Cruel Calibration", "Survivor Skill Check success zones are reduced by 12%.", { skillZonePressure: 0.88 }],
   ["rattled_nerves", "Rattled Nerves", "Survivor Skill Check needles move 15% faster.", { skillSweepSpeed: 1.15 }],
@@ -779,6 +778,7 @@ export function computeModifiers(perkIds, addonIds = []) {
     }
     mods.allActionSpeed *= e.allActionSpeed ?? 1;
     mods.gateSpeed *= e.gateSpeed ?? 1;
+    mods.unhookProtectionTime = Math.max(mods.unhookProtectionTime, e.unhookProtectionTime ?? 0);
     mods.carrySpeedMult *= e.carrySpeedMult ?? 1;
     mods.endgameSpeed *= e.endgameSpeed ?? 1;
     mods.speedPerGen += e.speedPerGen ?? 0;
