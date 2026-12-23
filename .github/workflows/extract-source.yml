@@ -1,0 +1,31 @@
+name: Extract uploaded source
+on:
+  push:
+    branches: [main]
+    paths:
+      - "extract-source.trigger"
+permissions:
+  contents: write
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: true
+      - name: Extract source archive
+        run: |
+          test -f src.zip
+          mkdir -p src
+          unzip -o src.zip -d src
+          rm -f extract-source.trigger
+      - name: Commit extracted source
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src extract-source.trigger
+          if ! git diff --cached --quiet; then
+            git commit -m "Extract uploaded game source into src directory"
+            git push
+          fi
