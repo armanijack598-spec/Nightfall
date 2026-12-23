@@ -381,6 +381,7 @@ ADDON_CATALOGUE.push(
   { id: "chalk_marks", name: "Chalk Marks", rarity: "ASHEN", description: "The Auras of Pallets and Windows are revealed through obstacles.", implemented: true, source: "custom" },
   { id: "silent_solder", name: "Silent Solder", rarity: "VERY RARE", description: "Failed Skill Checks do not create a noise notification for the Killer, but your Generator repair speed is reduced by 5%.", implemented: true, source: "custom" }
 );
+for (const addon of ADDON_CATALOGUE) addon.implemented = !addon.description.includes("not currently active");
 
 export const KILLER_ADDONS = [
   { id: "stalker_01", killer: "stalker", name: "Echo Fang", rarity: "UNCOMMON", description: "Lunge distance +15%; basic attack recovery +5%.", effects: {"abilityRangeMult": 1.15, "attackCooldown": 1.05} },
@@ -743,6 +744,7 @@ export function computeModifiers(perkIds, addonIds = []) {
     mods.nearestGeneratorAura = mods.nearestGeneratorAura || !!e.nearestGeneratorAura;
     mods.visionRangeMult *= e.visionRangeMult ?? 1;
     mods.injuredVisionMult *= e.injuredVisionMult ?? 1;
+    mods.clueRange *= e.clueRangeMult ?? 1;
   }
   for (const id of addonIds || []) {
     const addon = KILLER_ADDONS.find((a) => a.id === id);
