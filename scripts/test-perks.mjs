@@ -43,10 +43,16 @@ assert.ok(perks.includes('id: "last_resort"') && perks.includes("selfUnhookGuara
 assert.ok(game.includes("attemptSelfUnhook(s)") && game.includes("Math.random() < 0.05"), "Both hook stages must use the 5% self-unhook roll");
 assert.ok(ai.includes("game.attemptSelfUnhook(s)"), "AI Survivors must use the shared self-unhook resolver");
 assert.ok(game.includes("getSurvivorMovementSpeed(s, running, speed)") && ai.includes("game.getSurvivorMovementSpeed(s, s.status !== \"downed\" && speed >= SURVIVOR_BASE.runSpeed - 0.001, speed)"), "Player and AI Survivors must use the same movement calculation");
-assert.ok(game.includes('this.killer.attack.phase === "recover" ? 0.58 : 1'), "Killer movement must be slowed throughout attack recovery");
-assert.ok(interactions.includes('s.hasteUntil = game.time + 4;') && interactions.includes('game.applyStatusEffect?.(s, "haste", 4)'), "Survivors must receive timed four-second post-hit Haste");
+assert.ok(game.includes('this.killer.attack.phase === "recover" ? 0.42 : 1'), "Killer movement must be slowed throughout attack recovery by 58 percent");
+assert.ok(interactions.includes('s.hasteUntil = game.time + 2;') && interactions.includes('s.hasteMult = 1.2;') && interactions.includes('game.applyStatusEffect?.(s, "haste", 2)'), "Survivors must receive 20 percent Haste for two seconds after a hit");
 assert.ok(game.includes("allowedSides.includes(entity.kind)") && game.includes("[...this.survivors, this.killer]"), "Timed status effects must be side-validated and expire for both sides");
 assert.ok(perks.includes("addon.implemented = !!addonEffects[addon.id]") && perks.includes('"attackCooldown", "attackWindupMult", "moveSpeedMult"'), "Killer add-on implementation flags and advertised modifiers must be wired");
+assert.ok(game.includes("if (!st.didHit)") && game.includes("k.attack.timer = 0.9") && game.includes("k.abilityCooldown = Math.max(k.abilityCooldown || 0, 0.9)"), "Missed Stalker dash must apply a recovery slow and weapon cooldown");
+assert.ok(game.includes("k.sporeWindup < 0.45") && game.includes("k.sporeCharge = Math.min(100, (k.sporeCharge || 0) + 8 * dt)"), "Infector must charge before infecting and passively regenerate unused tank charge");
+assert.ok(game.includes("sporeWindup > 0 || this.sporeStream") && game.includes("? 0.82 : 1"), "Infector must move slower while charging or using Spore Stream");
+assert.ok(render.includes('"CHARGING"') && render.includes('k.action?.type === "close_hatch"') && render.includes('k.action?.type === "kick_gen"') && render.includes('k.action?.type === "hook"'), "Charge-up, hatch, generator-kick and hook animations must be rendered");
+assert.ok(interactions.includes("s.hookAnimationUntil = game.time + 0.85"), "Hook placement must trigger a Survivor animation");
+checks.push("Missed Stalker dash recovery", "Infector charge-up and passive regeneration", "Infector channel slowdown", "hook/hatch/generator/dash animations");
 checks.push("Last Resort", "5% self-unhook on both stages", "shared player/AI movement", "Killer attack recovery slow", "four-second post-hit Haste", "timed side-validated status effects", "killer add-on modifier coverage");
 
 console.log("PASS: " + checks.length + " perk/gameplay regression checks");
