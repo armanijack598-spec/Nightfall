@@ -185,7 +185,7 @@ export class Renderer3D {
     // camera; the Killer uses a first-person camera at eye height.
     const facing = Number.isFinite(entity.facing) ? entity.facing : 0;
     const forward = new THREE.Vector3(Math.sin(facing), 0, -Math.cos(facing));
-    const right = new THREE.Vector3(forward.z, 0, -forward.x);
+    const right = new THREE.Vector3(-forward.z, 0, forward.x);
     const firstPerson = mode === "killer" && entity === game.killer;
     const target = new THREE.Vector3(
       entity.x + (firstPerson ? forward.x * 10 : forward.x * 42),
