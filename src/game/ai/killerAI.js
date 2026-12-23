@@ -582,21 +582,21 @@ function moveToward(game, k, tx, ty, speed, dt, direct) {
     setPath(k, game.map, tx, ty, opts);
     ai.pathTimer = 0.55 + Math.random() * 0.2;
   }
-  const v = followPath(k, speed, dt, game.map, opts);
+  const v = followPath(k, speed, dt);
   if (v.arrived) {
     k.vx = 0;
     k.vy = 0;
+    if (k.pathFailed) { ai.pathTimer = 0.15; k.path = null; }
     return;
   }
   if (v.x !== 0 || v.y !== 0) {
     if (v.dirX !== undefined) k.facing = Math.atan2(v.dirY, v.dirX);
     game.moveEntity(k, v.x, v.y, dt);
   } else {
-    const dx = tx - k.x;
-    const dy = ty - k.y;
-    const l = Math.hypot(dx, dy) || 1;
-    k.facing = Math.atan2(dy, dx);
-    game.moveEntity(k, (dx / l) * speed, (dy / l) * speed, dt);
+    // A failed route is not permission to walk through an obstacle. Stop and replan.
+    k.vx = 0;
+    k.vy = 0;
+    if (k.pathFailed) { ai.pathTimer = 0.15; k.path = null; }
   }
 }
 
