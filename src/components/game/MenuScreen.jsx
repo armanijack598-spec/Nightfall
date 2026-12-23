@@ -54,9 +54,26 @@ function effectTone(line, role = "survivor") {
   // "increased" or "reduced". Lower cooldowns are beneficial; lower
   // range/distance is harmful. This applies to both roles.
   const change = text.match(/\b(increased?|raises?|raised|boosted|boosts?|gains?|gained|reduced?|decreased?|lowers?|lowered|shortened?|shortens?|lengthened?|lengthens?)\b/);
-  const metric = /cooldown|recharge time|recovery time|wind-?up|windup|action time|placement time/.test(text);
+  const signedChange = text.match(/(?:^|\s)([+-])\s*\d/);
+  const direction = change
+    ? (/reduc|decreas|lower|shorten/.test(change[0]) ? "down" : "up")
+    : signedChange ? (signedChange[1] === "-" ? "down" : "up") : null;
+  const metric = /cooldown|recharge time|recovery time|attack recovery|wind-?up|windup|action time|placement time/.test(text);
   const reachMetric = /distance|range|reach|radius|detection|detection radius|clue radius/.test(text);
-  const speedMetric = /speed|movement|vault|repair|healing|attack recovery|break speed/.test(text);
+  const speedMetric = /speed|movement|vault|repair|healing|break speed/.test(text);
+
+  if (direction && metric) {
+    if (direction === "down") return "good";
+    if (direction === "up") return "bad";
+  }
+  if (direction && reachMetric) {
+    if (direction === "down") return "bad";
+    if (direction === "up") return "good";
+  }
+  if (direction && speedMetric) {
+    if (direction === "down") return "bad";
+    if (direction === "up") return "good";
+  }
 
   if (change && metric) {
     if (/reduc|decreas|lower|shorten/.test(change[0])) return "good";
