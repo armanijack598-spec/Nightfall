@@ -38,6 +38,8 @@ for (let i = 0; i < MATCHES; i++) {
   assert.equal(game.generators.length, 7, "Each match should create seven generators");
   assert.ok(game.pallets.length >= 6, "Each match should create a playable pallet layout");
   assert.ok(game.windows.length >= 4, "Each match should create windows");
+  const spawnReachable = getSpawnReachableTiles(game.map, game.layout);
+  assert.ok(spawnReachable.size > 0, "Survivor spawn must have a reachable floor region");
   assert.ok(game.layout.loopTiles?.some((tile) => tile.type === "long_wall") && game.layout.loopTiles?.some((tile) => tile.type === "L") && game.layout.loopTiles?.some((tile) => tile.type === "U") && game.layout.loopTiles?.some((tile) => tile.type === "jungle_gym"), "Each map must contain the authored loop families");
   for (const pallet of game.layout.pallets) {
     assert.equal(game.map.tileAt(pallet.x,pallet.y), 0, "Pallet must occupy floor");
