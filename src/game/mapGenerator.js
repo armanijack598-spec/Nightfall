@@ -240,27 +240,7 @@ function buildArenaCandidate(seed) {
       }
     }
   }
-  const pallets = [];
-  const usedPalletModules = new Set();
-  for (const point of shuffle(palletCandidates, rng)) {
-    if (usedPalletModules.has(point.moduleId)) continue;
-    if (!farFrom(point, protectedPoints, 2.1) || !farFrom(point, pallets, 5.2)) continue;
-    if (pallets.some((other) =>
-      (Math.abs(other.y - point.y) < 1 && Math.abs(other.x - point.x) < 9) ||
-      (Math.abs(other.x - point.x) < 1 && Math.abs(other.y - point.y) < 9)
-    )) continue;
-    pallets.push(point);
-    usedPalletModules.add(point.moduleId);
-    if (pallets.length >= 12) break;
-  }
-  if (pallets.length < 6) {
-    for (const point of shuffle(palletCandidates, rng)) {
-      if (usedPalletModules.has(point.moduleId) || !farFrom(point, protectedPoints, 1.7) || !farFrom(point, pallets, 3.8)) continue;
-      pallets.push(point);
-      usedPalletModules.add(point.moduleId);
-      if (pallets.length >= 6) break;
-    }
-  }
+  const pallets = selectPallets(palletCandidates, protectedPoints, rng, layout.loopTiles);
   layout.pallets = pallets;
   layout.palletSpots = palletCandidates;
 
@@ -290,22 +270,7 @@ function buildArenaCandidate(seed) {
       }
     }
   }
-  const windows = [];
-  const usedWindowModules = new Set();
-  for (const point of shuffle(windowCandidates, rng)) {
-    if (usedWindowModules.has(point.moduleId) || !farFrom(point, windows, 8)) continue;
-    windows.push(point);
-    usedWindowModules.add(point.moduleId);
-    if (windows.length >= 8) break;
-  }
-  if (windows.length < 4) {
-    for (const point of shuffle(windowCandidates, rng)) {
-      if (usedWindowModules.has(point.moduleId) || !farFrom(point, windows, 5)) continue;
-      windows.push(point);
-      usedWindowModules.add(point.moduleId);
-      if (windows.length >= 4) break;
-    }
-  }
+  const windows = selectWindows(windowCandidates, base, reachable, pallets, rng, layout.loopTiles);
   layout.windows = windows;
   layout.windowSpots = windowCandidates;
 
@@ -551,6 +516,7 @@ function scoreArenaCandidate(layout) {
       chaseResourceSectorCoverage: chaseBudget.coveredSectors,
       overloadedChaseSectors: chaseBudget.overloadedSectors,
       underServedChaseSectors: chaseBudget.underServedSectors,
+      chaseResourceSectors: chaseBudget.sectors,
     },
   };
 }
@@ -761,6 +727,17 @@ function randomizeObjects(base, mapRecord, seed) {
 export function getPermanentMapCatalog() {
   return getPermanentMaps().map(({ id, name, score, metrics, layout }) => ({
     id, name, score, metrics, seed: layout.mapSeed,
+    skeleton: {
+      columns: layout.mapSkeleton?.columns || 0,
+      rows: layout.mapSkeleton?.rows || 0,
+      modules: (layout.mapSkeleton?.modules || []).map((module) => ({ ...module })),
+    },
+    socketCounts: {
+      pallets: layout.palletSpots?.length || 0,
+      windows: layout.windowSpots?.length || 0,
+      generators: layout.generatorSpots?.length || 0,
+      hooks: layout.hookSpots?.length || 0,
+    },
   }));
 }
 
