@@ -32,6 +32,8 @@ export function createSurvivor(opts) {
     implantSearchProgress: 0,
     hookStage: 0,
     hookTimer: 0,
+    selfUnhookAttempts: 0,
+    bleedoutTimer: 90,
     hookId: null,
     hookedBy: null,
     carryingId: null, // killer id carrying this survivor
