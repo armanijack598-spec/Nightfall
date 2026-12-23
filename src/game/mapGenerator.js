@@ -429,7 +429,7 @@ function sectorCoverage(points) {
 // 3x3 regional chase-resource budget. Loop families contribute baseline safety;
 // pallets and windows consume additional budget so strong resources cannot pile
 // into one corner while other regions become dead zones.
-const LOOP_SAFETY = { open: 0, long_wall: 1.15, L: 1.45, U: 1.8, jungle_gym: 1.9, offset_loop: 1.2 };
+const LOOP_SAFETY = { open: 0, long_wall: 0.35, L: 0.45, U: 0.55, jungle_gym: 0.6, offset_loop: 0.4 };
 function sectorIndex(point) {
   const col = Math.min(2, Math.max(0, Math.floor(point.x / MAP_W * 3)));
   const row = Math.min(2, Math.max(0, Math.floor(point.y / MAP_H * 3)));
@@ -444,7 +444,7 @@ export function scoreChaseResourceBudget(layout) {
     const strength = LOOP_SAFETY[loop.type] || 0;
     sector.loops++;
     sector.resourceUnits += strength;
-    if (strength >= 1.7) sector.strongLoops++;
+    if (strength >= 0.5) sector.strongLoops++;
   }
   for (const point of layout.pallets || []) {
     const sector = sectors[sectorIndex(point)];
@@ -459,7 +459,7 @@ export function scoreChaseResourceBudget(layout) {
   const active = sectors.filter((sector) => sector.loops > 0);
   const coveredSectors = sectors.filter((sector) => sector.pallets + sector.windows > 0).length;
   const overloadedSectors = active.filter((sector) =>
-    sector.resourceUnits > 5.4 || sector.strongLoops > 2 || sector.pallets > 2 || sector.windows > 2
+    sector.resourceUnits > 4.2 || sector.strongLoops > 3 || sector.pallets > 2 || sector.windows > 2
   ).length;
   const underServedSectors = active.filter((sector) =>
     sector.pallets + sector.windows === 0 && sector.loops >= 2
@@ -597,7 +597,7 @@ function selectPallets(candidates, protectedPoints, rng, loopTiles = []) {
   }
   for (const point of shuffle(candidates, rng)) {
     const sector = sectorIndex(point);
-    if (sectorCounts[sector] >= 2 || loopStrength[sector] + (sectorCounts[sector] + 1) * 1.35 > 5.4) continue;
+    if (sectorCounts[sector] >= 2 || loopStrength[sector] + (sectorCounts[sector] + 1) * 1.35 > 4.2) continue;
     if (modules.has(point.moduleId) || !farFrom(point, protectedPoints, 2.1) || !farFrom(point, picked, 5.2)) continue;
     if (picked.some((other) => (other.y === point.y && Math.abs(other.x - point.x) < 9) ||
       (other.x === point.x && Math.abs(other.y - point.y) < 9))) continue;
@@ -642,7 +642,7 @@ function selectWindows(candidates, map, reachable, pallets, rng, loopTiles = [])
     const sector = sectorIndex(point);
     const palletCount = pallets.filter((pallet) => sectorIndex(pallet) === sector).length;
     if (sectorCounts[sector] >= 2 || palletCount + sectorCounts[sector] >= 3 ||
-        loopStrength[sector] + palletCount * 1.35 + sectorCounts[sector] + 1 > 5.4) continue;
+        loopStrength[sector] + palletCount * 1.35 + sectorCounts[sector] + 1 > 4.2) continue;
     if (modules.has(point.moduleId) || palletWalls.has(key(point.x, point.y)) || !farFrom(point, picked, 8)) continue;
     if (point.axis === "h") {
       if (map.tileAt(point.x - 1, point.y) !== 0 || map.tileAt(point.x + 1, point.y) !== 0 ||
