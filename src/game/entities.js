@@ -85,7 +85,7 @@ export function createSurvivor(opts) {
       jukeUntil: 0,
       jukeSide: 1,
     },
-    stats: { repaired: 0, rescued: 0, healed: 0, vaults: 0, stuns: 0 },
+    stats: { repaired: 0, rescued: 0, healed: 0, vaults: 0, stuns: 0, abilityUses: 0 },
     escapedAt: null,
     path: null,
     pathIndex: 0,
@@ -149,7 +149,7 @@ export function createKiller(killerDef, spawn, mods, isPlayer) {
       sawLockerTimer: 0,
       checks: 0,
     },
-    stats: { hits: 0, hooks: 0, kicks: 0, palletsBroken: 0, trapsPlaced: 0, trapsTriggered: 0, downs: 0, sacrifices: 0 },
+    stats: { hits: 0, hooks: 0, kicks: 0, palletsBroken: 0, trapsPlaced: 0, trapsTriggered: 0, downs: 0, sacrifices: 0, powerUses: 0 },
   };
 }
 
