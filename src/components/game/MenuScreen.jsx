@@ -312,7 +312,7 @@ export default function MenuScreen({ config, setConfig, onStart, onTutorial, onS
             </p>
             {<div className="mt-3 border-t border-slate-800 pt-3">
               <div className="mb-2 flex items-center justify-between">
-                <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">{isSurvivor ? "Survivor Items / Add-ons" : `${selectedKiller.name} Ability Add-ons`}</h3>
+                <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">{isSurvivor ? "Survivor Add-ons" : `${selectedKiller.name} Ability Add-ons`}</h3>
                 <span className="text-[10px] text-slate-500">{selectedAddons.length}/2 selected · {availableAddons.length} available</span>
               </div>
               <div className="mb-2 flex items-center justify-between rounded-md bg-slate-950/60 px-2 py-1.5"><button onClick={() => setAddonPage((p) => Math.max(0, p - 1))} disabled={addonPage === 0} className="rounded px-2 py-1 text-xs font-bold text-cyan-300 disabled:opacity-30">‹ PREV</button><span className="text-[10px] font-semibold text-slate-400">PAGE {addonPage + 1} / {addonPages}</span><button onClick={() => setAddonPage((p) => Math.min(addonPages - 1, p + 1))} disabled={addonPage >= addonPages - 1} className="rounded px-2 py-1 text-xs font-bold text-cyan-300 disabled:opacity-30">NEXT ›</button></div>
@@ -324,6 +324,7 @@ export default function MenuScreen({ config, setConfig, onStart, onTutorial, onS
                   return <button key={addon.id} onClick={() => handleItemClick(() => toggleAddon(addon.id))} onContextMenu={(e) => { e.preventDefault(); clearTimeout(longPressTimer.current); setDetail({ ...addon, kind: "add-on" }); }} onPointerDown={(e) => { if (e.button === 0) beginLongPress(addon, "add-on"); }} onPointerUp={endLongPress} onPointerCancel={endLongPress} onPointerLeave={endLongPress} aria-pressed={active} title={`${addon.name} (${addon.rarity}): ${addon.description}`} className={`group flex min-w-0 flex-col items-center gap-1 rounded-lg px-1 py-1.5 text-center transition ${active ? "bg-slate-800/80" : "hover:bg-slate-800/50"}`}>
                     <span className={`flex h-10 w-10 rotate-45 items-center justify-center border-2 shadow-md transition sm:h-12 sm:w-12 ${active ? "border-cyan-300 bg-cyan-500/25 shadow-cyan-500/20" : "border-slate-600 bg-slate-900 group-hover:border-slate-400"} ${!supported ? "opacity-50" : ""}`}><span className="-rotate-45 text-lg text-cyan-200">◇</span></span>
                     <span className={`max-w-full text-[8px] font-bold leading-tight ${active ? "text-slate-100" : "text-slate-400"}`}>{addon.name}</span>
+                    {active && <span className="text-[7px] font-black uppercase tracking-wide text-cyan-300">Equipped</span>}
                     <span className={`text-[7px] font-bold uppercase ${rarityColor}`}>{addon.rarity}</span>
                   </button>;
                 })}
