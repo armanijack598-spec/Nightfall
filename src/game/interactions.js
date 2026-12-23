@@ -373,6 +373,7 @@ export function hookSurvivor(game, k, s, hook) {
   k.carryingId = null;
   s.carriedBy = null;
   s.status = "hooked";
+  s.hookAnimationUntil = game.time + 0.85;
   s.hookId = hook.id;
   s.hookStage = (s.hookStage || 0) + 1;
   s.hookTimer = 0;
