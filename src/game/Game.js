@@ -1606,12 +1606,13 @@ export class Game {
 
       // SELF RECOVER
       if (s.recovering && s.status === "downed") {
-        const canUnbreakable = !!mods.unbreakable && !s.unbreakableUsed;
+        const canUnbreakable = !!mods.unbreakable && !s.unbreakableUsed && (!mods.selfUnhookGuaranteed || !s.lastResortUsed);
         s.recoverProgress = Math.min(canUnbreakable ? 1 : 0.95, s.recoverProgress + (dt / SURVIVOR_BASE.selfRecoverTime) * (mods.selfRecoverSpeed || 1) * (mods.allActionSpeed || 1));
         if (canUnbreakable && s.recoverProgress >= 1) {
           s.status = "injured";
           s.recoverProgress = 0;
           s.unbreakableUsed = true;
+          if (mods.selfUnhookGuaranteed) s.lastResortUsed = true;
           s.bleedoutStarted = false;
           this.spawnBurst(s.x, s.y, "#86efac", 8);
           this.pushMessage(`${s.isPlayer ? "You" : s.name} recovered with Unbreakable!`);
