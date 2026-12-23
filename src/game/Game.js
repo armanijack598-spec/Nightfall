@@ -12,7 +12,7 @@ import {
   PLAYER_SURVIVOR_COLOR,
   PLAYER_KILLER_COLOR,
 } from "./config";
-import { buildMap, resolveCollision, tileCenter } from "./navigation";
+import { buildMap, resolveCollision, tileCenter, hasLOS } from "./navigation";
 import {
   createSurvivor,
   createKiller,
@@ -31,17 +31,6 @@ import { updateKillerAI, initKillerAI } from "./ai/killerAI";
 import { Renderer } from "./render";
 
 const FIXED_STEP = 1 / 60;
-const STATUS_EFFECT_SIDES = {
-  haste: ["survivor", "killer"],
-  exhausted: ["survivor"],
-  oblivious: ["survivor"],
-  hindered: ["survivor", "killer"],
-  exposed: ["survivor"],
-  broken: ["survivor"],
-  mangled: ["survivor"],
-  hemorrhage: ["survivor"],
-};
-
 export class Game {
   constructor({ canvas, config, input, audio, settings, onSnapshot, onEnd }) {
     this.config = config;
@@ -128,6 +117,7 @@ export class Game {
       pallets: MAP_DEF.pallets.map((p) => ({ ...p })),
       gates: MAP_DEF.gates.map((p) => ({ ...p })),
       crates: MAP_DEF.crates.map((p) => ({ ...p })),
+      removalStations: (MAP_DEF.removalStations || []).map((p) => ({ ...p })),
       loopTiles: [],
     };
     const addWall = (x1,y1,x2,y2) => layout.wallRects.push({x1,y1,x2,y2});
@@ -143,6 +133,19 @@ export class Game {
     addWall(22,34,22,39); addWall(33,34,33,39);
     for (const [x,y] of [[23,34],[32,34],[25,39],[30,39],[22,36],[33,37]]) addGap(x,y);
     layout.loopTiles.push({type:"jungle_gym",x:22,y:34,w:12,h:6});
+    // Additional compact authored loops fill broad dead zones without sealing rooms.
+    addWall(4,5,12,5); addWall(5,7,11,7); addWall(4,5,4,9); addWall(12,5,12,8);
+    layout.loopTiles.push({type:"long_wall",x:4,y:5,w:9,h:5});
+    addWall(44,5,52,5); addWall(45,7,51,7); addWall(44,5,44,9); addWall(52,5,52,8);
+    layout.loopTiles.push({type:"L",x:44,y:5,w:9,h:5});
+    addWall(4,31,12,31); addWall(5,33,11,33); addWall(4,31,4,36); addWall(12,31,12,35);
+    layout.loopTiles.push({type:"U",x:4,y:31,w:9,h:6});
+    addWall(44,31,52,31); addWall(45,33,51,33); addWall(44,31,44,36); addWall(52,31,52,36);
+    layout.loopTiles.push({type:"jungle_gym",x:44,y:31,w:9,h:6});
+    addWall(15,18,19,18); addWall(16,20,20,20); addWall(15,18,15,23);
+    layout.loopTiles.push({type:"L",x:15,y:18,w:6,h:6});
+    addWall(36,18,41,18); addWall(37,20,41,20); addWall(41,18,41,23);
+    layout.loopTiles.push({type:"long_wall",x:36,y:18,w:6,h:6});
 
     const leftY = 7 + Math.floor(Math.random() * (MAP_H - 15));
     let rightY = 7 + Math.floor(Math.random() * (MAP_H - 15));
@@ -195,14 +198,17 @@ export class Game {
     }
     const pallets=[];
     for(const p of shuffle(palletCandidates)){
-      if(!farFrom(p,layout.generators.concat(layout.hooks,lockers,pallets),1.7)||!farFrom(p,spawns,2))continue;
-      pallets.push(p);if(pallets.length>=10)break;
+      if(!farFrom(p,layout.generators.concat(layout.hooks,lockers,pallets),2.4)||!farFrom(p,spawns,2.5))continue;
+      if (pallets.some(q => Math.abs(q.x-p.x) < 3 && Math.abs(q.y-p.y) < 3)) continue;
+      if (pallets.some(q => (Math.abs(q.y-p.y) < 1 && Math.abs(q.x-p.x) < 6) || (Math.abs(q.x-p.x) < 1 && Math.abs(q.y-p.y) < 6))) continue;
+      pallets.push(p);if(pallets.length>=8)break;
     }
     // If dense objectives consume too many preferred spots, relax spacing only;
     // never fall back to an invalid/open-floor pallet coordinate.
     if(pallets.length<6){
       for(const p of shuffle(palletCandidates)){
-        if(!farFrom(p,layout.generators.concat(layout.hooks,lockers,pallets),1.05)||!farFrom(p,spawns,1.2))continue;
+        if(!farFrom(p,layout.generators.concat(layout.hooks,lockers,pallets),1.8)||!farFrom(p,spawns,2))continue;
+        if (pallets.some(q => Math.abs(q.x-p.x) < 3 && Math.abs(q.y-p.y) < 3)) continue;
         pallets.push(p);if(pallets.length>=6)break;
       }
     }
@@ -223,12 +229,13 @@ export class Game {
     const windowCandidates=[];
     for(let y=2;y<MAP_H-2;y++)for(let x=2;x<MAP_W-2;x++){
       if(base.tileAt(x,y)!==1 || palletSupportWalls.has(`${x},${y}`))continue;
-      const h=base.tileAt(x-1,y)===0&&base.tileAt(x+1,y)===0&&base.tileAt(x,y-1)===1&&base.tileAt(x,y+1)===1;
-      const v=base.tileAt(x,y-1)===0&&base.tileAt(x,y+1)===0&&base.tileAt(x-1,y)===1&&base.tileAt(x+1,y)===1;
+      if (!layout.loopTiles.some(t => x >= t.x-1 && x <= t.x+t.w+1 && y >= t.y-1 && y <= t.y+t.h+1)) continue;
+      const h=base.tileAt(x-1,y)===0&&base.tileAt(x+1,y)===0&&base.tileAt(x,y-1)===1&&base.tileAt(x,y+1)===1 && base.tileAt(x-2,y)===0 && base.tileAt(x+2,y)===0;
+      const v=base.tileAt(x,y-1)===0&&base.tileAt(x,y+1)===0&&base.tileAt(x-1,y)===1&&base.tileAt(x+1,y)===1 && base.tileAt(x,y-2)===0 && base.tileAt(x,y+2)===0;
       if(h)windowCandidates.push({x,y,axis:"h"});else if(v)windowCandidates.push({x,y,axis:"v"});
     }
     const selectedWindows=[];
-    for(const w of shuffle(windowCandidates)){if(!farFrom(w,selectedWindows,7))continue;selectedWindows.push(w);if(selectedWindows.length>=6)break;}
+    for(const w of shuffle(windowCandidates)){if(!farFrom(w,selectedWindows,9))continue;selectedWindows.push(w);if(selectedWindows.length>=5)break;}
     if(selectedWindows.length>=4)layout.windows=selectedWindows;
     layout.windowSpots=windowCandidates.map(p=>({...p}));
     return layout;
@@ -242,11 +249,9 @@ export class Game {
     this.lockers = this.layout.lockers.map((p, i) => createLocker(p, i));
     this.gates = this.layout.gates.map((p, i) => createGate(p, i));
     this.traps = [];
-    this.removalBoxes = this.killerType === "infector" ? this.layout.lockers.map((p, i) => {
-      const offsets = [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]];
-      const spot = offsets.map(([dx, dy]) => ({ x: p.x + dx, y: p.y + dy })).find((q) => this.map.tileAt(q.x, q.y) === 0) || { x: p.x + 1, y: p.y };
-      const c = tileCenter(spot.x, spot.y);
-      return { id: `rb${i}`, x: c.x, y: c.y };
+    this.removalBoxes = this.killerType === "infector" ? (this.layout.removalStations || []).slice(0, 4).filter((p) => this.map.tileAt(p.x, p.y) === 0).map((p, i) => {
+      const c = tileCenter(p.x, p.y);
+      return { id: `rb${i}`, x: c.x, y: c.y, stationIndex: i, corrupted: false };
     }) : [];
     this.hatch = null;
     this.hatchSpawned = false;
@@ -1882,7 +1887,7 @@ export class Game {
           const dy = s.y - k.y;
           const d = Math.hypot(dx, dy);
           const effectiveReach = this.killerDef.attackRange + s.radius + (this.cheats.longReach ? 28 : 16);
-          if (d > effectiveReach) continue;
+          if (d > effectiveReach || !hasLOS(this.map, k.x, k.y, s.x, s.y)) continue;
           let diff = Math.atan2(dy, dx) - Math.atan2(atk.dirY, atk.dirX);
           while (diff > Math.PI) diff -= Math.PI * 2;
           while (diff < -Math.PI) diff += Math.PI * 2;
@@ -1925,7 +1930,7 @@ export class Game {
         if (st.hitSet.has(s.id)) continue;
         if (s.status !== "healthy" && s.status !== "injured") continue;
         if (s.inLockerId) continue;
-        if (I.dist(k.x, k.y, s.x, s.y) < (ab.hitRange + 8) * (mods.abilityRangeMult || 1) + s.radius) {
+        if (I.dist(k.x, k.y, s.x, s.y) < (ab.hitRange + 8) * (mods.abilityRangeMult || 1) + s.radius && hasLOS(this.map, k.x, k.y, s.x, s.y)) {
           st.hitSet.add(s.id);
           if (I.applyHit(this, k, s)) {
             st.didHit = true;
