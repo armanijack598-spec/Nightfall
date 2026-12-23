@@ -49,6 +49,20 @@ export class Game {
     this.onEnd = onEnd;
 
     this.emptyMods = emptyModifiers();
+
+    // Automated matches must exercise real loadouts on the AI-controlled player slot.
+    // Preserve explicitly supplied builds; only fill empty simulation loadouts.
+    if (config.simulationAI) {
+      const pickIds = (items, count) => [...items].sort(() => Math.random() - 0.5).slice(0, count).map((item) => item.id);
+      if (this.mode === "survivor") {
+        if (!(config.perks || []).length) config.perks = pickIds(SURVIVOR_PERKS, 4);
+        if (!(config.addons || []).length) config.addons = pickIds(ADDON_CATALOGUE.filter((addon) => addon.implemented), 2);
+      } else {
+        if (!(config.perks || []).length) config.perks = pickIds(KILLER_PERKS, 4);
+        const validKillerAddons = KILLER_ADDONS.filter((addon) => addon.killer === this.killerType);
+        if (!(config.killerAddons || []).length) config.killerAddons = pickIds(validKillerAddons, 2);
+      }
+    }
     this.playerMods = computeModifiers(config.perks || [], config.addons || []);
 
     this.time = 0;
