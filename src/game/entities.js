@@ -117,6 +117,9 @@ export function createKiller(killerDef, spawn, mods, isPlayer) {
       phase: "ready", // ready | windup | recover
       timer: 0,
       cooldown: 0,
+      recoveryDuration: 0,
+      recoveryMinSpeed: 0.125,
+      recoveryKind: null,
       dirX: 0,
       dirY: 0,
       hitDone: false,
@@ -141,6 +144,7 @@ export function createKiller(killerDef, spawn, mods, isPlayer) {
       targetId: null,
       targetPos: null,
       lastKnown: null, // {x,y,t}
+      targetLastLOSTAt: 0,
       clue: null, // {x,y,t,type}
       patrolIndex: 0,
       chaseTime: 0,
