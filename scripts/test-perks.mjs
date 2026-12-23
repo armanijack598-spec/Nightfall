@@ -2,12 +2,15 @@ import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
-const [perks, game, interactions, ai, render] = await Promise.all([
+const [perks, game, interactions, ai, render, killerAI, gameApp, recorder] = await Promise.all([
   read("../src/game/perks.js"),
   read("../src/game/Game.js"),
   read("../src/game/interactions.js"),
   read("../src/game/ai/survivorAI.js"),
   read("../src/game/render.js"),
+  read("../src/game/ai/killerAI.js"),
+  read("../src/components/game/GameApp.jsx"),
+  read("./record-gameplay.mjs"),
 ]);
 const runtime = [game, interactions, ai, render].join("\n");
 const checks = [];
@@ -47,8 +50,9 @@ assert.ok(perks.includes('id: "last_resort"') && perks.includes("selfUnhookGuara
 assert.ok(game.includes("attemptSelfUnhook(s)") && game.includes("Math.random() < 0.05"), "Both hook stages must use the 5% self-unhook roll");
 assert.ok(ai.includes("game.attemptSelfUnhook(s)"), "AI Survivors must use the shared self-unhook resolver");
 assert.ok(game.includes("getSurvivorMovementSpeed(s, running, speed)") && ai.includes("game.getSurvivorMovementSpeed(s, s.status !== \"downed\" && speed >= SURVIVOR_BASE.runSpeed - 0.001, speed)"), "Player and AI Survivors must use the same movement calculation");
-assert.ok(game.includes('this.killer.attack.phase === "recover" ? 0.5 : 1') && game.includes('Math.max(hit ? 2.7 : 0,'), "Killer hit recovery must use 50 percent movement for at least 2.7 seconds");
-assert.ok(interactions.includes('s.hasteUntil = game.time + 2;') && interactions.includes('s.hasteMult = 1.5;') && interactions.includes('game.applyStatusEffect?.(s, "haste", 2)'), "Survivors must receive 50 percent Haste for two seconds after a hit");
+assert.ok(game.includes('hit ? 2.7 : 1.5') && game.includes('recoveryMinSpeed = hit ? 0.125 : 0.25') && game.includes('smooth(progress / 0.25)'), "Basic attacks must use DBD 2.7s/1.5s cooldowns and the hit/miss recovery curves");
+assert.ok(game.includes('st.didHit ? 2.7 : 1.5') && game.includes('recoveryMinSpeed = st.didHit ? 0.125 : 0.25'), "Stalker special dash must use the matching hit/miss recovery profile");
+assert.ok(interactions.includes('s.hasteUntil = game.time + 1.8;') && interactions.includes('s.hasteMult = 1.5;') && interactions.includes('game.applyStatusEffect?.(s, "haste", 1.8)'), "Survivors must receive 50 percent Haste for 1.8 seconds after a hit");
 assert.ok(game.includes("allowedSides.includes(entity.kind)") && game.includes("[...this.survivors, this.killer]"), "Timed status effects must be side-validated and expire for both sides");
 assert.ok(perks.includes("addon.implemented = !!addonEffects[addon.id]") && perks.includes('"attackCooldown", "attackWindupMult", "moveSpeedMult"'), "Killer add-on implementation flags and advertised modifiers must be wired");
 assert.match(perks, /function annotateSideFlags\(item, owner\)/, "Every perk and add-on must receive side-benefit metadata");
@@ -60,13 +64,21 @@ assert.match(perks, /lucky_coin: \{ avoidHitChance: 0\.2 \}/, "Lucky Coin must b
 assert.match(perks, /safety_net: \{ unhookProtectionTime: 2 \}/, "Safety Net must have a distinct unhook-protection effect");
 assert.match(perks, /mods\.unhookProtectionTime = Math\.max\(mods\.unhookProtectionTime, e\.unhookProtectionTime \?\? 0\)/, "Unhook protection perk effects must be aggregated");
 assert.match(interactions, /target\.mods\?\.unhookProtectionTime/, "AI survivors must receive perk-based unhook protection");
-assert.ok(game.includes("if (!st.didHit)") && game.includes("k.attack.timer = 0.9") && game.includes("k.abilityCooldown = Math.max(k.abilityCooldown || 0, 0.9)"), "Missed Stalker dash must apply a recovery slow and weapon cooldown");
+assert.match(killerAI, /function checkWindowVault[\s\S]{0,1100}startVault\(game, k, "window", w\)/, "Killer AI must be able to vault windows to follow a survivor");
+assert.match(killerAI, /moveToward\(game, k, approach\.x, approach\.y/, "Killer AI must path to the correct side of a window before vaulting");
+assert.match(killerAI, /18 \* 28[\s\S]{0,180}lostLOSFor >= 8/, "Killer chase termination must use DBD's 18m and 8-second public thresholds");
+assert.match(ai, /DBD_LOST_SIGHT_SECONDS = 8[\s\S]{0,240}DBD_CHASE_END_DISTANCE = 18 \* DBD_UNITS_PER_METER/, "Survivor AI must clear stale killer knowledge using DBD chase rules");
+assert.match(game, /type:"long_wall"[\s\S]{0,250}type:"L"[\s\S]{0,250}type:"U"[\s\S]{0,250}type:"jungle_gym"/, "Map must include varied authored loop tile families");
+assert.match(game, /Pallets must sit in a true two-wall choke/, "Pallet placement must reject open-floor fallback positions");
+assert.match(game, /A window is one wall opening, supported by two side walls/, "Window placement must require a single supported opening");
+assert.match(gameApp, /mode: "survivor", killerType: "trapper", simulationBalance: "survivor_favored"[\s\S]{0,300}mode: "survivor", killerType: "stalker", simulationBalance: "killer_favored"[\s\S]{0,200}mode: "killer", killerType: "stalker"[\s\S]{0,100}mode: "killer", killerType: "trapper"[\s\S]{0,100}mode: "killer", killerType: "infector"/, "Recorder plan must include a survivor win/loss attempt followed by each Killer once");
+assert.match(recorder, /expectedOutcomes = \{ 1: "escaped", 2: "sacrificed" \}/, "Recorder must retry until it has both a survivor win and loss");
 assert.ok(game.includes("k.sporeWindup < 0.45") && game.includes("const regenRate = k.sporeRecharging ? 12.5 : 8"), "Infector must charge before infecting and passively regenerate unused tank charge");
 assert.ok(game.includes("sporeWindup > 0 || this.sporeStream") && game.includes("? 0.82 : 1"), "Infector must move slower while charging or using Spore Stream");
 assert.ok(render.includes('"CHARGING"') && render.includes('game.killer.action?.type === "close_hatch"') && render.includes('game.killer.action?.type === "kick_gen"') && render.includes('k.action?.type === "hook"'), "Charge-up, hatch, generator-kick and hook animations must be rendered");
 assert.ok(interactions.includes("s.hookAnimationUntil = game.time + 0.85"), "Hook placement must trigger a Survivor animation");
 checks.push("Missed Stalker dash recovery", "Infector charge-up and passive regeneration", "Infector channel slowdown", "hook/hatch/generator/dash animations");
-checks.push("Last Resort", "5% self-unhook on both stages", "shared player/AI movement", "Killer attack recovery slow", "50 percent post-hit Haste for two seconds", "timed side-validated status effects", "killer add-on modifier coverage");
+checks.push("Last Resort", "5% self-unhook on both stages", "shared player/AI movement", "Killer attack recovery slow", "50 percent post-hit Haste for 1.8 seconds", "timed side-validated status effects", "killer add-on modifier coverage");
 
 console.log("PASS: " + checks.length + " perk/gameplay regression checks");
 for (const check of checks) console.log("  ✓ " + check);
