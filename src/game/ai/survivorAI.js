@@ -115,6 +115,16 @@ function decide(game, s) {
     return; // keep running to safety for a beat
   }
 
+  // An implanted Survivor must create space before searching a Removal Station.
+  // Do not let the removal objective override nearby Killer danger.
+  if (s.hasImplant && kk && threatDist < Math.max(280, p.threatRadius)) {
+    ai.action = "flee";
+    ai.fleeUntil = time + 1.5;
+    ai.fleePoint = null;
+    ai.path = null;
+    return;
+  }
+
   if (s.hasImplant && s.status !== "hooked" && s.status !== "carried") {
     const candidates = game.removalBoxes.filter((b) => !(s.implantSearched || []).includes(b.id));
     const box = candidates.slice().sort((a, b) => dist(s.x, s.y, a.x, a.y) - dist(s.x, s.y, b.x, b.y))[0];
