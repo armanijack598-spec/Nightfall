@@ -13,6 +13,7 @@ const [perks, game, interactions, ai, render, killerAI, gameApp, recorder] = awa
   read("./record-gameplay.mjs"),
 ]);
 const menu = await read("../src/components/game/MenuScreen.jsx");
+const mapGenerator = await read("../src/game/mapGenerator.js");
 const runtime = [game, interactions, ai, render].join("\n");
 const checks = [];
 
@@ -97,7 +98,6 @@ assert.ok(killerAI.slice(killerAI.indexOf("function moveToward"), killerAI.index
 const survivorNavigator = ai.slice(ai.indexOf("function navigate"), ai.indexOf("function avoidTraps"));
 assert.ok(!survivorNavigator.includes("fallback: steer directly") && !survivorNavigator.includes("const dx = tx - s.x") && survivorNavigator.includes("if (s.pathFailed)"), "Survivor AI must not substitute direct steering for a failed path and must not treat failure as arrival");
 assert.ok(navigation.includes("pathStuck") && navigation.includes("watch.elapsed >= 0.65"), "Path followers must detect stalls and allow both AIs to replan");
-const mapGenerator = await readFile(new URL("../src/game/mapGenerator.js", import.meta.url), "utf8");
 assert.ok(mapGenerator.includes("wallRects: []"), "WFC map generator must start from a clean wall layout");
 assert.ok(mapGenerator.includes("const usedPalletModules = new Set()"), "Each generated loop module can receive at most one pallet");
 checks.push("PathFinding.js A* and clearance-aware path smoothing", "No direct-wall path fallback", "WFC open-perimeter map generation", "One pallet per loop module");
