@@ -999,28 +999,15 @@ export class Game {
 
     if (s.status === "hooked") {
       if (interactPressed && s.hookTimer > 0) {
-        if (s.hookStage === 1 && (s.selfUnhookAttempts || 0) < 3) {
-          s.selfUnhookAttempts = (s.selfUnhookAttempts || 0) + 1;
-          if (Math.random() < 0.04) {
-            const hook = this.hooks.find((h) => h.id === s.hookId);
-            if (hook) hook.survivorId = null;
-            s.status = "injured"; s.hookId = null; s.hookedBy = null; s.hookTimer = 0;
-            s.hitProtectionUntil = this.time + 4; s.hasteUntil = this.time + 2; s.hasteMult = 1.15;
-            this.pushMessage("You escaped the hook!");
-          } else {
-            s.hookTimer = Math.max(1, s.hookTimer - 2);
-            this.pushMessage(`Escape attempt ${s.selfUnhookAttempts}/3 failed.`);
-          }
-        } else if (s.hookStage >= 2) {
-          s.struggleGrip = 2.2;
-        }
+        if (s.hookStage >= 2) s.struggleGrip = 2.2;
+        this.attemptSelfUnhook(s);
         this.audio.hookStruggle();
         this.spawnBurst(s.x, s.y, "#ef4444", 2);
       }
       this.playerContext = {
         type: "struggle",
         hold: false,
-        label: s.hookStage >= 2 ? "Tap repeatedly to resist until rescued!" : `Self-unhook attempts: ${s.selfUnhookAttempts || 0}/3`,
+        label: s.hookStage >= 2 ? "Tap to struggle or attempt a 5% self-unhook!" : "Tap to attempt a 5% self-unhook!",
       };
       return;
     }
