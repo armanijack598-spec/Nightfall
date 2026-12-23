@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { chromium } from "playwright";
 import { mkdir, rm } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
@@ -46,7 +47,7 @@ try {
     page.setDefaultTimeout(15000);
     page.on("pageerror", error => console.error("Match " + index + " browser error:", error.message));
     const started = Date.now();
-    await page.goto(BASE_URL + "/?ciMatch=1&index=" + index, { waitUntil: "networkidle" });
+    await page.goto(BASE_URL + "?ciMatch=1&index=" + index, { waitUntil: "networkidle" });
     await page.waitForFunction(() => window.__NIGHTFALL_READY__ === true, null, { timeout: 30000 });
     let completed = false;
     try {
