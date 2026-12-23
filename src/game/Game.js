@@ -243,6 +243,13 @@ export class Game {
       }
     }
 
+    // CI-only full-match simulation: let the player slot be driven by the same
+    // utility AI as the bots, so neither side is an idle human placeholder.
+    if (this.config.simulationAI && this.playerSurvivor) {
+      this.playerSurvivor.archetype = SURVIVOR_ARCHETYPES[1];
+      this.playerSurvivor.mods = this.playerMods;
+    }
+
     const ks = this.layout.killerSpawns[this.killerType] || { x: 20, y: 14 };
     const ksp = tileCenter(ks.x, ks.y);
     const killerPerkIds = this.mode === "killer"
@@ -789,8 +796,10 @@ export class Game {
     if (this.killer.vault) I.updateVault(this, this.killer, dt);
 
     // player input
-    if (this.mode === "survivor") this.updatePlayerSurvivor(dt);
-    else this.updatePlayerKiller(dt);
+    if (!this.config.simulationAI) {
+      if (this.mode === "survivor") this.updatePlayerSurvivor(dt);
+      else this.updatePlayerKiller(dt);
+    }
 
     // AI decisions at 30 Hz reduce pathfinding and perception work on mobile.
     // Core simulation and player movement still run at the fixed 60 Hz step.
