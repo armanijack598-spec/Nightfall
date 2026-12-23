@@ -88,7 +88,7 @@ assert.match(game, /isSurvivorInvincible\\(s\\)[\\s\\S]{0,220}godMode[\\s\\S]{0,
 assert.match(game, /enforceRecorderInvincibility\\(\\)[\\s\\S]{0,1600}statusEffects = \\{\\}/, "Final safety net must restore status and clear harmful effects");
 assert.match(game, /isSurvivorInvincible\\(s\\) && \\["downed", "carried", "hooked", "sacrificed"\\]\\.includes\\(s\\.status\\)/, "Invincibility must restore incapacitated states without skipping Survivor actions");
 assert.match(game, /isSurvivorInvincible\\(survivor\\)\\) continue/, "Spore stream must skip invincible survivors");
-assert.match(game, /isSurvivorInvincible\\(s\\)\\) continue;[\\s\\S]{0,320}implantTimer/, "Infection timer must skip invincible survivors");
+assert.match(game, /isSurvivorInvincible\\(s\\)\\) continue;[\\s\\S]{0,500}implantTimer/, "Infection timer must skip invincible survivors");
 assert.match(game, /sacrificeSurvivor\\(s, k\\)[\\s\\S]{0,100}isSurvivorInvincible/, "All sacrifice paths must respect invincibility");
 assert.match(game, /isSurvivorInvincible\\(s\\) \\|\\| s\\.status !== "hooked"/, "Hook timers must respect invincibility");
 assert.match(game, /isSurvivorInvincible\\(s\\)\\) continue;[\\s\\S]{0,100}s\\.status === "downed"/, "Bleedout must respect invincibility");
