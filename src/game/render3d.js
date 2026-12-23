@@ -1,0 +1,205 @@
+import * as THREE from "three";
+import { TILE, MAP_W, MAP_H, WORLD_W, WORLD_H } from "./config";
+import { T_WALL, T_WINDOW, T_CRATE, T_GATE } from "./navigation";
+
+const mat = (color, roughness = 0.88, metalness = 0.04) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+const materials = {
+  floor: mat("#111a29"), wall: mat("#34445e"), wallTop: mat("#536783"),
+  crate: mat("#76502e"), window: mat("#3b91ad", 0.36, 0.25),
+  gate: mat("#26394a", 0.55, 0.3), survivor: mat("#39c5a2", 0.62),
+  killer: mat("#d94b50", 0.55), generator: mat("#9b8845", 0.5, 0.42),
+  hook: mat("#8b2634", 0.5, 0.25), locker: mat("#2856a3", 0.62, 0.2),
+  pallet: mat("#a66b2d"), green: mat("#55bb77", 0.4),
+};
+
+function box(w, h, d, material, x, y, z) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+  mesh.position.set(x, y, z);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+function actor(material) {
+  const group = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(9, 17, 4, 8), material);
+  body.position.y = 18;
+  body.castShadow = true;
+  group.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(6.2, 10, 8), mat("#d6c7b8", 0.85));
+  head.position.set(0, 34, 0);
+  head.castShadow = true;
+  group.add(head);
+  const facing = new THREE.Mesh(new THREE.BoxGeometry(3, 3, 7), mat("#f8d6b1"));
+  facing.position.set(0, 27, -7);
+  group.add(facing);
+  group.userData.facing = facing;
+  return group;
+}
+
+export class Renderer3D {
+  constructor(game) {
+    this.game = game;
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color("#070b14");
+    this.scene.fog = new THREE.Fog("#070b14", 900, 2500);
+    this.camera = new THREE.OrthographicCamera(-400, 400, 250, -250, 1, 4000);
+    this.camera.up.set(0, 1, 0);
+    this.webgl = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance", preserveDrawingBuffer: true });
+    this.webgl.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
+    this.webgl.shadowMap.enabled = false;
+    this.webgl.outputColorSpace = THREE.SRGBColorSpace;
+    this.scene.add(new THREE.HemisphereLight("#b8c8df", "#202638", 2.0));
+    const keyLight = new THREE.DirectionalLight("#f0e5cf", 2.2);
+    keyLight.position.set(-500, 900, -350);
+    this.scene.add(keyLight);
+    const fill = new THREE.DirectionalLight("#789ac5", 0.8);
+    fill.position.set(450, 420, 600);
+    this.scene.add(fill);
+    this.world = new THREE.Group();
+    this.scene.add(this.world);
+    this.dynamic = new THREE.Group();
+    this.scene.add(this.dynamic);
+    this.actors = new Map();
+    this._buildWorld();
+    this._buildActors();
+    this.resizeObserver = null;
+  }
+
+  _buildWorld() {
+    const game = this.game;
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_W, WORLD_H), materials.floor);
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.set(WORLD_W / 2, -1, WORLD_H / 2);
+    floor.receiveShadow = true;
+    this.world.add(floor);
+
+    const grid = new THREE.GridHelper(Math.max(WORLD_W, WORLD_H), Math.max(MAP_W, MAP_H), "#334155", "#1d293b");
+    grid.position.set(WORLD_W / 2, 0.1, WORLD_H / 2);
+    grid.material.transparent = true;
+    grid.material.opacity = 0.2;
+    this.world.add(grid);
+
+    const wallHeight = 58;
+    for (let ty = 0; ty < MAP_H; ty++) {
+      for (let tx = 0; tx < MAP_W; tx++) {
+        const tile = game.map.tileAt(tx, ty);
+        const x = tx * TILE + TILE / 2;
+        const z = ty * TILE + TILE / 2;
+        if (tile === T_WALL) {
+          this.world.add(box(TILE, wallHeight, TILE, materials.wall, x, wallHeight / 2, z));
+          this.world.add(box(TILE * 0.94, 3, TILE * 0.94, materials.wallTop, x, wallHeight + 1.5, z));
+        } else if (tile === T_CRATE) {
+          this.world.add(box(TILE * 0.82, 28, TILE * 0.82, materials.crate, x, 14, z));
+        } else if (tile === T_WINDOW) {
+          this.world.add(box(TILE, 42, TILE, materials.wall, x, 21, z));
+          const axis = game.map.windowAxisAt(tx, ty);
+          if (axis === "v") {
+            this.world.add(box(5, 18, TILE * 0.78, materials.window, x, 23, z));
+          } else {
+            this.world.add(box(TILE * 0.78, 18, 5, materials.window, x, 23, z));
+          }
+        } else if (tile === T_GATE) {
+          this.world.add(box(TILE * 0.72, 40, 5, materials.gate, x, 20, z));
+        }
+      }
+    }
+
+    for (const p of game.pallets) {
+      const plank = box(p.dir === "h" ? 30 : 8, p.state === "up" ? 38 : 7, p.dir === "h" ? 8 : 30, materials.pallet, p.x, p.state === "up" ? 20 : 4, p.y);
+      plank.rotation.y = p.dir === "h" ? 0 : Math.PI / 2;
+      this.world.add(plank);
+    }
+    for (const w of game.windows) {
+      const frame = box(34, 35, 5, materials.window, w.x, 20, w.y);
+      this.world.add(frame);
+    }
+  }
+
+  _buildActors() {
+    const game = this.game;
+    const all = [...(game.survivors || []), game.killer].filter(Boolean);
+    for (const entity of all) {
+      const mesh = actor(entity === game.killer ? materials.killer : materials.survivor);
+      this.actors.set(entity.id, mesh);
+      this.dynamic.add(mesh);
+    }
+    for (const gen of game.generators || []) {
+      const g = new THREE.Group();
+      g.add(box(36, 24, 28, materials.generator, 0, 15, 0));
+      g.add(box(6, 14, 6, materials.gate, -13, 29, -8));
+      g.add(box(6, 14, 6, materials.gate, 13, 29, 8));
+      g.position.set(gen.x, 0, gen.y);
+      this.dynamic.add(g);
+      gen._mesh3d = g;
+    }
+    for (const hook of game.hooks || []) {
+      const g = new THREE.Group();
+      g.add(box(7, 54, 7, materials.hook, 0, 27, 0));
+      g.add(box(23, 5, 5, materials.hook, 7, 51, 0));
+      g.position.set(hook.x, 0, hook.y);
+      this.dynamic.add(g);
+      hook._mesh3d = g;
+    }
+    for (const locker of game.lockers || []) {
+      const g = box(24, 42, 18, materials.locker, locker.x, 21, locker.y);
+      this.dynamic.add(g);
+      locker._mesh3d = g;
+    }
+    for (const station of game.removalBoxes || []) {
+      const g = box(22, 24, 22, materials.green, station.x, 12, station.y);
+      this.dynamic.add(g);
+      station._mesh3d = g;
+    }
+  }
+
+  resize(width, height) {
+    this.webgl.setSize(Math.max(1, Math.round(width)), Math.max(1, Math.round(height)), false);
+    this.camera.aspect = width / Math.max(1, height);
+  }
+
+  render(width, height, focus, zoom, gameTime) {
+    this.resize(width, height);
+    const viewHeight = height / Math.max(0.1, zoom);
+    const viewWidth = width / Math.max(0.1, zoom);
+    this.camera.left = -viewWidth / 2;
+    this.camera.right = viewWidth / 2;
+    this.camera.top = viewHeight / 2;
+    this.camera.bottom = -viewHeight / 2;
+    this.camera.updateProjectionMatrix();
+
+    const target = new THREE.Vector3(focus.x, 0, focus.y);
+    const cameraHeight = Math.max(620, viewHeight * 1.2);
+    this.camera.position.set(focus.x, cameraHeight, focus.y + cameraHeight * 0.58);
+    this.camera.lookAt(target);
+    this.camera.updateMatrixWorld();
+
+    const game = this.game;
+    for (const entity of [...(game.survivors || []), game.killer].filter(Boolean)) {
+      const mesh = this.actors.get(entity.id);
+      if (!mesh) continue;
+      mesh.position.set(entity.x, 0, entity.y);
+      mesh.rotation.y = -(entity.facing || 0);
+      const down = entity.status === "downed" || entity.status === "carried" || entity.status === "hooked";
+      mesh.scale.y = down ? 0.48 : 1;
+      mesh.visible = entity.status !== "sacrificed" && entity.status !== "escaped";
+      if (entity.vault) mesh.position.y = 13 + Math.sin(Math.min(1, (entity.vault.timer || 0) / Math.max(0.01, entity.vault.duration || 1)) * Math.PI) * 15;
+    }
+    for (const gen of game.generators || []) {
+      if (gen._mesh3d) gen._mesh3d.children[0].material = gen.repaired ? materials.green : materials.generator;
+    }
+    this.scene.fog.near = viewHeight * 0.9;
+    this.scene.fog.far = viewHeight * 2.8;
+    this.webgl.render(this.scene, this.camera);
+  }
+
+  dispose() {
+    this.webgl.dispose();
+    this.world.traverse((obj) => {
+      if (obj.geometry) obj.geometry.dispose();
+    });
+    this.dynamic.traverse((obj) => {
+      if (obj.geometry) obj.geometry.dispose();
+    });
+  }
+}
