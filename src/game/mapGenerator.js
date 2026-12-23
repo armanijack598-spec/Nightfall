@@ -208,6 +208,9 @@ function buildArenaCandidate(seed) {
   for (const loop of layout.loopTiles) {
     for (let y = loop.y + 1; y <= loop.y + 5; y++) {
       for (let x = loop.x + 1; x <= loop.x + 5; x++) {
+        // Keep pallet support walls off the arena border: randomized exit gates
+        // replace border-wall tiles and must never invalidate a pallet anchor.
+        if (x <= 1 || x >= MAP_W - 2 || y <= 1 || y >= MAP_H - 2) continue;
         if (base.tileAt(x, y) !== 0 || !reachable.has(key(x, y))) continue;
         const north = base.tileAt(x, y - 1) === 1;
         const south = base.tileAt(x, y + 1) === 1;
