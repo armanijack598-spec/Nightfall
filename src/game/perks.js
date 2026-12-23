@@ -117,7 +117,7 @@ const SURVIVOR_EFFECT_TEXT = {
   steady_hands: "Skill Check success zones are 40% larger.",
   balanced_landing: "You vault Windows 20% faster.",
   fixated: "Your movement speed is increased by 3%.",
-  resilience: "While injured, your Generator repair speed is increased by 6%.",
+  resilience: "While injured, your action speeds are increased by 9%: repair, heal, rescue, open gates and vault.",
   built_different: "You vault Windows 15% faster.",
   made_for_this: "Your Generator repair and self-healing speeds are increased by 4%.",
   field_medic: "Your self-healing speed is increased by 30%.",
@@ -157,7 +157,7 @@ const SURVIVOR_EFFECT_TEXT = {
   borrowed_time: "After being unhooked, gain 5 seconds of hit protection.",
   wells_make_it: "After unhooking another Survivor, your healing speed when healing others is increased by 50%.",
   botany_knowledge: "Your self-healing speed is increased by 15%.",
-  unbreakable: "Your recovery speed while in the Dying State is increased by 35%.",
+  unbreakable: "Your recovery speed while in the Dying State is increased by 35%. Once per Trial, fully recover from the Dying State without help.",
   second_wind: "Your self-healing speed is increased by 15%.",
   self_medicate: "Your self-healing speed is increased by 25%.",
   no_mither: "Your movement speed is increased by 5%. The Killer's Aura is revealed to you within 640 units.",
@@ -173,7 +173,7 @@ const sourceSurvivorPerks = sourceCatalogue.PERKS.map((perk) => {
     steady_hands: { skillZone: 1.4 },
     balanced_landing: { vaultSpeed: 1.2 },
     fixated: { runSpeed: 1.03 },
-    resilience: { repairSpeed: 1.05 },
+    resilience: { resilience: true },
     built_different: { vaultSpeed: 1.15 },
     made_for_this: { repairSpeed: 1.04, selfHealSpeed: 1.04 },
     field_medic: { selfHealSpeed: 1.3 },
@@ -582,6 +582,7 @@ export function emptyModifiers() {
     crawlSpeed: 1,
     bleedoutDurationMult: 1,
     unbreakable: false,
+    resilience: false,
     rescueHaste: 1,
     rescueHasteTime: 0,
     allActionSpeed: 1,
@@ -663,6 +664,7 @@ export function computeModifiers(perkIds, addonIds = []) {
     mods.crawlSpeed *= e.crawlSpeed ?? 1;
     mods.bleedoutDurationMult *= e.bleedoutDurationMult ?? 1;
     mods.unbreakable = mods.unbreakable || !!e.unbreakable;
+    mods.resilience = mods.resilience || !!e.resilience;
     if (e.rescueHaste) {
       mods.rescueHaste = Math.max(mods.rescueHaste, e.rescueHaste);
       mods.rescueHasteTime = Math.max(mods.rescueHasteTime, e.rescueHasteTime || 0);
