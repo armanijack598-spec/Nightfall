@@ -109,7 +109,7 @@ const survivorNavigator = ai.slice(ai.indexOf("function navigate"), ai.indexOf("
 assert.ok(!survivorNavigator.includes("fallback: steer directly") && !survivorNavigator.includes("const dx = tx - s.x") && survivorNavigator.includes("if (s.pathFailed)"), "Survivor AI must not substitute direct steering for a failed path and must not treat failure as arrival");
 assert.ok(navigation.includes("pathStuck") && navigation.includes("watch.elapsed >= 0.65"), "Path followers must detect stalls and allow both AIs to replan");
 assert.ok(mapGenerator.includes("wallRects: []"), "WFC map generator must start from a clean wall layout");
-assert.ok(mapGenerator.includes("const usedPalletModules = new Set()"), "Each generated loop module can receive at most one pallet");
+assert.ok(mapGenerator.includes("function selectPallets") && mapGenerator.includes("const modules = new Set()") && mapGenerator.includes("modules.has(point.moduleId)") && mapGenerator.includes("modules.add(point.moduleId)"), "Each generated loop module can receive at most one pallet");
 checks.push("PathFinding.js A* and clearance-aware path smoothing", "No direct-wall path fallback", "WFC open-perimeter map generation", "One pallet per loop module");
 console.log("PASS: " + checks.length + " perk/gameplay regression checks");
 for (const check of checks) console.log("  ✓ " + check);
