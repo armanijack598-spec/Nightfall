@@ -789,20 +789,65 @@ export class Renderer {
 
   _drawSporeProjectiles(ctx, game, inView) {
     const stream = game.sporeStream;
-    if (!stream || !inView((stream.x1 + stream.x2) / 2, (stream.y1 + stream.y2) / 2, 360)) return;
+    if (!stream || !inView((stream.x1 + stream.x2) / 2, (stream.y1 + stream.y2) / 2, 230)) return;
+
+    // Keep the effect cheap on mobile: no canvas shadows, gradients, or per-frame particle objects.
+    const dx = stream.x2 - stream.x1;
+    const dy = stream.y2 - stream.y1;
+    const length = Math.hypot(dx, dy);
+    if (length < 2) return;
+    const nx = -dy / length;
+    const ny = dx / length;
+    const width = stream.width;
+    const phase = game.time * 13;
+    const segments = 7;
+
     ctx.save();
     ctx.lineCap = "round";
-    ctx.shadowColor = "#a3e635";
-    ctx.shadowBlur = 18;
-    ctx.strokeStyle = "rgba(163,230,53,0.18)";
-    ctx.lineWidth = stream.width * 2.8;
-    ctx.beginPath(); ctx.moveTo(stream.x1, stream.y1); ctx.lineTo(stream.x2, stream.y2); ctx.stroke();
-    ctx.strokeStyle = "rgba(190,242,100,0.38)";
-    ctx.lineWidth = stream.width * 1.55;
-    ctx.beginPath(); ctx.moveTo(stream.x1, stream.y1); ctx.lineTo(stream.x2, stream.y2); ctx.stroke();
-    ctx.strokeStyle = "rgba(217,249,157,0.82)";
-    ctx.lineWidth = Math.max(5, stream.width * 0.45);
-    ctx.beginPath(); ctx.moveTo(stream.x1, stream.y1); ctx.lineTo(stream.x2, stream.y2); ctx.stroke();
+    ctx.lineJoin = "round";
+
+    // Uneven, pulsing body gives the spray a wet, irregular shape rather than a rigid beam.
+    ctx.beginPath();
+    for (let i = 0; i <= segments; i++) {
+      const t = i / segments;
+      const wobble = Math.sin(phase + t * 9) * width * 0.22;
+      const x = stream.x1 + dx * t + nx * wobble;
+      const y = stream.y1 + dy * t + ny * wobble;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = "rgba(132,204,22,0.22)";
+    ctx.lineWidth = width * 2.5;
+    ctx.stroke();
+
+    ctx.beginPath();
+    for (let i = 0; i <= segments; i++) {
+      const t = i / segments;
+      const wobble = Math.sin(phase + t * 9) * width * 0.16;
+      const x = stream.x1 + dx * t + nx * wobble;
+      const y = stream.y1 + dy * t + ny * wobble;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = "rgba(163,230,53,0.62)";
+    ctx.lineWidth = width * 1.25;
+    ctx.stroke();
+
+    // A small fixed set of moving droplets; positions are calculated, not allocated.
+    for (let i = 0; i < 11; i++) {
+      const travel = ((game.time * (1.25 + (i % 4) * 0.18) + i * 0.137) % 1);
+      const spread = Math.sin(phase * 0.7 + i * 2.4) * width * 0.72;
+      const drift = Math.cos(phase + i * 1.7) * 5;
+      const x = stream.x1 + dx * travel + nx * (spread + drift);
+      const y = stream.y1 + dy * travel + ny * (spread + drift);
+      const radius = 1.8 + (i % 3) * 0.9;
+      ctx.globalAlpha = 0.48 + (i % 4) * 0.12;
+      ctx.fillStyle = i % 3 === 0 ? "#d9f99d" : "#84cc16";
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
     ctx.restore();
   }
 
