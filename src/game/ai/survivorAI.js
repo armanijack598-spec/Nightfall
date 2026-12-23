@@ -26,7 +26,7 @@ export function updateSurvivorAI(game, s, dt) {
   const ai = s.ai;
 
   if (s.status === "carried" && game.killer?.carryingId === s.id) {
-    s.wiggle = Math.min(1, (s.wiggle || 0) + dt * 0.42);
+    s.wiggle = Math.min(1, (s.wiggle || 0) + dt * 0.07);
     if (s.wiggle >= 1) dropCarried(game, game.killer, "wiggle");
   }
   if (s.status === "hooked" && s.hookStage === 1 && (s.selfUnhookAttempts || 0) < 3 && game.time >= (s.nextSelfUnhookAt || 0)) {
@@ -78,6 +78,7 @@ export function updateSurvivorAI(game, s, dt) {
     const chaseDistance = dist(s.x, s.y, killer.x, killer.y);
     if (chaseDistance < 300 && game.time >= (s.chasePerkReadyAt || 0) && !game.hasStatusEffect?.(s, "exhausted")) {
       s.hasteUntil = game.time + (s.mods.chaseHasteTime || 2.5);
+      game.applyStatusEffect?.(s, "haste", s.mods.chaseHasteTime || 2.5);
       s.hasteMult = s.mods.chaseHaste;
       s.chasePerkReadyAt = game.time + (s.mods.chaseCooldown || 45);
       game.applyStatusEffect?.(s, "exhausted", s.mods.chaseCooldown || 45);
