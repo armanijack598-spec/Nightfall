@@ -3,10 +3,13 @@ import { createServer } from "vite";
 
 globalThis.navigator ||= { userAgent: "Nightfall CI simulation" };
 const vite = await createServer({ configFile: "./vite.config.js", server: { middlewareMode: true }, appType: "custom" });
-const [{ Game }, { Input }] = await Promise.all([
+const [{ Game }, { Input }, { ALL_PERKS, ADDON_CATALOGUE, KILLER_ADDONS }] = await Promise.all([
   vite.ssrLoadModule("/src/game/Game.js"),
   vite.ssrLoadModule("/src/game/input.js"),
+  vite.ssrLoadModule("/src/game/perks.js"),
 ]);
+const perkName = (id) => ALL_PERKS.find((item) => item.id === id)?.name || id;
+const addonName = (id) => [...ADDON_CATALOGUE, ...KILLER_ADDONS].find((item) => item.id === id)?.name || id;
 const STEP = 1 / 30;
 const MATCHES = 20;
 const MAX_SECONDS = 360;
@@ -75,9 +78,13 @@ for (let i = 0; i < MATCHES; i++) {
     kills: game.survivors.filter((s) => s.status === "sacrificed").length,
     escapes: game.survivors.filter((s) => s.status === "escaped").length,
     survivorPerks: [...(game.playerSurvivor?.perkIds || [])],
+    survivorPerkNames: (game.playerSurvivor?.perkIds || []).map(perkName),
     survivorAddons: [...(game.playerSurvivor?.addonIds || [])],
+    survivorAddonNames: (game.playerSurvivor?.addonIds || []).map(addonName),
     killerPerks: [...(game.killer?.perkIds || [])],
+    killerPerkNames: (game.killer?.perkIds || []).map(perkName),
     killerAddons: [...(game.killer?.addonIds || [])],
+    killerAddonNames: (game.killer?.addonIds || []).map(addonName)
     runtimeMs: Math.round(performance.now() - started)
   };
   for (let frameIndex = 1; frameIndex < frames.length; frameIndex++) {
