@@ -8,6 +8,8 @@ const WIDTH = 960;
 const HEIGHT = 540;
 const BASE_URL = "http://127.0.0.1:4173/";
 const outputDir = "reports/gameplay";
+// Remove stale files so the uploaded artifact contains exactly this five-match set.
+await rm(outputDir, { recursive: true, force: true });
 await mkdir(outputDir, { recursive: true });
 
 const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "--base", "/", "--host", "127.0.0.1", "--port", "4173", "--strictPort"], { stdio: ["ignore", "pipe", "pipe"] });
@@ -82,6 +84,7 @@ try {
     if (!saved) throw new Error("Could not record required " + expected + " result for match " + index + " after " + MAX_ATTEMPTS + " attempts. Last result: " + JSON.stringify(lastSummary));
     matchSummaries.push(lastSummary);
   }
+  if (matchSummaries.length !== MATCHES) throw new Error("Expected exactly five recorded matches; got " + matchSummaries.length);
   console.log("Five-match recording set: " + JSON.stringify(matchSummaries));
 } finally {
   if (browser) await browser.close();
