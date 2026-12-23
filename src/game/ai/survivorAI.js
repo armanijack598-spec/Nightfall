@@ -483,7 +483,6 @@ function executeRemoveImplant(game, s, dt, opts) {
 
 function navigate(game, s, tx, ty, speed, dt, opts) {
   const ai = s.ai;
-  if (s.hasImplant) speed *= (game.killerDef.implant?.moveSpeedMult || 0.8) * (game.killer.mods?.implantMoveMult || 1);
   speed = game.getSurvivorMovementSpeed(s, s.status !== "downed", speed);
   ai.pathTimer -= dt;
   const targetChanged = !s.pathTarget || dist(s.pathTarget.x, s.pathTarget.y, tx, ty) > 26;
