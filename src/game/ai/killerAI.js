@@ -218,7 +218,7 @@ function think(game, k, seen) {
     // Locker entry spotted → search the locker
     if (target.inLockerId && ai.sawLockerId) {
       const l = game.lockers.find((lk) => lk.id === ai.sawLockerId);
-      if (l && l.occupantId === target.id) {
+      if (l && l.occupantId === target.id && time - (target.inLockerSince || time) >= 5) {
         ai.state = "search";
         ai.lastKnown = { x: l.x, y: l.y, t: time };
         ai.lockerSearchId = l.id;
@@ -320,7 +320,19 @@ function act(game, k, dt, seen) {
       moveToward(game, k, target.x, target.y, speed, dt, true);
       return;
     }
-    if (target.inLockerId || target.status !== "healthy" && target.status !== "injured") {
+    if (target.inLockerId) {
+      const locker = game.lockers.find((l) => l.id === target.inLockerId);
+      const hiddenFor = time - (target.inLockerSince || time);
+      if (hiddenFor < 5) {
+        if (locker) moveToward(game, k, locker.x, locker.y, speed, dt, false);
+        return;
+      }
+      ai.state = "search";
+      ai.searchTimer = def.ai.searchTime + 2;
+      ai.lockerSearchId = locker?.id || ai.sawLockerId;
+      return;
+    }
+    if (target.status !== "healthy" && target.status !== "injured") {
       ai.state = "search";
       ai.searchTimer = def.ai.searchTime;
       return;
@@ -375,7 +387,7 @@ function act(game, k, dt, seen) {
 
     // Obstacles: break a dropped pallet between us and the target, vault a window
     if (checkPalletBlock(game, k, target)) return;
-    if (checkWindowVault(game, k, target)) return;
+    if (checkWindowVault(game, k, target, dt)) return;
 
     // Movement with route prediction when the target is visible
     if (visible && hasLOS(game.map, k.x, k.y, target.x, target.y)) {
@@ -588,7 +600,7 @@ function checkPalletBlock(game, k, target) {
   return false;
 }
 
-function checkWindowVault(game, k, target) {
+function checkWindowVault(game, k, target, dt) {
   if (k.attack.phase !== "ready" || k.carryingId || k.vault || k.action) return false;
   for (const w of game.windows) {
     const axis = w.axis === "v" ? "y" : "x";
@@ -606,7 +618,7 @@ function checkWindowVault(game, k, target) {
     if (axis === "y") approach.y += Math.sign(killerSide || 1) * 28;
     else approach.x += Math.sign(killerSide || 1) * 28;
     if (!pathClear(game.map, k.x, k.y, approach.x, approach.y, game.getPathOpts())) continue;
-    moveToward(game, k, approach.x, approach.y, k.speed, 1 / 30, true);
+    moveToward(game, k, approach.x, approach.y, k.speed, dt, true);
     return true;
   }
   return false;
