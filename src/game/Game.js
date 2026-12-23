@@ -1989,7 +1989,7 @@ export class Game {
       objective: this.objectiveText(),
       prompt: this.playerContext ? this.playerContext.label : null,
       promptHold: this.playerContext ? !!this.playerContext.hold : false,
-      canInteract: !!this.playerContext && !(this.playerContext.type === "struggle" && ps.hookStage < 2),
+      canInteract: !!this.playerContext,
       interactionLabel: this.playerContext ? (this.playerContext.type === "repair" && this.time < (this.playerContext.obj?.blockedUntil || 0) ? "Blocked" : ({ repair: "Repair", rescue: "Unhook", revive: "Revive", heal: "Heal", gate: "Exit Gate", pallet_drop: "Drop Pallet", vault_pallet: "Vault", vault_window: "Vault", locker_enter: "Hide", locker_exit: "Exit Locker", self_heal: "Heal", self_recover: "Recover", hatch: "Escape", remove_implant: "Remove Implant", struggle: "Struggle", wiggle: "Break Free", pinned: "Break Free", hook: "Hook", pickup: "Pick Up", break_pallet: "Break", kick_gen: "Kick Gen", open_locker: "Open Locker" }[this.playerContext.type] || "Interact")) : "",
       survivors: this.survivors.map((s) => ({
         id: s.id,
