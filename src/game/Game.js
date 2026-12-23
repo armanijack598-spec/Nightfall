@@ -194,6 +194,14 @@ export class Game {
       if(!farFrom(p,layout.generators.concat(layout.hooks,lockers,pallets),1.7)||!farFrom(p,spawns,2))continue;
       pallets.push(p);if(pallets.length>=10)break;
     }
+    // If dense objectives consume too many preferred spots, relax spacing only;
+    // never fall back to an invalid/open-floor pallet coordinate.
+    if(pallets.length<6){
+      for(const p of shuffle(palletCandidates)){
+        if(!farFrom(p,layout.generators.concat(layout.hooks,lockers,pallets),1.05)||!farFrom(p,spawns,1.2))continue;
+        pallets.push(p);if(pallets.length>=6)break;
+      }
+    }
     if(pallets.length>=6)layout.pallets=pallets;
     layout.palletSpots=palletCandidates.map(p=>({...p}));
 
