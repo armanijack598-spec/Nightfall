@@ -421,16 +421,16 @@ export const KILLER_ADDONS = [
   { id: "trapper_23", killer: "trapper", name: "The Last Tooth", rarity: "IRIDESCENT", description: "Trap pin +1.4s; movement speed -7%.", effects: {"trapPinBonus": 1.4, "moveSpeedMult": 0.93} },
   { id: "trapper_24", killer: "trapper", name: "Widowmaker Plate", rarity: "IRIDESCENT", description: "Trap radius +45%; trap placement +12% slower.", effects: {"trapRadiusMult": 1.45, "trapPlaceTimeMult": 1.12} },
   { id: "trapper_25", killer: "trapper", name: "Graveyard Blueprint", rarity: "IRIDESCENT", description: "Aura range +30%; trap arm time +15%.", effects: {"auraRangeBonus": 140, "trapArmSpeed": 0.85} },
-  { id: "infector_01", killer: "infector", name: "Spore Capsule", rarity: "ASHEN", description: "Implant timer +8%; removal time +5%.", effects: {"implantTimerMult": 1.08, "implantRemovalTimeMult": 1.05} },
-  { id: "infector_02", killer: "infector", name: "Brittle Tendril", rarity: "ASHEN", description: "Movement impairment +10%; implant drains 5% faster.", effects: {"implantMoveMult": 0.9, "implantDrainMult": 1.05} },
-  { id: "infector_03", killer: "infector", name: "Sterile Clamp", rarity: "ASHEN", description: "Removal time -15%; aura range +100.", effects: {"implantRemovalTimeMult": 0.85, "implantAuraRangeBonus": 100} },
-  { id: "infector_04", killer: "infector", name: "Nutrient Slurry", rarity: "ASHEN", description: "Actions are further slowed by 8%; implant duration -5%.", effects: {"implantActionMult": 0.92, "implantTimerMult": 0.95} },
-  { id: "infector_05", killer: "infector", name: "Dormant Husk", rarity: "ASHEN", description: "Dormancy lasts 10% longer; implant duration -5%.", effects: {"implantDormancyMult": 1.1, "implantTimerMult": 0.95} },
-  { id: "infector_06", killer: "infector", name: "Pale Brood", rarity: "UNCOMMON", description: "Implant duration +12%; dormancy +8%.", effects: {"implantTimerMult": 1.12, "implantDormancyMult": 1.08} },
-  { id: "infector_07", killer: "infector", name: "Surgical Thread", rarity: "UNCOMMON", description: "Removal time -10%; survivor movement slowed 5% more.", effects: {"implantRemovalTimeMult": 0.9, "implantMoveMult": 0.95} },
-  { id: "infector_08", killer: "infector", name: "Pulse Larva", rarity: "UNCOMMON", description: "Implant drains 12% faster; aura range +120.", effects: {"implantDrainMult": 1.12, "implantAuraRangeBonus": 120} },
-  { id: "infector_09", killer: "infector", name: "Spined Husk", rarity: "UNCOMMON", description: "Movement impairment +12%; removal time +15%.", effects: {"implantMoveMult": 0.88, "implantRemovalTimeMult": 1.15} },
-  { id: "infector_10", killer: "infector", name: "Feral Enzyme", rarity: "UNCOMMON", description: "Action impairment +8%; dormancy -10%.", effects: {"implantActionMult": 0.92, "implantDormancyMult": 0.9} },
+  { id: "infector_01", killer: "infector", name: "Spore Capsule", rarity: "ASHEN", description: "Spore stream range +12%, but its tank drains 8% faster. Implant timer +8%; removal time +5%.", effects: {"implantTimerMult": 1.08, "implantRemovalTimeMult": 1.05, "sporeRangeMult": 1.12, "sporeChargeDrainMult": 1.08} },
+  { id: "infector_02", killer: "infector", name: "Brittle Tendril", rarity: "ASHEN", description: "Spore spray is 18% wider, but the tank drains 12% faster. Implanted Survivors move 10% slower.", effects: {"implantMoveMult": 0.9, "implantDrainMult": 1.05, "sporeWidthMult": 1.18, "sporeChargeDrainMult": 1.12} },
+  { id: "infector_03", killer: "infector", name: "Sterile Clamp", rarity: "ASHEN", description: "Tank recharge is 20% faster, but stream range is 12% shorter. Removal time -15%; aura range +100.", effects: {"implantRemovalTimeMult": 0.85, "implantAuraRangeBonus": 100, "sporeRechargeMult": 0.8, "sporeRangeMult": 0.88} },
+  { id: "infector_04", killer: "infector", name: "Nutrient Slurry", rarity: "ASHEN", description: "Infection builds 18% faster, but the tank drains 18% faster. Action impairment +8%; implant duration -5%.", effects: {"implantActionMult": 0.92, "implantTimerMult": 0.95, "sporeInfectionMult": 1.18, "sporeChargeDrainMult": 1.18} },
+  { id: "infector_05", killer: "infector", name: "Dormant Husk", rarity: "ASHEN", description: "Stream range +10%, but recharge takes 15% longer. Dormancy lasts 10% longer; implant duration -5%.", effects: {"implantDormancyMult": 1.1, "implantTimerMult": 0.95, "sporeRangeMult": 1.1, "sporeRechargeMult": 1.15} },
+  { id: "infector_06", killer: "infector", name: "Pale Brood", rarity: "UNCOMMON", description: "A narrower spray builds infection 15% faster. Implant duration +12%; dormancy +8%.", effects: {"implantTimerMult": 1.12, "implantDormancyMult": 1.08, "sporeWidthMult": 0.88, "sporeInfectionMult": 1.15} },
+  { id: "infector_07", killer: "infector", name: "Surgical Thread", rarity: "UNCOMMON", description: "Stream range +18%, but spray width -15%. Removal time -10%; implanted Survivors move 5% slower.", effects: {"implantRemovalTimeMult": 0.9, "implantMoveMult": 0.95, "sporeRangeMult": 1.18, "sporeWidthMult": 0.85} },
+  { id: "infector_08", killer: "infector", name: "Pulse Larva", rarity: "UNCOMMON", description: "Spray width +25%, but tank drain +10%. Implant drains 12% faster; aura range +120.", effects: {"implantDrainMult": 1.12, "implantAuraRangeBonus": 120, "sporeWidthMult": 1.25, "sporeChargeDrainMult": 1.1} },
+  { id: "infector_09", killer: "infector", name: "Spined Husk", rarity: "UNCOMMON", description: "Infection builds 12% faster, but stream range -10%. Implanted Survivors move 12% slower; removal takes 15% longer.", effects: {"implantMoveMult": 0.88, "implantRemovalTimeMult": 1.15, "sporeInfectionMult": 1.12, "sporeRangeMult": 0.9} },
+  { id: "infector_10", killer: "infector", name: "Feral Enzyme", rarity: "UNCOMMON", description: "Tank recharge is 18% faster, but the tank drains 10% faster. Action impairment +8%; dormancy -10%.", effects: {"implantActionMult": 0.92, "implantDormancyMult": 0.9, "sporeRechargeMult": 0.82, "sporeChargeDrainMult": 1.1} },
   { id: "infector_11", killer: "infector", name: "Viral Reservoir", rarity: "RARE", description: "Implant duration +18%; drain rate -10%.", effects: {"implantTimerMult": 1.18, "implantDrainMult": 0.9} },
   { id: "infector_12", killer: "infector", name: "Quick-Set Sutures", rarity: "RARE", description: "Removal time -22%; implant duration -8%.", effects: {"implantRemovalTimeMult": 0.78, "implantTimerMult": 0.92} },
   { id: "infector_13", killer: "infector", name: "Clinging Spores", rarity: "RARE", description: "Movement impairment +15%; action impairment +5%.", effects: {"implantMoveMult": 0.85, "implantActionMult": 0.95} },
@@ -475,7 +475,7 @@ for (const addon of KILLER_ADDONS) {
   } else if (addon.killer === "trapper") {
     addon.effects = Object.fromEntries(Object.entries(e).filter(([key]) => ["trapPinBonus", "trapArmSpeed", "trapRadiusMult", "trapPlaceTimeMult", "abilityCooldownMult"].includes(key)));
   } else if (addon.killer === "infector") {
-    addon.effects = Object.fromEntries(Object.entries(e).filter(([key]) => ["implantTimerMult", "implantMoveMult", "implantActionMult", "implantRemovalTimeMult", "implantDrainMult", "implantAuraRangeBonus", "abilitySpeedMult", "abilityCooldownMult", "sporeInfectionMult", "sporeDecayMult", "sporeDecayDelayMult", "sporeProjectileSpeedMult", "sporeProjectileLifeMult"].includes(key)));
+    addon.effects = Object.fromEntries(Object.entries(e).filter(([key]) => ["implantTimerMult", "implantMoveMult", "implantActionMult", "implantRemovalTimeMult", "implantDrainMult", "implantAuraRangeBonus", "abilitySpeedMult", "abilityCooldownMult", "sporeInfectionMult", "sporeDecayMult", "sporeDecayDelayMult", "sporeProjectileSpeedMult", "sporeProjectileLifeMult", "sporeRangeMult", "sporeWidthMult", "sporeChargeDrainMult", "sporeRechargeMult"].includes(key)));
   }
 }
 
@@ -509,6 +509,10 @@ function describeKillerAddon(addon) {
   if (e.implantRemovalTimeMult !== undefined) duration(e.implantRemovalTimeMult, "Implant station search time");
   if (e.implantAuraRangeBonus !== undefined) lines.push(`Aura-reading range for implanted Survivors is increased by ${e.implantAuraRangeBonus} units.`);
   if (e.sporeInfectionMult !== undefined) speed(e.sporeInfectionMult, "Infection gained from each spore hit");
+  if (e.sporeRangeMult !== undefined) range(e.sporeRangeMult, "Spore stream range");
+  if (e.sporeWidthMult !== undefined) range(e.sporeWidthMult, "Spore spray width");
+  if (e.sporeChargeDrainMult !== undefined) duration(e.sporeChargeDrainMult, "Spore tank drain rate");
+  if (e.sporeRechargeMult !== undefined) duration(e.sporeRechargeMult, "Spore tank recharge time");
   if (e.sporeDecayMult !== undefined) speed(e.sporeDecayMult, "Infection decay rate");
   if (e.sporeDecayDelayMult !== undefined) duration(e.sporeDecayDelayMult, "Delay before infection starts fading");
   if (e.sporeProjectileSpeedMult !== undefined) speed(e.sporeProjectileSpeedMult, "Spore projectile speed");
@@ -592,7 +596,7 @@ export function emptyModifiers() {
     visionRangeMult: 1,
     injuredVisionMult: 1,
     unhookProtectionTime: 0,
-    chaseSpeed: 1, moveSpeedMult: 1, abilityRangeMult: 1, abilityCooldownMult: 1, abilityDurationMult: 1, abilitySpeedMult: 1, trapPinBonus: 0, trapArmSpeed: 1, trapRadiusMult: 1, trapPlaceTimeMult: 1, auraRangeBonus: 0, auraRangeMult: 1, attackWindupMult: 1, implantTimerMult: 1, implantMoveMult: 1, implantActionMult: 1, implantRemovalTimeMult: 1, implantDormancyMult: 1, implantDrainMult: 1, implantAuraRangeBonus: 0, sporeInfectionMult: 1, sporeDecayMult: 1, sporeDecayDelayMult: 1, sporeProjectileSpeedMult: 1, sporeProjectileLifeMult: 1,
+    chaseSpeed: 1, moveSpeedMult: 1, abilityRangeMult: 1, abilityCooldownMult: 1, abilityDurationMult: 1, abilitySpeedMult: 1, trapPinBonus: 0, trapArmSpeed: 1, trapRadiusMult: 1, trapPlaceTimeMult: 1, auraRangeBonus: 0, auraRangeMult: 1, attackWindupMult: 1, implantTimerMult: 1, implantMoveMult: 1, implantActionMult: 1, implantRemovalTimeMult: 1, implantDormancyMult: 1, implantDrainMult: 1, implantAuraRangeBonus: 0, sporeInfectionMult: 1, sporeDecayMult: 1, sporeDecayDelayMult: 1, sporeProjectileSpeedMult: 1, sporeProjectileLifeMult: 1, sporeRangeMult: 1, sporeWidthMult: 1, sporeChargeDrainMult: 1, sporeRechargeMult: 1,
   };
 }
 
@@ -722,7 +726,7 @@ export function computeModifiers(perkIds, addonIds = []) {
     const addon = KILLER_ADDONS.find((a) => a.id === id);
     if (!addon) continue;
     const e = addon.effects || {};
-    for (const key of ["abilityRangeMult", "abilityCooldownMult", "abilityDurationMult", "abilitySpeedMult", "trapArmSpeed", "trapRadiusMult", "trapPlaceTimeMult", "implantTimerMult", "implantMoveMult", "implantActionMult", "implantRemovalTimeMult", "implantDrainMult", "sporeInfectionMult", "sporeDecayMult", "sporeDecayDelayMult", "sporeProjectileSpeedMult", "sporeProjectileLifeMult"]) mods[key] = (mods[key] ?? 1) * (e[key] ?? 1);
+    for (const key of ["abilityRangeMult", "abilityCooldownMult", "abilityDurationMult", "abilitySpeedMult", "trapArmSpeed", "trapRadiusMult", "trapPlaceTimeMult", "implantTimerMult", "implantMoveMult", "implantActionMult", "implantRemovalTimeMult", "implantDrainMult", "sporeInfectionMult", "sporeDecayMult", "sporeDecayDelayMult", "sporeProjectileSpeedMult", "sporeProjectileLifeMult", "sporeRangeMult", "sporeWidthMult", "sporeChargeDrainMult", "sporeRechargeMult"]) mods[key] = (mods[key] ?? 1) * (e[key] ?? 1);
     mods.trapPinBonus += e.trapPinBonus ?? 0;
     mods.auraRangeBonus += e.auraRangeBonus ?? 0;
     mods.implantAuraRangeBonus += e.implantAuraRangeBonus ?? 0;
