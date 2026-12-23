@@ -125,7 +125,7 @@ export class Game {
       windows: [],
       generators: MAP_DEF.generators.map((p) => ({ ...p })),
       hooks: MAP_DEF.hooks.map((p) => ({ ...p })),
-      pallets: MAP_DEF.pallets.map((p) => ({ ...p })),
+      pallets: [],
       gates: MAP_DEF.gates.map((p) => ({ ...p })),
       crates: [],
       removalStations: (MAP_DEF.removalStations || []).map((p) => ({ ...p })),
@@ -144,6 +144,11 @@ export class Game {
     addWall(22,34,22,39); addWall(33,34,33,39);
     for (const [x,y] of [[23,34],[32,34],[25,39],[30,39],[22,36],[33,37]]) addGap(x,y);
     layout.loopTiles.push({type:"jungle_gym",x:22,y:34,w:12,h:6});
+    // Broken sightline walls add structure without creating sealed rooms.
+    addWall(15,12,19,12); addGap(17,12);
+    addWall(36,12,40,12); addGap(38,12);
+    addWall(15,28,19,28); addGap(17,28);
+    addWall(36,28,40,28); addGap(38,28);
     // Additional compact authored loops fill broad dead zones without sealing rooms.
     addWall(4,5,12,5); addWall(5,7,11,7); addWall(4,5,4,9); addWall(12,5,12,8);
     layout.loopTiles.push({type:"long_wall",x:4,y:5,w:9,h:5});
