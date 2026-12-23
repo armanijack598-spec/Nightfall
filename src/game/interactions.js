@@ -491,16 +491,16 @@ export function applyHit(game, k, s) {
     s.status = "injured";
     s.healProgress = 0;
     s.selfHealing = false;
-    s.hasteUntil = game.time + 2;
+    s.hasteUntil = game.time + 1.8;
     s.hasteMult = 1.5;
-    game.applyStatusEffect?.(s, "haste", 2);
+    game.applyStatusEffect?.(s, "haste", 1.8);
     s.hitProtectionUntil = game.time + 2.2;
 
   } else if (s.status === "injured" && mods.extraHit && (s.perkHitCount || 0) < 1) {
     s.perkHitCount = (s.perkHitCount || 0) + 1;
-    s.hasteUntil = game.time + 2;
+    s.hasteUntil = game.time + 1.8;
     s.hasteMult = 1.5;
-    game.applyStatusEffect?.(s, "haste", 2);
+    game.applyStatusEffect?.(s, "haste", 1.8);
     s.hitProtectionUntil = game.time + 2.2;
     game.pushMessage(`${s.isPlayer ? "Your" : s.name + "’s"} Iron Skin absorbed the hit!`);
   } else if (s.status === "injured") {
