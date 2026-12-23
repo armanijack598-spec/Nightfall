@@ -14,6 +14,7 @@ export function initKillerAI(game, k) {
   } else {
     k.ai.trapSpots = [];
   }
+  k.ai.survivorMemory = createMemorySystem(8);
   k.ai.noiseSeenT = game.time;
   k.ai.lastTrapAlertT = 0;
 }
@@ -90,14 +91,14 @@ export function updateKillerAI(game, k, dt) {
     if (s.status === "sacrificed" || s.status === "escaped" || s.status === "carried" || s.status === "hooked") continue;
     if (s.inLockerId) continue;
     if (killerSight(game, k, s)) {
+      rememberEntity(ai, "survivorMemory", s, s.x, s.y, game.time);
       const d = dist(k.x, k.y, s.x, s.y);
       // Avoid repeatedly reacquiring a survivor who was just unhooked when another target is available.
       // Favor a vulnerable injured target when distances are comparable,
       // while avoiding recently-unhooked protection.
-      const injuryPriority = s.status === "injured" ? 34 : 0;
-      const downedPriority = s.status === "downed" ? 120 : 0;
-      const priorityDistance = d - injuryPriority - downedPriority +
-        (game.time < (s.recentlyUnhookedUntil || 0) ? 190 : 0);
+      const recentlyProtected = game.time < (s.recentlyUnhookedUntil || 0);
+      const desirability = scoreKillerTarget(d, s.status, recentlyProtected);
+      const priorityDistance = d - desirability * 1.25 + (recentlyProtected ? 190 : 0);
       if (priorityDistance < bestD) {
         bestD = priorityDistance;
         seen = s;
@@ -236,6 +237,10 @@ function think(game, k, seen) {
       }
     }
     const visible = seen && seen.id === target.id;
+    if (!visible) {
+      const remembered = recallEntity(ai.survivorMemory, target, time);
+      if (remembered && remembered.t >= (ai.lastKnown?.t ?? -Infinity)) ai.lastKnown = remembered;
+    }
     const hasTargetLOS = hasLOS(game.map, k.x, k.y, target.x, target.y);
     if (hasTargetLOS) ai.targetLastLOSTAt = time;
     if (seen && seen.id !== target.id) {
