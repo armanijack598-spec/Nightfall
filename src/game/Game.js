@@ -1990,7 +1990,6 @@ export class Game {
             if (s.status === "healthy") s.status = "injured";
             s.pinnedUntil = this.time + Math.max(0.5, ab.pinTime + (this.killer.mods?.trapPinBonus || 0));
             this.applyStatusEffect(s, "hindered", 5);
-            this.applyStatusEffect(s, "blindness", 12);
             this.applyStatusEffect(s, "exposed", 6);
             s.repairTargetId = null;
             s.path = null;
