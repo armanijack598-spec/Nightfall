@@ -72,7 +72,7 @@ function buildTrapSpots(game) {
 }
 
 export function updateKillerAI(game, k, dt) {
-  if (!k || k.isPlayer || k.status === "dormant") return;
+  if (!k || (k.isPlayer && !game.config.simulationAI) || k.status === "dormant") return;
   const ai = k.ai;
   const def = game.killerDef;
 
