@@ -3,6 +3,7 @@ import { RotateCcw } from "lucide-react";
 import { Input } from "@/game/input";
 import { AudioEngine } from "@/game/audio";
 import { Game } from "@/game/Game";
+import { generateArenaLayoutAsync } from "@/game/mapGenerator";
 import MenuScreen from "@/components/game/MenuScreen";
 import Hud from "@/components/game/Hud";
 import TouchControls from "@/components/game/TouchControls";
@@ -45,6 +46,8 @@ export default function GameApp() {
   const [showCheats, setShowCheats] = useState(false);
   const [cheatFlags, setCheatFlags] = useState({});
   const [ready, setReady] = useState(false);
+  const [gameLoading, setGameLoading] = useState(false);
+  const [gameError, setGameError] = useState("");
   const [allowPortrait, setAllowPortrait] = useState(false);
   const [replayData, setReplayData] = useState(null);
   const [selectedReplay, setSelectedReplay] = useState(0);
@@ -91,60 +94,72 @@ export default function GameApp() {
     });
   }, []);
 
-  // create / destroy the match when entering or restarting
+  // Create the arena asynchronously so procedural map scoring never blocks
+  // the menu-to-game transition, especially on mobile browsers.
   useEffect(() => {
     if (screen !== "game") return;
     const canvas = canvasRef.current;
     const input = inputRef.current;
     const audio = audioRef.current;
     if (!canvas || !input || !audio || !matchConfig) return;
+    let cancelled = false;
+    let game = null;
+    setGameLoading(true);
+    setGameError("");
 
-    audio.init();
-    audio.setEnabled(settings.sound);
-
-    const game = new Game({
-      canvas,
-      config: matchConfig,
-      input,
-      audio,
-      settings,
-      onSnapshot: (snap) => setSnapshot(snap),
-      onEnd: (res) => {
-        // Temporary protection is revoked as soon as this recorded match ends.
-        if (game.recorderInvincibilityActive) {
-          game.cheats.godMode = false;
-          game.recorderInvincibilityActive = false;
-          if (window.__NIGHTFALL_CI__) window.__NIGHTFALL_RECORDER_INVINCIBILITY__ = false;
+    (async () => {
+      try {
+        const layout = await generateArenaLayoutAsync();
+        if (cancelled) return;
+        audio.init();
+        audio.setEnabled(settings.sound);
+        game = new Game({
+          canvas, config: matchConfig, input, audio, settings, layout,
+          onSnapshot: (snap) => setSnapshot(snap),
+          onEnd: (res) => {
+            if (game.recorderInvincibilityActive) {
+              game.cheats.godMode = false;
+              game.recorderInvincibilityActive = false;
+              if (window.__NIGHTFALL_CI__) window.__NIGHTFALL_RECORDER_INVINCIBILITY__ = false;
+            }
+            if (window.__NIGHTFALL_CI__) { window.__NIGHTFALL_RESULT__ = res; window.__NIGHTFALL_DONE__ = true; }
+            setResult(res);
+            setPaused(false);
+            setScreen("ended");
+          },
+        });
+        gameRef.current = game;
+        if (window.__NIGHTFALL_CI__ && window.__NIGHTFALL_RECORDER_INVINCIBILITY_REQUESTED__) {
+          game.cheats.godMode = true;
+          game.recorderInvincibilityActive = true;
+          game.recorderInvincibilityStatus = game.playerSurvivor?.status || "healthy";
+          window.__NIGHTFALL_RECORDER_INVINCIBILITY__ = true;
         }
-        if (window.__NIGHTFALL_CI__) { window.__NIGHTFALL_RESULT__ = res; window.__NIGHTFALL_DONE__ = true; }
-        setResult(res);
-        setPaused(false);
-        setScreen("ended");
-      },
-    });
-    gameRef.current = game;
-    if (window.__NIGHTFALL_CI__ && window.__NIGHTFALL_RECORDER_INVINCIBILITY_REQUESTED__) {
-      game.cheats.godMode = true;
-      game.recorderInvincibilityActive = true;
-      game.recorderInvincibilityStatus = game.playerSurvivor?.status || "healthy";
-      window.__NIGHTFALL_RECORDER_INVINCIBILITY__ = true;
-    }
-    if (window.__NIGHTFALL_CI__) {
-      window.__NIGHTFALL_GAME__ = game;
-      window.__NIGHTFALL_READY__ = true;
-    }
-    game.start();
+        if (window.__NIGHTFALL_CI__) {
+          window.__NIGHTFALL_GAME__ = game;
+          window.__NIGHTFALL_READY__ = true;
+        }
+        game.start();
+        if (!cancelled) setGameLoading(false);
+      } catch (error) {
+        console.error("Nightfall failed to initialize the match:", error);
+        if (!cancelled) {
+          setGameError(error?.message || "The arena could not be initialized.");
+          setGameLoading(false);
+        }
+      }
+    })();
 
     return () => {
-      // Also revoke protection if the recorder times out or tears down early.
-      if (game.recorderInvincibilityActive) {
+      cancelled = true;
+      if (game?.recorderInvincibilityActive) {
         game.cheats.godMode = false;
         game.recorderInvincibilityActive = false;
         if (window.__NIGHTFALL_CI__) window.__NIGHTFALL_RECORDER_INVINCIBILITY__ = false;
       }
-      game.destroy();
+      game?.destroy();
       if (window.__NIGHTFALL_CI__) window.__NIGHTFALL_GAME__ = null;
-      gameRef.current = null;
+      if (gameRef.current === game) gameRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [screen, runId]);
@@ -319,6 +334,19 @@ export default function GameApp() {
             className="absolute inset-0 block h-full w-full touch-none select-none"
             style={{ touchAction: "none" }}
           />
+          {(gameLoading || gameError) && (
+            <div className="absolute inset-0 z-[80] flex items-center justify-center bg-slate-950 p-6 text-center">
+              <div className="max-w-sm rounded-2xl border border-slate-700 bg-slate-900/95 p-6 shadow-2xl">
+                <p className="text-xs font-black uppercase tracking-[0.25em] text-amber-300">
+                  {gameError ? "Match could not start" : "Preparing the arena"}
+                </p>
+                <p className="mt-3 text-sm leading-relaxed text-slate-300">
+                  {gameError || "Building and validating the map. This can take a moment on mobile devices."}
+                </p>
+                {gameError && <button onClick={quitToMenu} className="mt-5 rounded-lg border border-slate-600 px-4 py-2 text-xs font-bold">Return to menu</button>}
+              </div>
+            </div>
+          )}
           <Hud
             snapshot={snapshot}
             settings={settings}
