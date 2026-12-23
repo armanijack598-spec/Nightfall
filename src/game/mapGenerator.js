@@ -2,7 +2,7 @@
 // Each 7x7 macro-tile has an open perimeter, so neighboring loops always connect
 // through walkable lanes. Internal wall patterns are authored to avoid sealed rooms.
 import WFC from "wavefunctioncollapse";
-import { MAP_DEF, MAP_W, MAP_H } from "./config";
+import { MAP_DEF, MAP_W, MAP_H, TILE } from "./config";
 import { buildMap } from "./navigation";
 
 const MODULE = 7;
@@ -45,7 +45,37 @@ function shuffle(items, rng) {
 }
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const farFrom = (point, list, gap) => list.every((other) => distance(point, other) >= gap);
+
 const key = (x, y) => `${x},${y}`;
+
+// Flood-fill the actual agent-clearance grid from the first survivor spawn.
+// This catches enclosed pockets that pass local wall/pallet geometry checks.
+export function getSpawnReachableTiles(map, layout, radius = 12) {
+  const offsets = [[0,0],[radius,0],[-radius,0],[0,radius],[0,-radius],
+    [radius*.707,radius*.707],[radius*.707,-radius*.707],
+    [-radius*.707,radius*.707],[-radius*.707,-radius*.707]];
+  const clear = (x, y) => {
+    if (x < 1 || y < 1 || x >= MAP_W - 1 || y >= MAP_H - 1) return false;
+    const cx = x * TILE + TILE / 2, cy = y * TILE + TILE / 2;
+    return offsets.every(([ox, oy]) => !map.isSolidAt(cx + ox, cy + oy));
+  };
+  const start = layout.survivorSpawns[0];
+  if (!start || !clear(start.x, start.y)) return new Set();
+  const queue = [{ x: start.x, y: start.y }];
+  const seen = new Set([key(start.x, start.y)]);
+  const dirs = [[0,-1],[1,0],[0,1],[-1,0],[-1,-1],[1,-1],[-1,1],[1,1]];
+  for (let head = 0; head < queue.length; head++) {
+    const point = queue[head];
+    for (const [dx, dy] of dirs) {
+      const x = point.x + dx, y = point.y + dy, id = key(x, y);
+      if (seen.has(id) || !clear(x, y)) continue;
+      if (dx && dy && (!clear(point.x + dx, point.y) || !clear(point.x, point.y + dy))) continue;
+      seen.add(id);
+      queue.push({ x, y });
+    }
+  }
+  return seen;
+}
 
 function buildMacroMap(rng) {
   const columns = Math.ceil(MAP_W / MODULE);
@@ -172,18 +202,21 @@ export function generateArenaLayout() {
   });
 
   let base = buildMap(layout);
+  const reachable = getSpawnReachableTiles(base, layout);
+  const spawnPoints = [...layout.survivorSpawns, ...Object.values(layout.killerSpawns)];
+  layout.spawnConnectivity = spawnPoints.every((point) => reachable.has(key(point.x, point.y)));
   const palletCandidates = [];
   for (const loop of layout.loopTiles) {
     for (let y = loop.y + 1; y <= loop.y + 5; y++) {
       for (let x = loop.x + 1; x <= loop.x + 5; x++) {
-        if (base.tileAt(x, y) !== 0) continue;
+        if (base.tileAt(x, y) !== 0 || !reachable.has(key(x, y))) continue;
         const north = base.tileAt(x, y - 1) === 1;
         const south = base.tileAt(x, y + 1) === 1;
         const west = base.tileAt(x - 1, y) === 1;
         const east = base.tileAt(x + 1, y) === 1;
-        if (north && south && base.tileAt(x - 1, y) === 0 && base.tileAt(x + 1, y) === 0) {
+        if (north && south && base.tileAt(x - 1, y) === 0 && base.tileAt(x + 1, y) === 0 && reachable.has(key(x - 1, y)) && reachable.has(key(x + 1, y))) {
           palletCandidates.push({ x, y, dir:"v", moduleId:loop.moduleId });
-        } else if (west && east && base.tileAt(x, y - 1) === 0 && base.tileAt(x, y + 1) === 0) {
+        } else if (west && east && base.tileAt(x, y - 1) === 0 && base.tileAt(x, y + 1) === 0 && reachable.has(key(x, y - 1)) && reachable.has(key(x, y + 1))) {
           palletCandidates.push({ x, y, dir:"h", moduleId:loop.moduleId });
         }
       }
@@ -262,7 +295,7 @@ export function generateArenaLayout() {
   const floor = [];
   for (let y = 2; y < MAP_H - 2; y++) {
     for (let x = 2; x < MAP_W - 2; x++) {
-      if (base.tileAt(x, y) !== 0) continue;
+      if (base.tileAt(x, y) !== 0 || !reachable.has(key(x, y))) continue;
       const openNeighbors = [[1,0],[-1,0],[0,1],[0,-1]]
         .filter(([dx,dy]) => base.tileAt(x + dx, y + dy) === 0).length;
       const point = { x, y };
