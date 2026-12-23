@@ -6,6 +6,8 @@ import { setTimeout as delay } from "node:timers/promises";
 const MATCHES = 5;
 const WIDTH = 960;
 const HEIGHT = 540;
+// Hard wall-clock cap per clip; context closure finalizes the WebM even on timeout.
+const MAX_RECORDING_MS = 180_000;
 const BASE_URL = "http://127.0.0.1:4173/";
 const outputDir = "reports/gameplay";
 // Remove stale files so the uploaded artifact contains exactly this five-match set.
@@ -41,27 +43,26 @@ try {
       });
       const page = await context.newPage();
       page.setDefaultTimeout(15000);
+      page.setDefaultNavigationTimeout(30000);
       page.on("pageerror", error => console.error("Match " + index + " browser error:", error.message));
       const started = Date.now();
-      await page.goto(BASE_URL + "?ciMatch=1&index=" + index + "&attempt=" + attempt, { waitUntil: "networkidle" });
+      await page.goto(BASE_URL + "?ciMatch=1&index=" + index + "&attempt=" + attempt, { waitUntil: "networkidle", timeout: 30000 });
       await page.waitForFunction(() => window.__NIGHTFALL_READY__ === true, null, { timeout: 30000 });
-      let completed = false;
-      try {
-        await page.waitForFunction(() => window.__NIGHTFALL_DONE__ === true, null, { timeout: 300000 });
-        completed = true;
-      } catch {
-        console.warn("Match " + index + " attempt " + attempt + " reached the recording time limit.");
+      const completion = page.waitForFunction(() => window.__NIGHTFALL_DONE__ === true, null, { timeout: MAX_RECORDING_MS }).then(() => true).catch(() => false);
+      const completed = await Promise.race([completion, delay(MAX_RECORDING_MS).then(() => false)]);
+      if (!completed) {
+        console.warn("Match " + index + " attempt " + attempt + " hit the hard " + (MAX_RECORDING_MS / 1000) + " second recording limit; stopping the match and finalizing the clip.");
         await page.evaluate(() => {
           if (window.__NIGHTFALL_GAME__) window.__NIGHTFALL_GAME__.destroy();
           window.__NIGHTFALL_DONE__ = true;
-        });
+        }).catch(() => {});
       }
       await delay(300);
       const result = await page.evaluate(() => window.__NIGHTFALL_RESULT__ || window.__NIGHTFALL_GAME__?.result || null);
       const video = page.video();
       await context.close();
       const recordedPath = await video.path();
-      const outcome = result?.playerOutcome || result?.winner || "recording-time-limit";
+      const outcome = result?.playerOutcome || result?.winner || (completed ? "unknown-result" : "recording-time-limit");
       const accepted = !expected || outcome === expected;
       const number = String(index).padStart(2, "0");
       const webm = outputDir + "/match-" + number + ".webm";
