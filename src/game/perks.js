@@ -532,74 +532,6 @@ function normalizeEffectBullets(item) {
 [...SURVIVOR_PERKS, ...KILLER_PERKS, ...ADDON_CATALOGUE, ...KILLER_ADDONS].forEach(normalizeEffectBullets);
 export const ALL_PERKS = [...SURVIVOR_PERKS, ...KILLER_PERKS];
 
-// Explicit side-benefit metadata. Every mapped effect is classified independently,
-// so mixed perks/add-ons expose both their upside and their drawback.
-const LOWER_IS_BETTER_FOR_OWNER = new Set([
-  "attackCooldown", "attackWindupMult", "abilityCooldownMult", "trapPlaceTimeMult",
-  "skillFailPenaltyMult", "skillZonePressure", "sporeChargeDrainMult", "sporeRechargeMult",
-  "implantMoveMult", "implantActionMult", "trapArmTimeMult"
-]);
-const LOWER_IS_BETTER_FOR_SURVIVOR = new Set(["skillSweepSpeed"]);
-const HIGHER_IS_BETTER_FOR_KILLER = new Set([
-  "passiveRegression", "kickDamage", "stunResist", "clueRange", "auraRange",
-  "endgameAuraRange", "genHitPenalty", "deadlockDuration", "gateSlow",
-  "speedPerGen", "speedPerHook", "skillFailSpeedBoost", "trapPinBonus",
-  "auraRangeBonus", "implantTimerMult", "implantRemovalTimeMult",
-  "sporeDecayDelayMult", "sporeInfectionMult", "sporeRangeMult", "sporeWidthMult",
-  "sporeProjectileSpeedMult", "sporeProjectileLifeMult", "sporeCorruptDurationMult"
-]);
-const SURVIVOR_BOOLEAN_BENEFITS = new Set([
-  "silentSkillFail", "extraHit", "unbreakable", "selfUnhookGuaranteed",
-  "resilience", "wellMakeIt", "avoidHitChance", "showPalletAuras", "showHookAuras",
-  "showStartedGenerators", "nearestGeneratorAura", "quietFootsteps"
-]);
-const KILLER_BOOLEAN_BENEFITS = new Set(["corruptBlock", "trackHealing", "resetGenOnHit", "oneHitDown"]);
-function ownerEffectIsBeneficial(key, value, owner) {
-  if (typeof value === "boolean") {
-    if (owner === "survivor") return SURVIVOR_BOOLEAN_BENEFITS.has(key) ? value : (key === "oneHitDown" ? !value : false);
-    return KILLER_BOOLEAN_BENEFITS.has(key) ? value : false;
-  }
-  if (typeof value !== "number") return false;
-  if (owner === "survivor") {
-    if (LOWER_IS_BETTER_FOR_SURVIVOR.has(key)) return value < 1;
-    if (key === "oneHitDown") return value < 1;
-    if (key === "bleedoutDurationMult") return value > 1;
-    if (key === "postVaultCooldown" || key === "chaseCooldown") return value < 1;
-    if (key === "gateSlow" || key === "skillZonePressure" || key === "skillFailPenaltyMult") return value < 1;
-    if (key === "sporeDecayMult") return value > 1;
-    return value > 0 && value >= 1 || (key === "palletStunBonus" || key === "bonusSkillProgress" || key === "skillBonus" || key === "firstGenBonus" || key === "survivorAuraRange" || key === "unhookProtectionTime" || key === "avoidHitChance" || key === "endgameAuraRange" ? value > 0 : false);
-  }
-  if (LOWER_IS_BETTER_FOR_OWNER.has(key)) return value < 1;
-  if (HIGHER_IS_BETTER_FOR_KILLER.has(key)) return value > 0;
-  if (key === "sporeDecayMult") return value < 1;
-  if (key === "implantDrainMult") return value < 1;
-  return value > 1;
-}
-function annotateSideFlags(item, owner) {
-  const opponent = owner === "survivor" ? "killer" : "survivor";
-  const effectFlags = Object.entries(item.effects || {}).map(([key, value]) => {
-    const ownerBenefits = ownerEffectIsBeneficial(key, value, owner);
-    return { condition: key, value, beneficialTo: ownerBenefits ? [owner] : [opponent], harmfulTo: ownerBenefits ? [opponent] : [owner] };
-  });
-  const implemented = item.implemented !== false && effectFlags.length > 0;
-  item.effectFlags = effectFlags;
-  item.sideFlags = {
-    survivor: { beneficial: implemented && effectFlags.some((flag) => flag.beneficialTo.includes("survivor")), harmful: effectFlags.some((flag) => flag.harmfulTo.includes("survivor")) },
-    killer: { beneficial: implemented && effectFlags.some((flag) => flag.beneficialTo.includes("killer")), harmful: effectFlags.some((flag) => flag.harmfulTo.includes("killer")) },
-  };
-  item.beneficialTo = ["survivor", "killer"].filter((side) => item.sideFlags[side].beneficial);
-  item.harmfulTo = ["survivor", "killer"].filter((side) => item.sideFlags[side].harmful);
-  const clauses = (item.description || "").split(/[\n;]+/).map((condition) => condition.replace(/^\s*[•-]\s*/, "").trim()).filter(Boolean);
-  item.conditionFlags = effectFlags.length
-    ? effectFlags.map((flag, index) => ({
-        ...flag, index, description: clauses[index] || clauses[0] || flag.condition,
-        implemented: item.implemented !== false,
-      }))
-    : clauses.map((condition, index) => ({
-        index, condition, description: condition, implemented: false,
-        intendedFor: owner, beneficialTo: [], harmfulTo: [],
-      }));
-}
 const SURVIVOR_ADDON_EFFECT_FLAGS = {
   scraps_wire: { bonusSkillZone: 1.5 }, clean_cloth: { selfHealSpeed: 1.15 },
   rusted_key: { firstGenBonus: 25 }, map_fragment: { showPalletAuras: true, showHookAuras: true, nearestGeneratorAura: true },
@@ -615,10 +547,6 @@ const SURVIVOR_ADDON_EFFECT_FLAGS = {
   spring_insert: { chaseCooldown: -3 }, lucky_coin: { avoidHitChance: 0.2 },
 };
 for (const addon of ADDON_CATALOGUE) addon.effects = SURVIVOR_ADDON_EFFECT_FLAGS[addon.id] || {};
-for (const perk of SURVIVOR_PERKS) annotateSideFlags(perk, "survivor");
-for (const perk of KILLER_PERKS) annotateSideFlags(perk, "killer");
-for (const addon of ADDON_CATALOGUE) annotateSideFlags(addon, "survivor");
-for (const addon of KILLER_ADDONS) annotateSideFlags(addon, "killer");
 
 // Surface exact-effect duplicates as explicit similarity groups for the loadout UI/audit.
 function buildSimilarityFlags(items) {
