@@ -3,7 +3,6 @@ import { RotateCcw } from "lucide-react";
 import { Input } from "@/game/input";
 import { AudioEngine } from "@/game/audio";
 import { Game } from "@/game/Game";
-import { generateArenaLayoutInWorker } from "@/game/mapGenerationClient";
 import MenuScreen from "@/components/game/MenuScreen";
 import Hud from "@/components/game/Hud";
 import TouchControls from "@/components/game/TouchControls";
@@ -46,7 +45,6 @@ export default function GameApp() {
   const [showCheats, setShowCheats] = useState(false);
   const [cheatFlags, setCheatFlags] = useState({});
   const [ready, setReady] = useState(false);
-  const [gameLoading, setGameLoading] = useState(false);
   const [gameError, setGameError] = useState("");
   const [allowPortrait, setAllowPortrait] = useState(false);
   const [replayData, setReplayData] = useState(null);
@@ -94,8 +92,7 @@ export default function GameApp() {
     });
   }, []);
 
-  // Create the arena asynchronously so procedural map scoring never blocks
-  // the menu-to-game transition, especially on mobile browsers.
+  // Start directly from the prebuilt permanent-map catalogue; no loading state or overlay.
   useEffect(() => {
     if (screen !== "game") return;
     const canvas = canvasRef.current;
@@ -104,51 +101,42 @@ export default function GameApp() {
     if (!canvas || !input || !audio || !matchConfig) return;
     let cancelled = false;
     let game = null;
-    setGameLoading(true);
     setGameError("");
 
-    (async () => {
-      try {
-        const layout = await generateArenaLayoutInWorker();
-        if (cancelled) return;
-        audio.init();
-        audio.setEnabled(settings.sound);
-        game = new Game({
-          canvas, config: matchConfig, input, audio, settings, layout,
-          onSnapshot: (snap) => setSnapshot(snap),
-          onEnd: (res) => {
-            if (game.recorderInvincibilityActive) {
-              game.cheats.godMode = false;
-              game.recorderInvincibilityActive = false;
-              if (window.__NIGHTFALL_CI__) window.__NIGHTFALL_RECORDER_INVINCIBILITY__ = false;
-            }
-            if (window.__NIGHTFALL_CI__) { window.__NIGHTFALL_RESULT__ = res; window.__NIGHTFALL_DONE__ = true; }
-            setResult(res);
-            setPaused(false);
-            setScreen("ended");
-          },
-        });
-        gameRef.current = game;
-        if (window.__NIGHTFALL_CI__ && window.__NIGHTFALL_RECORDER_INVINCIBILITY_REQUESTED__) {
-          game.cheats.godMode = true;
-          game.recorderInvincibilityActive = true;
-          game.recorderInvincibilityStatus = game.playerSurvivor?.status || "healthy";
-          window.__NIGHTFALL_RECORDER_INVINCIBILITY__ = true;
-        }
-        if (window.__NIGHTFALL_CI__) {
-          window.__NIGHTFALL_GAME__ = game;
-          window.__NIGHTFALL_READY__ = true;
-        }
-        game.start();
-        if (!cancelled) setGameLoading(false);
-      } catch (error) {
-        console.error("Nightfall failed to initialize the match:", error);
-        if (!cancelled) {
-          setGameError(error?.message || "The arena could not be initialized.");
-          setGameLoading(false);
-        }
+    try {
+      audio.init();
+      audio.setEnabled(settings.sound);
+      game = new Game({
+        canvas, config: matchConfig, input, audio, settings,
+        onSnapshot: (snap) => setSnapshot(snap),
+        onEnd: (res) => {
+          if (game.recorderInvincibilityActive) {
+            game.cheats.godMode = false;
+            game.recorderInvincibilityActive = false;
+            if (window.__NIGHTFALL_CI__) window.__NIGHTFALL_RECORDER_INVINCIBILITY__ = false;
+          }
+          if (window.__NIGHTFALL_CI__) { window.__NIGHTFALL_RESULT__ = res; window.__NIGHTFALL_DONE__ = true; }
+          setResult(res);
+          setPaused(false);
+          setScreen("ended");
+        },
+      });
+      gameRef.current = game;
+      if (window.__NIGHTFALL_CI__ && window.__NIGHTFALL_RECORDER_INVINCIBILITY_REQUESTED__) {
+        game.cheats.godMode = true;
+        game.recorderInvincibilityActive = true;
+        game.recorderInvincibilityStatus = game.playerSurvivor?.status || "healthy";
+        window.__NIGHTFALL_RECORDER_INVINCIBILITY__ = true;
       }
-    })();
+      if (window.__NIGHTFALL_CI__) {
+        window.__NIGHTFALL_GAME__ = game;
+        window.__NIGHTFALL_READY__ = true;
+      }
+      game.start();
+    } catch (error) {
+      console.error("Nightfall failed to initialize the match:", error);
+      if (!cancelled) setGameError(error?.message || "The arena could not be initialized.");
+    }
 
     return () => {
       cancelled = true;
@@ -230,7 +218,7 @@ export default function GameApp() {
     const plan = matchPlan[(index - 1) % matchPlan.length];
     // Only the first, expected-escape recording receives temporary protection.
     window.__NIGHTFALL_RECORDER_INVINCIBILITY_REQUESTED__ = index === 1;
-    startMatch({ ...plan, perks: [], addons: [], killerAddons: [], simulationAI: true, simulationSpeed: 2.5 });
+    startMatch({ ...plan, perks: [], addons: [], killerAddons: [], simulationAI: true, simulationSpeed: 3 });
   }, [ready, startMatch]);
 
   const quitToMenu = useCallback(() => {
