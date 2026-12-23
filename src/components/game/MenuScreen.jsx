@@ -247,6 +247,13 @@ export default function MenuScreen({ config, setConfig, onStart, onTutorial, onS
                   </button>
                 );
               })}
+              <div className="rounded-lg border border-dashed border-violet-500/40 bg-violet-950/20 p-2.5 text-left">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-bold text-violet-200">The Hollow</span>
+                  <span className="rounded border border-violet-400/30 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider text-violet-300">Coming Soon</span>
+                </div>
+                <p className="mt-1 text-[10px] leading-snug text-slate-500">A new presence is stirring beyond the circuit. Its identity and power remain unknown.</p>
+              </div>
             </div>
           </section>
 
