@@ -267,8 +267,8 @@ export function generateArenaLayout() {
         const vertical = base.tileAt(x, y - 1) === 0 && base.tileAt(x, y + 1) === 0 &&
           base.tileAt(x - 1, y) === 1 && base.tileAt(x + 1, y) === 1 &&
           base.tileAt(x, y - 2) === 0 && base.tileAt(x, y + 2) === 0;
-        if (horizontal) windowCandidates.push({ x, y, axis:"h", moduleId:loop.moduleId });
-        else if (vertical) windowCandidates.push({ x, y, axis:"v", moduleId:loop.moduleId });
+        if (horizontal && reachable.has(key(x - 1, y)) && reachable.has(key(x + 1, y))) windowCandidates.push({ x, y, axis:"h", moduleId:loop.moduleId });
+        else if (vertical && reachable.has(key(x, y - 1)) && reachable.has(key(x, y + 1))) windowCandidates.push({ x, y, axis:"v", moduleId:loop.moduleId });
       }
     }
   }
