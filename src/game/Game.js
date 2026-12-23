@@ -326,6 +326,8 @@ export class Game {
     this.last = now;
     if (dt > 0.12) dt = 0.12;
     if (dt < 0) dt = 0;
+    // CI browser captures render the real game at an accelerated simulation rate.
+    dt *= Math.max(1, Math.min(10, Number(this.config.simulationSpeed) || 1));
     const frameMs = dt * 1000;
     this.debug.frameMs = this.debug.frameMs * 0.9 + frameMs * 0.1;
     this.debug.fps = Math.min(240, 1000 / Math.max(1, this.debug.frameMs));
@@ -334,12 +336,13 @@ export class Game {
       this.acc += dt;
       let steps = 0;
       const updateStart = performance.now();
-      while (this.acc >= FIXED_STEP && steps < 5) {
+      const maxSteps = this.config.simulationSpeed ? 60 : 5;
+      while (this.acc >= FIXED_STEP && steps < maxSteps) {
         this.update(FIXED_STEP);
         this.acc -= FIXED_STEP;
         steps++;
       }
-      if (steps === 5) this.acc = 0;
+      if (steps === maxSteps) this.acc = 0;
       const updateCost = performance.now() - updateStart;
       this.debug.updateMs = this.debug.updateMs * 0.85 + updateCost * 0.15;
     }
