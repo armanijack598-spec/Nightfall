@@ -50,7 +50,7 @@ assert.ok(perks.includes("addon.implemented = !!addonEffects[addon.id]") && perk
 assert.ok(game.includes("if (!st.didHit)") && game.includes("k.attack.timer = 0.9") && game.includes("k.abilityCooldown = Math.max(k.abilityCooldown || 0, 0.9)"), "Missed Stalker dash must apply a recovery slow and weapon cooldown");
 assert.ok(game.includes("k.sporeWindup < 0.45") && game.includes("const regenRate = k.sporeRecharging ? 12.5 : 8"), "Infector must charge before infecting and passively regenerate unused tank charge");
 assert.ok(game.includes("sporeWindup > 0 || this.sporeStream") && game.includes("? 0.82 : 1"), "Infector must move slower while charging or using Spore Stream");
-assert.ok(render.includes('"CHARGING"') && render.includes('k.action?.type === "close_hatch"') && render.includes('k.action?.type === "kick_gen"') && render.includes('k.action?.type === "hook"'), "Charge-up, hatch, generator-kick and hook animations must be rendered");
+assert.ok(render.includes('"CHARGING"') && render.includes('game.killer.action?.type === "close_hatch"') && render.includes('game.killer.action?.type === "kick_gen"') && render.includes('k.action?.type === "hook"'), "Charge-up, hatch, generator-kick and hook animations must be rendered");
 assert.ok(interactions.includes("s.hookAnimationUntil = game.time + 0.85"), "Hook placement must trigger a Survivor animation");
 checks.push("Missed Stalker dash recovery", "Infector charge-up and passive regeneration", "Infector channel slowdown", "hook/hatch/generator/dash animations");
 checks.push("Last Resort", "5% self-unhook on both stages", "shared player/AI movement", "Killer attack recovery slow", "20 percent post-hit Haste for two seconds", "timed side-validated status effects", "killer add-on modifier coverage");
