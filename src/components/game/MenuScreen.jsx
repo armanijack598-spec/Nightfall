@@ -50,64 +50,72 @@ function effectTone(line, role = "survivor") {
   const text = String(line || "").toLowerCase();
   const isKiller = role === "killer";
 
-  // Judge the direction of the stat change, not just words such as
-  // "increased" or "reduced". Lower cooldowns are beneficial; lower
-  // range/distance is harmful. This applies to both roles.
-  const change = text.match(/\b(increased?|raises?|raised|boosted|boosts?|gains?|gained|reduced?|decreased?|lowers?|lowered|shortened?|shortens?|lengthened?|lengthens?)\b/);
+  // First identify who the effect acts on. Explicit references take priority;
+  // otherwise infer the affected side from the mechanic being described.
+  let affectedSide = null;
+  if (/\b(survivors?|generators?|healing|self[- ]healing|repair speed|skill checks?|vault(?:ing)?|pallets?|bleed[- ]?out|unhook(?:ing)?|escape gates?)\b/.test(text)) {
+    affectedSide = "survivor";
+  }
+  if (/\b(killer|killers|killer power|lunge|terror radius|trap(?:s|ping)?|spore|purge|attack recovery|basic attack|hook(?:ing)?)\b/.test(text)) {
+    // "Killer aura revealed to Survivors" is still a Survivor-facing effect.
+    if (!/\bkiller(?:'s)? aura\b.*\b(revealed|shown)\b/.test(text)) affectedSide = "killer";
+  }
+  if (/\b(survivors?|their)\b/.test(text) && /\b(aura|revealed|shown|tracked|detected)\b/.test(text)) affectedSide = "survivor";
+  if (/\byou\b|\byour\b/.test(text) && !/\bsurvivors?\b/.test(text) && !/\bkiller\b/.test(text)) affectedSide = role;
+  if (!affectedSide) affectedSide = role;
+
+  const change = text.match(/\b(increased?|raises?|raised|boosted|boosts?|gains?|gained|reduced?|decreased?|lowers?|lowered|shortened?|shortens?|lengthened?|lengthens?|faster|slower|greater|higher|lower|longer|shorter|wider|narrower)\b/);
   const signedChange = text.match(/(?:^|\s)([+-])\s*\d/);
-  const direction = change
-    ? (/reduc|decreas|lower|shorten/.test(change[0]) ? "down" : "up")
-    : signedChange ? (signedChange[1] === "-" ? "down" : "up") : null;
-  const metric = /cooldown|recharge time|recovery time|attack recovery|wind-?up|windup|action time|placement time/.test(text);
-  const reachMetric = /distance|range|reach|radius|detection|detection radius|clue radius/.test(text);
-  const speedMetric = /speed|movement|vault|repair|healing|break speed/.test(text);
-
-  if (direction && metric) {
-    if (direction === "down") return "good";
-    if (direction === "up") return "bad";
-  }
-  if (direction && reachMetric) {
-    if (direction === "down") return "bad";
-    if (direction === "up") return "good";
-  }
-  if (direction && speedMetric) {
-    if (direction === "down") return "bad";
-    if (direction === "up") return "good";
+  let direction = null;
+  if (change) {
+    const word = change[0];
+    direction = /reduc|decreas|lower|shorten|slower|shorter|narrower/.test(word) ? "down" : "up";
+  } else if (signedChange) {
+    direction = signedChange[1] === "-" ? "down" : "up";
   }
 
-  if (change && metric) {
-    if (/reduc|decreas|lower|shorten/.test(change[0])) return "good";
-    if (/increas|rais|lengthen/.test(change[0])) return "bad";
-  }
-  if (change && reachMetric) {
-    if (/reduc|decreas|lower|shorten/.test(change[0])) return "bad";
-    if (/increas|rais|lengthen/.test(change[0])) return "good";
-  }
-  if (change && speedMetric) {
-    if (/reduc|decreas|lower|shorten/.test(change[0])) return "bad";
-    if (/increas|rais|boost|lengthen/.test(change[0])) return "good";
+  if (!direction) {
+    if (/\b(no longer|does not|cannot|can't|prevents?|suppresses?)\b/.test(text)) return affectedSide === role ? "bad" : "good";
+    return "neutral";
   }
 
-  // Role-specific information: revealing the opposing side is helpful
-  // to the role receiving the information, not universally positive.
-  if (/survivor.?s? aura|aura of survivors/.test(text)) return isKiller ? "good" : "bad";
-  if (/killer.?s? aura|aura of the killer/.test(text)) return isKiller ? "bad" : "good";
+  // Increasing a penalty/impairment is harmful to the affected side.
+  const harmfulMetric = /\b(penalt(?:y|ies)|regression|impairment|drain rate|bleed[- ]?out rate|noise notification|detection by the killer)\b/.test(text);
+  // Cooldowns and durations are better when they take less time.
+  const timeMetric = /\b(cooldown|recharge time|recovery time|wind[- ]?up|placement time|removal time|search time|duration|timer|takes? longer|time to)\b/.test(text);
+  // Performance metrics are better when they increase.
+  const performanceMetric = /\b(speed|movement|repair|healing|vault|range|reach|radius|distance|width|size|progress|infection|stun duration|crawl)\b/.test(text);
 
-  if (/larger|wider|bonus|additional progress|extra progress|avoid a hit|hit protection|haste|revealed to you|aura is revealed to you|grants? .*progress/.test(text)) return "good";
-  if (/penalty|regress(?:ion)?|lose a health state|put into the dying state|takes longer|more difficult|faster skill check needles|faster needle/.test(text)) return "bad";
+  let helpsAffectedSide = null;
+  if (harmfulMetric) helpsAffectedSide = direction === "down";
+  else if (timeMetric) helpsAffectedSide = direction === "down";
+  else if (performanceMetric) helpsAffectedSide = direction === "up";
 
-  // Longer/shorter durations depend on who benefits from the duration.
-  if (/stun/.test(text) && /longer|increased|extended/.test(text)) return isKiller ? "bad" : "good";
-  if (/stun/.test(text) && /shorter|reduced|decreased/.test(text)) return isKiller ? "good" : "bad";
-  return "neutral";
+  // Specific mechanic overrides prevent generic words from misclassifying
+  // Skill Check penalties, aura information, and stun duration.
+  if (/\bskill check\b/.test(text) && /\bpenalt/.test(text)) helpsAffectedSide = direction === "down";
+  if (/\b(aura|revealed|shown|tracked|detected)\b/.test(text)) {
+    if (/\b(survivors?|survivor aura)\b/.test(text)) helpsAffectedSide = isKiller;
+    if (/\bkiller(?:'s)? aura\b/.test(text)) helpsAffectedSide = !isKiller;
+  }
+  if (/\bstun\b/.test(text)) helpsAffectedSide = /longer|increased|extended|greater/.test(change?.[0] || "") ? !isKiller : isKiller;
+
+  if (helpsAffectedSide === null) {
+    if (/\bbonus|additional|extra|grants?|gain\b/.test(text)) helpsAffectedSide = true;
+    else if (/\blose|loses|penalty|penalties|takes? longer|slower\b/.test(text)) helpsAffectedSide = false;
+    else return "neutral";
+  }
+
+  const helpsRole = affectedSide === role ? helpsAffectedSide : !helpsAffectedSide;
+  return helpsRole ? "good" : "bad";
 }
 
 function EffectLines({ description, role = "survivor" }) {
-  // Descriptions already use one bullet per effect. Preserve those
-  // boundaries instead of classifying a whole trade-off as one sentence.
+  // Each trade-off clause is its own effect. "But" is a separator, never
+  // part of the effect text, so one clause cannot color the next one.
   const lines = String(description || "No description is available for this entry.")
-    .split(/\r?\n|;\s*/)
-    .map((line) => line.replace(/^\s*[•·-]\s*/, "").trim())
+    .split(/\r?\n|;\s*|\s*,?\s+\bbut\b\s+/i)
+    .map((line) => line.replace(/^\s*[•·-]\s*/, "").trim().replace(/[;,]\s*$/, "").trim())
     .filter(Boolean);
 
   return <div className="space-y-2">{lines.map((line, index) => {
@@ -115,12 +123,11 @@ function EffectLines({ description, role = "survivor" }) {
     const color = tone === "good" ? "text-emerald-300" : tone === "bad" ? "text-red-400" : "text-slate-300";
     const label = tone === "good" ? "Positive Effect" : tone === "bad" ? "Negative Effect" : "Effect";
     return <div key={index} className="rounded-lg bg-slate-800/50 px-3 py-2">
-      <span className={`mb-1 block text-[9px] font-black uppercase tracking-[0.16em] ${color}`}>• {label}</span>
-      <p className={`text-sm leading-relaxed ${color}`}>{line}</p>
+      <span className={\`mb-1 block text-[9px] font-black uppercase tracking-[0.16em] \${color}\`}>• {label}</span>
+      <p className={\`text-sm leading-relaxed \${color}\`}>{line}</p>
     </div>;
   })}</div>;
 }
-
 export default function MenuScreen({ config, setConfig, onStart, onTutorial, onSettings }) {
   const isSurvivor = config.mode === "survivor";
   const perks = isSurvivor ? SURVIVOR_PERKS : KILLER_PERKS;
