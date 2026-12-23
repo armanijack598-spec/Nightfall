@@ -133,13 +133,13 @@ export class Game {
     const addWall = (x1,y1,x2,y2) => layout.wallRects.push({x1,y1,x2,y2});
     const addGap = (x,y) => layout.gaps.push({x1:x,y1:y,x2:x,y2:y});
     // Fixed, authored loop families; their resource spawns are randomized separately.
-    addWall(22,6,33,6); addWall(22,6,22,9); addWall(33,6,33,9);
+    addWall(22,6,33,6); addWall(23,8,32,8); addWall(22,6,22,9); addWall(33,6,33,9);
     layout.loopTiles.push({type:"long_wall",x:22,y:6,w:12,h:4});
-    addWall(4,18,9,18); addWall(4,18,4,23);
+    addWall(4,18,9,18); addWall(5,20,9,20); addWall(4,18,4,23);
     layout.loopTiles.push({type:"L",x:4,y:18,w:6,h:6});
-    addWall(47,17,47,23); addWall(52,17,52,23); addWall(47,23,52,23);
+    addWall(47,17,47,23); addWall(49,18,49,22); addWall(52,17,52,23); addWall(47,23,52,23);
     layout.loopTiles.push({type:"U",x:47,y:17,w:6,h:7});
-    addWall(22,34,33,34); addWall(22,39,33,39);
+    addWall(22,34,33,34); addWall(23,36,32,36); addWall(22,39,33,39);
     addWall(22,34,22,39); addWall(33,34,33,39);
     for (const [x,y] of [[23,34],[32,34],[25,39],[30,39],[22,36],[33,37]]) addGap(x,y);
     layout.loopTiles.push({type:"jungle_gym",x:22,y:34,w:12,h:6});
