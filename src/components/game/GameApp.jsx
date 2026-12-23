@@ -187,9 +187,15 @@ export default function GameApp() {
     window.__NIGHTFALL_CI__ = true;
     window.__NIGHTFALL_CI_STARTED__ = true;
     const index = Math.max(1, Number(params.get("index")) || 1);
-    const mode = index % 2 === 1 ? "survivor" : "killer";
-    const killers = ["stalker", "trapper", "infector"];
-    startMatch({ mode, killerType: killers[(index - 1) % killers.length], perks: [], addons: [], killerAddons: [], simulationAI: true, simulationSpeed: 2.5 });
+    const matchPlan = [
+      { mode: "survivor", killerType: "trapper", simulationBalance: "survivor_favored" },
+      { mode: "survivor", killerType: "stalker", simulationBalance: "killer_favored" },
+      { mode: "killer", killerType: "stalker" },
+      { mode: "killer", killerType: "trapper" },
+      { mode: "killer", killerType: "infector" },
+    ];
+    const plan = matchPlan[(index - 1) % matchPlan.length];
+    startMatch({ ...plan, perks: [], addons: [], killerAddons: [], simulationAI: true, simulationSpeed: 2.5 });
   }, [ready, startMatch]);
 
   const quitToMenu = useCallback(() => {
