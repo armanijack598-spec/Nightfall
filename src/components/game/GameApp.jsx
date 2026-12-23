@@ -110,6 +110,12 @@ export default function GameApp() {
       settings,
       onSnapshot: (snap) => setSnapshot(snap),
       onEnd: (res) => {
+        // Temporary protection is revoked as soon as this recorded match ends.
+        if (game.recorderInvincibilityActive) {
+          game.cheats.godMode = false;
+          game.recorderInvincibilityActive = false;
+          if (window.__NIGHTFALL_CI__) window.__NIGHTFALL_RECORDER_INVINCIBILITY__ = false;
+        }
         if (window.__NIGHTFALL_CI__) { window.__NIGHTFALL_RESULT__ = res; window.__NIGHTFALL_DONE__ = true; }
         setResult(res);
         setPaused(false);
@@ -117,6 +123,11 @@ export default function GameApp() {
       },
     });
     gameRef.current = game;
+    if (window.__NIGHTFALL_CI__ && window.__NIGHTFALL_RECORDER_INVINCIBILITY_REQUESTED__) {
+      game.cheats.godMode = true;
+      game.recorderInvincibilityActive = true;
+      window.__NIGHTFALL_RECORDER_INVINCIBILITY__ = true;
+    }
     if (window.__NIGHTFALL_CI__) {
       window.__NIGHTFALL_GAME__ = game;
       window.__NIGHTFALL_READY__ = true;
@@ -195,6 +206,8 @@ export default function GameApp() {
       { mode: "killer", killerType: "infector" },
     ];
     const plan = matchPlan[(index - 1) % matchPlan.length];
+    // Only the first, expected-escape recording receives temporary protection.
+    window.__NIGHTFALL_RECORDER_INVINCIBILITY_REQUESTED__ = index === 1;
     startMatch({ ...plan, perks: [], addons: [], killerAddons: [], simulationAI: true, simulationSpeed: 2.5 });
   }, [ready, startMatch]);
 
