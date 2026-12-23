@@ -587,17 +587,25 @@ export class Game {
 
     const segLenSq = Math.max(1, (ex - sx) ** 2 + (ey - sy) ** 2);
     for (const survivor of this.survivors) {
-      if (survivor.hasImplant || !["healthy", "injured"].includes(survivor.status) || survivor.inLockerId) continue;
+      const corruptPurge = this.time < (k.corruptPurgeUntil || 0);
+      if ((survivor.hasImplant && !corruptPurge) || !["healthy", "injured"].includes(survivor.status) || survivor.inLockerId) continue;
       const t = Math.max(0, Math.min(1, ((survivor.x - sx) * (ex - sx) + (survivor.y - sy) * (ey - sy)) / segLenSq));
       const px = sx + (ex - sx) * t, py = sy + (ey - sy) * t;
       if (I.dist(px, py, survivor.x, survivor.y) > width + survivor.radius) continue;
-      survivor.infection = Math.min(100, (survivor.infection || 0) + (ab.infectionPerSecond || 38) * activeDt * (k.mods?.sporeInfectionMult || 1));
-      survivor.infectionLastHitAt = this.time;
-      if (this.time >= (survivor.sporeSplashAt || 0)) {
-        survivor.sporeSplashAt = this.time + 0.35;
-        this.spawnBurst(survivor.x, survivor.y, "#a3e635", 2);
+      if (corruptPurge) {
+        if (this.time >= (survivor.corruptPurgeHitAt || 0)) {
+          survivor.corruptPurgeHitAt = this.time + 2.3;
+          if (I.applyHit(this, k, survivor)) this.spawnBurst(survivor.x, survivor.y, "#fb7185", 5);
+        }
+      } else {
+        survivor.infection = Math.min(100, (survivor.infection || 0) + (ab.infectionPerSecond || 38) * activeDt * (k.mods?.sporeInfectionMult || 1));
+        survivor.infectionLastHitAt = this.time;
+        if (this.time >= (survivor.sporeSplashAt || 0)) {
+          survivor.sporeSplashAt = this.time + 0.35;
+          this.spawnBurst(survivor.x, survivor.y, "#a3e635", 2);
+        }
+        if (survivor.infection >= 100 && !survivor.hasImplant) this.implantSurvivor(survivor, k);
       }
-      if (survivor.infection >= 100 && !survivor.hasImplant) this.implantSurvivor(survivor, k);
     }
 
     if (k.sporeCharge <= 0.001) {
@@ -703,6 +711,7 @@ export class Game {
 
   clearImplant(s) {
     s.hasImplant = false;
+    s.infection = 0;
     s.implantTimer = 0;
     s.implantMax = 0;
     s.removeProgress = 0;
@@ -1241,6 +1250,14 @@ export class Game {
         case "drop":
           I.dropCarried(this, k, "manual");
           break;
+        case "drink_pool":
+          if (ctx.obj?.corrupted && this.killerType === "infector") {
+            ctx.obj.corrupted = false;
+            k.corruptPurgeUntil = this.time + 45;
+            this.pushMessage("Corrupt Purge acquired! Your spores can now injure and down Survivors.");
+            this.spawnBurst(k.x, k.y, "#fb7185", 14);
+          }
+          break;
         case "close_hatch":
           if (this.hatch?.open) {
             this.hatch.open = false;
@@ -1283,6 +1300,10 @@ export class Game {
 
   getKillerContext(k) {
     const time = this.time;
+    if (!k.carryingId && this.killerType === "infector") {
+      const pool = this.removalBoxes.find((box) => box.corrupted && I.dist(k.x, k.y, box.x, box.y) < 52);
+      if (pool) return { type: "drink_pool", obj: pool, label: "Consume corrupted spores" };
+    }
     if (!k.carryingId && this.hatch?.open && I.dist(k.x, k.y, this.hatch.x, this.hatch.y) < 50) {
       return { type: "close_hatch", obj: this.hatch, label: "Close hatch" };
     }
@@ -1395,7 +1416,11 @@ export class Game {
           s.implantSearchProgress = (s.implantSearchProgress || 0) + dt / (5.2 * (this.killer.mods?.implantRemovalTimeMult || 1));
           s.removeProgress = s.implantSearchProgress;
           if (s.implantSearchProgress >= 1) {
-            if (station.id === s.implantKeyBoxId) this.clearImplant(s);
+            if (station.id === s.implantKeyBoxId) {
+              station.corrupted = true;
+              this.clearImplant(s);
+              this.pushMessage("The Purification Station is now corrupted. The Infector can consume it.");
+            }
             else {
               s.implantSearched.push(station.id);
               s.implantSearchProgress = 0;
@@ -2085,6 +2110,7 @@ export class Game {
               abilityMax: this.killerDef.ability.cooldown,
               sporeCharge: k.sporeCharge ?? 100,
               sporeRecharging: !!k.sporeRecharging,
+              corruptPurgeRemaining: Math.max(0, (k.corruptPurgeUntil || 0) - this.time),
               trapsLeft: k.trapsLeft,
               maxTraps: this.killerDef.ability.maxTraps || 0,
               carrying: !!k.carryingId,
