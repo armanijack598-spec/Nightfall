@@ -91,15 +91,16 @@ checks.push("Missed Stalker dash recovery", "Infector charge-up and passive rege
 checks.push("Last Resort", "5% self-unhook on both stages", "shared player/AI movement", "Killer attack recovery slow", "50 percent post-hit Haste for 1.8 seconds", "timed side-validated status effects", "killer add-on modifier coverage");
 
 const navigation = await readFile(new URL("../src/game/navigation.js", import.meta.url), "utf8");
-assert.ok(navigation.includes("class MinHeap") && navigation.includes("open=new MinHeap()"), "Pathfinding must use a binary min-heap rather than a linear open-list scan");
-assert.ok(navigation.includes("const offsets=[[0,0],[r,0],[-r,0],[0,r],[0,-r]"), "Path smoothing must check the moving character's clearance around the full body");
+assert.ok(navigation.includes("new PF.AStarFinder") && navigation.includes("dontCrossCorners:true"), "Pathfinding must use PathFinding.js A* without diagonal corner cutting");
+assert.ok(navigation.includes("const offsets =") && navigation.includes("map.isSolidAt(center.x+ox,center.y+oy,opts)"), "Pathfinding must inflate obstacles by the moving character's full body clearance");
 assert.ok(killerAI.slice(killerAI.indexOf("function moveToward"), killerAI.indexOf("function checkPalletBlock")).includes("A failed route is not permission"), "Killer AI must stop and replan when no valid route exists");
 const survivorNavigator = ai.slice(ai.indexOf("function navigate"), ai.indexOf("function avoidTraps"));
 assert.ok(!survivorNavigator.includes("fallback: steer directly") && !survivorNavigator.includes("const dx = tx - s.x") && survivorNavigator.includes("if (s.pathFailed)"), "Survivor AI must not substitute direct steering for a failed path and must not treat failure as arrival");
 assert.ok(navigation.includes("pathStuck") && navigation.includes("watch.elapsed >= 0.65"), "Path followers must detect stalls and allow both AIs to replan");
-assert.ok(game.includes("wallRects: [],"));
-assert.ok(game.includes("const usedPalletLoops = new Set()"), "Each authored loop can receive at most one pallet");
-checks.push("Heap-based A* and clearance-aware path smoothing", "No direct-wall path fallback", "Open non-room map generation", "One pallet per loop");
+const mapGenerator = await readFile(new URL("../src/game/mapGenerator.js", import.meta.url), "utf8");
+assert.ok(mapGenerator.includes("wallRects: []"), "WFC map generator must start from a clean wall layout");
+assert.ok(mapGenerator.includes("const usedPalletModules = new Set()"), "Each generated loop module can receive at most one pallet");
+checks.push("PathFinding.js A* and clearance-aware path smoothing", "No direct-wall path fallback", "WFC open-perimeter map generation", "One pallet per loop module");
 console.log("PASS: " + checks.length + " perk/gameplay regression checks");
 for (const check of checks) console.log("  ✓ " + check);
 
