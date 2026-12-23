@@ -35,14 +35,10 @@ const STATUS_EFFECT_SIDES = {
   haste: ["survivor", "killer"],
   exhausted: ["survivor"],
   hindered: ["survivor", "killer"],
-  blindness: ["survivor"],
   exposed: ["survivor"],
   broken: ["survivor"],
   mangled: ["survivor"],
   hemorrhage: ["survivor"],
-  endurance: ["survivor"],
-  oblivious: ["survivor"],
-  undetectable: ["killer"],
 };
 
 export class Game {
@@ -868,7 +864,7 @@ export class Game {
     const trackingHealing = killerMods.trackHealing && this.survivors.some((s) => s.selfHealing || s.healingTargetId);
     const failureHaste = this.time < (this.killer.perkHasteUntil || 0) ? (killerMods.skillFailSpeedBoost || 1) : 1;
     const chaseMultiplier = this.killer.ai?.state === "chase" ? (killerMods.chaseSpeed || 1) : 1;
-    this.killer.speed = this.killerDef.speed * (killerMods.moveSpeedMult || 1) * Math.min(1.8, killerPerkSpeed * (this.powerOn ? (killerMods.endgameSpeed || 1) : 1) * failureHaste * (trackingHealing ? 1.12 : 1) * chaseMultiplier) * (this.killer.attack.phase === "recover" ? 0.58 : 1) * (this.hasStatusEffect(this.killer, "hindered") ? 0.85 : 1);
+    this.killer.speed = this.killerDef.speed * (killerMods.moveSpeedMult || 1) * Math.min(1.8, killerPerkSpeed * (this.powerOn ? (killerMods.endgameSpeed || 1) : 1) * failureHaste * (trackingHealing ? 1.12 : 1) * chaseMultiplier) * (this.killer.attack.phase === "recover" ? 0.58 : 1) * (this.hasStatusEffect(this.killer, "hindered") ? 0.85 : 1) * (this.hasStatusEffect(this.killer, "haste") ? 1.05 : 1);
     this.killerAuraRange = Math.max(killerMods.auraRange || 0, this.powerOn ? (killerMods.endgameAuraRange || 0) : 0) * (killerMods.auraRangeMult || 1) + (killerMods.auraRangeBonus || 0);
 
     for (const s of this.survivors) {
