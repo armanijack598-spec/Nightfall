@@ -173,6 +173,18 @@ export default function EndScreen({ result, onPlayAgain, onMenu }) {
           </div>
         </div>
 
+        {isSurvivor && <section className="mt-4 rounded-xl border border-cyan-900/50 bg-slate-950/60 p-3">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <div className="text-[10px] font-black uppercase tracking-[0.2em] text-cyan-300">Your Equipped Survivor Add-ons</div>
+            <span className="text-[9px] font-bold text-slate-500">{(result.playerAddons || []).length}/2</span>
+          </div>
+          {(result.playerAddons || []).length ? <div className="grid gap-2 sm:grid-cols-2">
+            {result.playerAddons.map((addon) => <div key={addon.id} className="rounded-lg border border-cyan-900/40 bg-cyan-950/20 p-2">
+              <div className="flex items-center justify-between gap-2"><span className="text-xs font-bold text-cyan-100">{addon.name}</span><span className="text-[8px] font-black uppercase text-cyan-400">{addon.rarity}</span></div>
+              <p className="mt-1 text-[10px] leading-relaxed text-slate-400">{addon.description}</p>
+            </div>)}
+          </div> : <p className="text-[10px] text-slate-500">No Survivor add-ons were equipped this match.</p>}
+        </section>}
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <div className="rounded-xl border border-red-900/50 bg-slate-950/60 p-3">
             <div className="mb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-red-300">Killer Perks</div>
