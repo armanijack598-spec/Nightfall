@@ -126,6 +126,7 @@ export default function GameApp() {
     if (window.__NIGHTFALL_CI__ && window.__NIGHTFALL_RECORDER_INVINCIBILITY_REQUESTED__) {
       game.cheats.godMode = true;
       game.recorderInvincibilityActive = true;
+      game.recorderInvincibilityStatus = game.playerSurvivor?.status || "healthy";
       window.__NIGHTFALL_RECORDER_INVINCIBILITY__ = true;
     }
     if (window.__NIGHTFALL_CI__) {
