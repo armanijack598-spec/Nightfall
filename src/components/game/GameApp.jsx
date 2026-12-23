@@ -209,16 +209,32 @@ export default function GameApp() {
             <div className="mt-5 flex flex-wrap justify-center gap-2">
               <button onClick={() => replayFileRef.current?.click()} className="rounded-xl border border-amber-400/50 bg-amber-400/10 px-4 py-3 text-xs font-black uppercase tracking-wider text-amber-200">Import match replays</button>
               {replayData && <button onClick={() => setScreen("replay-list")} className="rounded-xl border border-slate-700 px-4 py-3 text-xs font-bold text-slate-200">Open replay library</button>}
-              <input ref={replayFileRef} type="file" accept=".json,application/json" className="hidden" onChange={async (event) => {
-                const file = event.target.files?.[0];
-                if (!file) return;
+              <input ref={replayFileRef} type="file" accept=".json,application/json" multiple className="hidden" onChange={async (event) => {
+                const files = Array.from(event.target.files || []);
+                if (!files.length) return;
                 try {
-                  const parsed = JSON.parse(await file.text());
-                  if (parsed.format !== "nightfall-replay-v1" || !Array.isArray(parsed.matches) || !parsed.matches.length) throw new Error("This file is not a Nightfall replay recording.");
-                  setReplayData(parsed);
+                  const imported = [];
+                  for (const file of files) {
+                    if (file.size > 2 * 1024 * 1024) throw new Error(file.name + " is too large. Unzip the new replay pack and select individual match JSON files. The old combined 11 MB file is not supported on mobile.");
+                    const parsed = JSON.parse(await file.text());
+                    let matches = [];
+                    if (parsed.format === "nightfall-replay-match-v1" && parsed.match) matches = [parsed.match];
+                    else if (parsed.format === "nightfall-replay-v1" && Array.isArray(parsed.matches)) matches = parsed.matches;
+                    else throw new Error(file.name + " is not a supported Nightfall replay file.");
+                    for (const match of matches) {
+                      if (!Array.isArray(match.frames) || !match.frames.length || match.frames.length > 1000 || !match.map) throw new Error(file.name + " contains invalid or oversized replay data.");
+                      if (!Number.isFinite(match.map.width) || !Number.isFinite(match.map.height) || match.map.width > 200 || match.map.height > 200) throw new Error(file.name + " has an invalid map size.");
+                      imported.push(match);
+                    }
+                  }
+                  setReplayData((previous) => {
+                    const byId = new Map((previous?.matches || []).map((match) => [match.match, match]));
+                    for (const match of imported) byId.set(match.match, match);
+                    return { format: "nightfall-replay-v1", matches: Array.from(byId.values()).sort((a, b) => a.match - b.match) };
+                  });
                   setScreen("replay-list");
                 } catch (error) {
-                  window.alert(error.message || "Could not read that replay file.");
+                  window.alert(error.message || "Could not read those replay files.");
                 }
                 event.target.value = "";
               }} />
