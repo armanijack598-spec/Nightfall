@@ -410,7 +410,7 @@ function act(game, k, dt, seen) {
     if (checkWindowVault(game, k, target, dt)) return;
 
     // Movement with route prediction when the target is visible
-    if (visible && hasLOS(game.map, k.x, k.y, target.x, target.y)) {
+    if (visible && hasLOS(game.map, k.x, k.y, target.x, target.y) && pathClear(game.map, k.x, k.y, target.x, target.y, game.getPathOpts())) {
       const px = target.x + (target.vx || 0) * 0.26;
       const py = target.y + (target.vy || 0) * 0.26;
       const ang = Math.atan2(py - k.y, px - k.x);
