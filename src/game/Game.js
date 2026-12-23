@@ -569,6 +569,7 @@ export class Game {
       dirX: Math.cos(k.facing),
       dirY: Math.sin(k.facing),
       hitSet: new Set(),
+      recoveryApplied: false,
     };
     k.abilityCooldown = ab.cooldown * (k.mods?.abilityCooldownMult || 1);
     k.stats.powerUses = (k.stats.powerUses || 0) + 1;
@@ -592,7 +593,10 @@ export class Game {
   // AI Infector uses the same sustained stream for a short controlled burst.
   shootSpores(k) {
     if (!k || k.abilityCooldown > 0 || (k.sporeCharge || 0) <= 0) return;
-    if ((k.sporeAiFiringUntil || 0) <= this.time) k.stats.powerUses = (k.stats.powerUses || 0) + 1;
+    if ((k.sporeAiFiringUntil || 0) <= this.time) {
+      k.stats.powerUses = (k.stats.powerUses || 0) + 1;
+      k.sporeWindup = 0;
+    }
     k.sporeAiFiringUntil = this.time + 0.7;
   }
 
@@ -600,25 +604,32 @@ export class Game {
     if (this.killerType !== "infector") { this.sporeStream = null; return; }
     const k = this.killer;
     const ab = this.killerDef.ability;
-    if (k.sporeRecharging && k.abilityCooldown <= 0) {
-      k.sporeCharge = 100;
-      k.sporeRecharging = false;
-    }
     if (this.mode === "killer" && this.input.aimDirection) k.facing = Math.atan2(this.input.aimDirection.y, this.input.aimDirection.x);
     const playerFiring = this.mode === "killer" && this.input.isHeld("ability");
     const aiFiring = (!k.isPlayer || this.config.simulationAI) && this.time < (k.sporeAiFiringUntil || 0);
-    const canFire = (playerFiring || aiFiring) && k.status === "idle" && !k.carryingId && !k.action && !k.vault && k.attack.phase === "ready" && !k.sporeRecharging && k.abilityCooldown <= 0 && k.sporeCharge > 0;
-    if (!canFire) { this.sporeStream = null; return; }
+    const requested = (playerFiring || aiFiring) && k.status === "idle" && !k.carryingId && !k.action && !k.vault && k.attack.phase === "ready" && !k.sporeRecharging && k.abilityCooldown <= 0;
+    if (!requested) {
+      this.sporeStream = null;
+      k.sporeWindup = 0;
+      if (!k.sporeRecharging) k.sporeCharge = Math.min(100, (k.sporeCharge || 0) + 8 * dt);
+      return;
+    }
+
+    // A short visible charge-up precedes infection; movement is reduced during both wind-up and spray.
+    k.sporeWindup = Math.min(0.45, (k.sporeWindup || 0) + dt);
+    if (k.sporeWindup < 0.45) {
+      this.sporeStream = null;
+      return;
+    }
 
     const drain = (ab.chargeDrainPerSecond || 20) * (k.mods?.sporeChargeDrainMult || 1);
-    const chargeBefore = k.sporeCharge;
+    const chargeBefore = k.sporeCharge || 0;
     const activeDt = Math.min(dt, chargeBefore / drain);
     k.sporeCharge = Math.max(0, chargeBefore - drain * activeDt);
     const angle = k.facing || 0;
     const dx = Math.cos(angle), dy = Math.sin(angle);
     const sx = k.x + dx * 18, sy = k.y + dy * 18;
     let length = (ab.streamRange || 330) * (k.mods?.sporeRangeMult || 1);
-    // Stop the stream at the first wall so it cannot infect through obstacles.
     for (let d = 8; d <= length; d += 8) {
       if (this.map.isBlockedTile(Math.floor((sx + dx * d) / TILE), Math.floor((sy + dy * d) / TILE))) {
         length = Math.max(0, d - 8);
