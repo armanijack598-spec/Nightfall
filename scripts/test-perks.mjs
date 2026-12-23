@@ -41,6 +41,7 @@ assert.match(ai, /Use nearby pallets and windows against the killer, including p
 assert.doesNotMatch(ai, /if \(kk && !killer\.carryingId\)/, "Pallet-save logic must not be disabled during a carry");
 assert.match(ai, /crawlTarget[\s\S]{0,1000}navigate\(game, s, crawlTarget\.x, crawlTarget\.y/, "Downed AI must be able to crawl toward a safer pallet/window loop");
 checks.push("Dead Hard timing", "AI pallet saves during carry", "Downed AI loop positioning");
+assert.match(ai, /game\.getSurvivorMovementSpeed\(s, true, SURVIVOR_BASE\.runSpeed\)/, "Recorded survivor chase movement must respect Haste and movement modifiers");
 
 assert.ok(perks.includes('id: "last_resort"') && perks.includes("selfUnhookGuaranteed: true"), "Last Resort must grant a guaranteed self-unhook/self-recovery use");
 assert.ok(game.includes("attemptSelfUnhook(s)") && game.includes("Math.random() < 0.05"), "Both hook stages must use the 5% self-unhook roll");
