@@ -74,7 +74,11 @@ for (let i = 0; i < MATCHES; i++) {
     generatorsCompleted: game.gensDone,
     kills: game.survivors.filter((s) => s.status === "sacrificed").length,
     escapes: game.survivors.filter((s) => s.status === "escaped").length,
-    runtimeMs: Math.round(performance.now() - started),
+    survivorPerks: [...(game.playerSurvivor?.perkIds || [])],
+    survivorAddons: [...(game.playerSurvivor?.addonIds || [])],
+    killerPerks: [...(game.killer?.perkIds || [])],
+    killerAddons: [...(game.killer?.addonIds || [])],
+    runtimeMs: Math.round(performance.now() - started)
   };
   for (let frameIndex = 1; frameIndex < frames.length; frameIndex++) {
     const before = frames[frameIndex - 1];
@@ -102,6 +106,11 @@ for (let i = 0; i < MATCHES; i++) {
     result: row,
     map: { width: game.map.width, height: game.map.height, grid: Array.from(game.map.grid), layout: game.layout },
     frames, events,
+    loadouts: {
+      playerSurvivor: { perks: [...(game.playerSurvivor?.perkIds || [])], addons: [...(game.playerSurvivor?.addonIds || [])] },
+      killer: { perks: [...(game.killer?.perkIds || [])], addons: [...(game.killer?.addonIds || [])] },
+      survivors: game.survivors.map((survivor) => ({ name: survivor.name, perks: [...(survivor.perkIds || [])], addons: [...(survivor.addonIds || [])] })),
+    },
   });
   game.destroy();
   console.log(JSON.stringify(row));
