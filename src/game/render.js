@@ -325,16 +325,17 @@ export class Renderer {
     const hatch = game.hatch;
     if (!hatch || !inView(hatch.x, hatch.y, 50)) return;
     const x = hatch.x, y = hatch.y, pulse = 0.55 + Math.sin(game.time * 5) * 0.15;
+    const closed = !!hatch.closed || !hatch.open;
     ctx.save();
-    ctx.shadowColor = "#86efac"; ctx.shadowBlur = 16;
-    ctx.fillStyle = "rgba(4,18,16,0.95)";
+    ctx.shadowColor = closed ? "#fb7185" : "#86efac"; ctx.shadowBlur = 16;
+    ctx.fillStyle = closed ? "rgba(28,8,16,0.98)" : "rgba(4,18,16,0.95)";
     ctx.beginPath(); ctx.ellipse(x, y, 22, 15, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = `rgba(134,239,172,${pulse})`; ctx.lineWidth = 3;
+    ctx.strokeStyle = closed ? `rgba(251,113,133,${pulse})` : `rgba(134,239,172,${pulse})`; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.ellipse(x, y, 22, 15, 0, 0, Math.PI * 2); ctx.stroke();
     ctx.strokeStyle = "#bbf7d0"; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(x - 13, y); ctx.lineTo(x + 13, y); ctx.moveTo(x, y - 8); ctx.lineTo(x, y + 8); ctx.stroke();
     ctx.shadowBlur = 0; ctx.fillStyle = "#dcfce7"; ctx.font = "bold 9px ui-monospace, monospace"; ctx.textAlign = "center";
-    ctx.fillText("HATCH", x, y - 25);
+    ctx.fillText(closed ? "SEALED" : "HATCH", x, y - 25);
     ctx.restore();
   }
 
@@ -342,14 +343,15 @@ export class Renderer {
     for (const box of game.removalBoxes || []) {
       if (!inView(box.x, box.y, 36)) continue;
       const x = box.x, y = box.y;
+      const corrupted = !!box.corrupted;
       ctx.save();
       ctx.fillStyle = "rgba(0,0,0,0.45)"; ctx.fillRect(x - 13, y - 13, 26, 26);
-      ctx.fillStyle = "#263d2b"; ctx.fillRect(x - 11, y - 15, 22, 27);
-      ctx.fillStyle = "#84cc16"; ctx.fillRect(x - 8, y - 12, 16, 5);
-      ctx.strokeStyle = "#bef264"; ctx.lineWidth = 1.5; ctx.strokeRect(x - 11, y - 15, 22, 27);
-      ctx.fillStyle = "#d9f99d"; ctx.fillRect(x - 4, y - 4, 8, 8);
-      ctx.fillStyle = "#a3e635"; ctx.font = "7px ui-monospace, monospace"; ctx.textAlign = "center";
-      ctx.fillText("CURE", x, y + 21);
+      ctx.fillStyle = corrupted ? "#3b1d2b" : "#263d2b"; ctx.fillRect(x - 11, y - 15, 22, 27);
+      ctx.fillStyle = corrupted ? "#fb7185" : "#84cc16"; ctx.fillRect(x - 8, y - 12, 16, 5);
+      ctx.strokeStyle = corrupted ? "#fda4af" : "#bef264"; ctx.lineWidth = 1.5; ctx.strokeRect(x - 11, y - 15, 22, 27);
+      ctx.fillStyle = corrupted ? "#fecdd3" : "#d9f99d"; ctx.fillRect(x - 4, y - 4, 8, 8);
+      ctx.fillStyle = corrupted ? "#fb7185" : "#a3e635"; ctx.font = "7px ui-monospace, monospace"; ctx.textAlign = "center";
+      ctx.fillText(corrupted ? "CORRUPT" : "CURE", x, y + 21);
       ctx.restore();
     }
   }
@@ -801,6 +803,11 @@ export class Renderer {
     const width = stream.width;
     const phase = game.time * 13;
     const segments = 7;
+    const corrupt = game.time < (game.killer.corruptPurgeUntil || 0);
+    const outerColor = corrupt ? "rgba(244,63,94,0.24)" : "rgba(132,204,22,0.22)";
+    const innerColor = corrupt ? "rgba(251,113,133,0.68)" : "rgba(163,230,53,0.62)";
+    const dropletColor = corrupt ? "#fecdd3" : "#d9f99d";
+    const coreColor = corrupt ? "#fb7185" : "#84cc16";
 
     ctx.save();
     ctx.lineCap = "round";
@@ -816,7 +823,7 @@ export class Renderer {
       if (i === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
-    ctx.strokeStyle = "rgba(132,204,22,0.22)";
+    ctx.strokeStyle = outerColor;
     ctx.lineWidth = width * 2.5;
     ctx.stroke();
 
@@ -829,7 +836,7 @@ export class Renderer {
       if (i === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
-    ctx.strokeStyle = "rgba(163,230,53,0.62)";
+    ctx.strokeStyle = innerColor;
     ctx.lineWidth = width * 1.25;
     ctx.stroke();
 
@@ -842,7 +849,7 @@ export class Renderer {
       const y = stream.y1 + dy * travel + ny * (spread + drift);
       const radius = 1.8 + (i % 3) * 0.9;
       ctx.globalAlpha = 0.48 + (i % 4) * 0.12;
-      ctx.fillStyle = i % 3 === 0 ? "#d9f99d" : "#84cc16";
+      ctx.fillStyle = i % 3 === 0 ? dropletColor : coreColor;
       ctx.beginPath();
       ctx.arc(x, y, radius, 0, Math.PI * 2);
       ctx.fill();
