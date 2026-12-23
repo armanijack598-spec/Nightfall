@@ -374,6 +374,7 @@ export function dropCarried(game, k, reason) {
 export function hookSurvivor(game, k, s, hook) {
   if (game.isSurvivorInvincible?.(s)) {
     if (k.carryingId === s.id) k.carryingId = null;
+    if (k.status === "carrying") k.status = "idle";
     return;
   }
   k.carryingId = null;
