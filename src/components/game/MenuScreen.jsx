@@ -113,9 +113,9 @@ function effectTone(line, role = "survivor") {
 function EffectLines({ description, role = "survivor" }) {
   // Split every independently stated effect before classifying it.
   const lines = String(description || "No description is available for this entry.")
-    .split(/\\r?\\n|;\\s*|\\s*,?\\s+\\bbut\\b\\s+/i)
-    .flatMap((part) => part.split(/\\s+\\band\\b\\s+(?=(?:your|the|a|an|survivors?|killer|generator|skill check|movement|repair|healing|vault|range|duration|cooldown|tank|stream|spray|implant|aura|removal|infection|action|movement|implant|spore)\\b)/i))
-    .map((line) => line.replace(/^\\s*[•·-]\\s*/, "").trim().replace(/[;,]\\s*$/, "").replace(/[.]$/, "").trim())
+    .split(/\r?\n|;\s*|\s*,?\s+\bbut\b\s+/i)
+    .flatMap((part) => part.split(/\s+\band\b\s+(?=(?:your|the|a|an|survivors?|killer|generator|skill check|movement|repair|healing|vault|range|duration|cooldown|tank|stream|spray|implant|aura|removal|infection|action|movement|implant|spore)\b)/i))
+    .map((line) => line.replace(/^\s*[•·-]\s*/, "").trim().replace(/[;,]\s*$/, "").replace(/[.]$/, "").trim())
     .filter(Boolean)
     .map((line, index) => ({ id: index, line, tone: effectTone(line, role) }));
 
