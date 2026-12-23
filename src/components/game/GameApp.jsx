@@ -135,6 +135,12 @@ export default function GameApp() {
     game.start();
 
     return () => {
+      // Also revoke protection if the recorder times out or tears down early.
+      if (game.recorderInvincibilityActive) {
+        game.cheats.godMode = false;
+        game.recorderInvincibilityActive = false;
+        if (window.__NIGHTFALL_CI__) window.__NIGHTFALL_RECORDER_INVINCIBILITY__ = false;
+      }
       game.destroy();
       if (window.__NIGHTFALL_CI__) window.__NIGHTFALL_GAME__ = null;
       gameRef.current = null;
