@@ -261,8 +261,8 @@ export class Game {
     // utility AI as the bots, so neither side is an idle human placeholder.
     if (this.config.simulationAI && this.playerSurvivor) {
       this.playerSurvivor.archetype = SURVIVOR_ARCHETYPES[1];
-      this.playerSurvivor.perkIds = [...(config.perks || [])];
-      this.playerSurvivor.addonIds = [...(config.addons || [])];
+      this.playerSurvivor.perkIds = [...(this.config.perks || [])];
+      this.playerSurvivor.addonIds = [...(this.config.addons || [])];
       this.playerSurvivor.mods = this.playerMods;
     }
 
