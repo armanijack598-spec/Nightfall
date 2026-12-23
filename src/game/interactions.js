@@ -426,7 +426,7 @@ export function rescueSurvivor(game, s, target) {
     game.applyStatusEffect?.(target, "broken", 14);
   }
   target.hookTimer = 0;
-  const protectionTime = target.isPlayer ? Math.max(4, game.playerMods?.unhookProtectionTime || 0) : 4;
+  const protectionTime = Math.max(4, target.isPlayer ? (game.playerMods?.unhookProtectionTime || 0) : (target.mods?.unhookProtectionTime || 0));
   target.unhookProtectionUntil = game.time + protectionTime;
   target.hitProtectionUntil = game.time + protectionTime;
   target.recentlyUnhookedUntil = game.time + 18;
