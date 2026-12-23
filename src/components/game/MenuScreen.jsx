@@ -46,25 +46,59 @@ function StatBar({ label, value }) {
   );
 }
 
-function effectTone(line) {
-  const text = line.toLowerCase();
-  // Split trade-offs first; classify explicit drawbacks before benefits.
-  if (/penalty|takes longer|drains faster|slower|movement speed reduced|repair speed reduced|healing speed reduced|vault speed reduced|less progress|more regression|extra regression|penalty increased|smaller|put into the dying state|lose a health state|but|however/.test(text)) return "bad";
-  if (/cooldown reduced|recovery time reduced|stun duration reduced|stun time reduced|duration of stuns is reduced|duration of pallet stuns is reduced|stuns last .*longer|faster|increased|larger|more\\b|bonus|gain|grants|revealed|avoid|additional|extra|longer hit protection/.test(text)) return "good";
+function effectTone(line, role = "survivor") {
+  const text = String(line || "").toLowerCase();
+  const isKiller = role === "killer";
+
+  // Judge the direction of the stat change, not just words such as
+  // "increased" or "reduced". Lower cooldowns are beneficial; lower
+  // range/distance is harmful. This applies to both roles.
+  const change = text.match(/\\b(increased?|raises?|raised|boosted|boosts?|gains?|gained|reduced?|decreased?|lowers?|lowered|shortened?|shortens?|lengthened?|lengthens?)\\b/);
+  const metric = /cooldown|recharge time|recovery time|wind-?up|windup|action time|placement time/.test(text);
+  const reachMetric = /distance|range|reach|radius|detection|detection radius|clue radius/.test(text);
+  const speedMetric = /speed|movement|vault|repair|healing|attack recovery|break speed/.test(text);
+
+  if (change && metric) {
+    if (/reduc|decreas|lower|shorten/.test(change[0])) return "good";
+    if (/increas|rais|lengthen/.test(change[0])) return "bad";
+  }
+  if (change && reachMetric) {
+    if (/reduc|decreas|lower|shorten/.test(change[0])) return "bad";
+    if (/increas|rais|lengthen/.test(change[0])) return "good";
+  }
+  if (change && speedMetric) {
+    if (/reduc|decreas|lower|shorten/.test(change[0])) return "bad";
+    if (/increas|rais|boost|lengthen/.test(change[0])) return "good";
+  }
+
+  // Role-specific information: revealing the opposing side is helpful
+  // to the role receiving the information, not universally positive.
+  if (/survivor.?s? aura|aura of survivors/.test(text)) return isKiller ? "good" : "bad";
+  if (/killer.?s? aura|aura of the killer/.test(text)) return isKiller ? "bad" : "good";
+
+  if (/larger|wider|bonus|additional progress|extra progress|avoid a hit|hit protection|haste|revealed to you|aura is revealed to you|grants? .*progress/.test(text)) return "good";
+  if (/penalty|regress(?:ion)?|lose a health state|put into the dying state|takes longer|more difficult|faster skill check needles|faster needle/.test(text)) return "bad";
+
+  // Longer/shorter durations depend on who benefits from the duration.
+  if (/stun/.test(text) && /longer|increased|extended/.test(text)) return isKiller ? "bad" : "good";
+  if (/stun/.test(text) && /shorter|reduced|decreased/.test(text)) return isKiller ? "good" : "bad";
   return "neutral";
 }
-function EffectLines({ description }) {
-  const rawLines = String(description || "No description is available for this entry.")
-    .split(/\\n|;\\s*/)
-    .map((line) => line.replace(/^•\\s*/, "").trim())
+
+function EffectLines({ description, role = "survivor" }) {
+  // Descriptions already use one bullet per effect. Preserve those
+  // boundaries instead of classifying a whole trade-off as one sentence.
+  const lines = String(description || "No description is available for this entry.")
+    .split(/\\r?\\n|;\\s*/)
+    .map((line) => line.replace(/^\\s*[•·-]\\s*/, "").trim())
     .filter(Boolean);
-  const lines = rawLines.flatMap((line) => line.split(/\\s+but\\s+/i).map((part) => part.trim()).filter(Boolean));
+
   return <div className="space-y-2">{lines.map((line, index) => {
-    const tone = effectTone(line);
+    const tone = effectTone(line, role);
     const color = tone === "good" ? "text-emerald-300" : tone === "bad" ? "text-red-400" : "text-slate-300";
-    const label = tone === "good" ? "Positive effect" : tone === "bad" ? "Negative effect" : "Effect";
+    const label = tone === "good" ? "Positive Effect" : tone === "bad" ? "Negative Effect" : "Effect";
     return <div key={index} className="rounded-lg bg-slate-800/50 px-3 py-2">
-      <span className={`mb-1 block text-[9px] font-black uppercase tracking-[0.16em] ${color}`}>{label}</span>
+      <span className={`mb-1 block text-[9px] font-black uppercase tracking-[0.16em] ${color}`}>• {label}</span>
       <p className={`text-sm leading-relaxed ${color}`}>{line}</p>
     </div>;
   })}</div>;
@@ -86,7 +120,7 @@ export default function MenuScreen({ config, setConfig, onStart, onTutorial, onS
     clearTimeout(longPressTimer.current);
     longPressTimer.current = setTimeout(() => {
       longPressTriggered.current = true;
-      setDetail({ ...item, kind });
+      setDetail({ ...item, kind, role: kind === "perk" ? (item.role || config.mode) : (item.killer ? "killer" : "survivor") });
     }, 500);
   };
   const endLongPress = () => {
@@ -330,7 +364,7 @@ export default function MenuScreen({ config, setConfig, onStart, onTutorial, onS
                   const active = selectedAddons.includes(addon.id);
                   const rarityColor = addon.rarity === "IRIDESCENT" ? "text-fuchsia-300" : addon.rarity === "ASHEN" ? "text-slate-400" : addon.rarity === "VERY RARE" ? "text-purple-300" : addon.rarity === "RARE" ? "text-blue-300" : addon.rarity === "UNCOMMON" ? "text-emerald-300" : "text-slate-400";
                   const supported = addon.implemented;
-                  return <button key={addon.id} onClick={() => handleItemClick(() => toggleAddon(addon.id))} onContextMenu={(e) => { e.preventDefault(); clearTimeout(longPressTimer.current); setDetail({ ...addon, kind: "add-on" }); }} onPointerDown={(e) => { if (e.button === 0) beginLongPress(addon, "add-on"); }} onPointerUp={endLongPress} onPointerCancel={endLongPress} onPointerLeave={endLongPress} aria-pressed={active} title={`${addon.name} (${addon.rarity}): ${addon.description}`} className={`group flex min-w-0 flex-col items-center gap-1 rounded-lg px-1 py-1.5 text-center transition ${active ? "bg-slate-800/80" : "hover:bg-slate-800/50"}`}>
+                  return <button key={addon.id} onClick={() => handleItemClick(() => toggleAddon(addon.id))} onContextMenu={(e) => { e.preventDefault(); clearTimeout(longPressTimer.current); setDetail({ ...addon, kind: "add-on", role: addon.killer ? "killer" : "survivor" }); }} onPointerDown={(e) => { if (e.button === 0) beginLongPress(addon, "add-on"); }} onPointerUp={endLongPress} onPointerCancel={endLongPress} onPointerLeave={endLongPress} aria-pressed={active} title={`${addon.name} (${addon.rarity}): ${addon.description}`} className={`group flex min-w-0 flex-col items-center gap-1 rounded-lg px-1 py-1.5 text-center transition ${active ? "bg-slate-800/80" : "hover:bg-slate-800/50"}`}>
                     <span className={`flex h-10 w-10 rotate-45 items-center justify-center border-2 shadow-md transition sm:h-12 sm:w-12 ${active ? "border-cyan-300 bg-cyan-500/25 shadow-cyan-500/20" : "border-slate-600 bg-slate-900 group-hover:border-slate-400"} ${!supported ? "opacity-50" : ""}`}><span className="-rotate-45 text-lg text-cyan-200">◇</span></span>
                     <span className={`max-w-full text-[8px] font-bold leading-tight ${active ? "text-slate-100" : "text-slate-400"}`}>{addon.name}</span>
                     {active && <span className="text-[7px] font-black uppercase tracking-wide text-cyan-300">Equipped</span>}
@@ -356,7 +390,7 @@ export default function MenuScreen({ config, setConfig, onStart, onTutorial, onS
               {detail.implemented === false && <p className="mb-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-300">Not active in gameplay · Catalogue entry only</p>}
               <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-4">
                 <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">Effect</p>
-                <EffectLines description={detail.description} />
+                <EffectLines description={detail.description} role={detail.role || config.mode} />
               </div>
               {detail.rarity && <p className="mt-3 text-[10px] font-bold uppercase tracking-wider text-slate-500">Rarity: {detail.rarity}</p>}
             </section>
