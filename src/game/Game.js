@@ -31,6 +31,19 @@ import { updateKillerAI, initKillerAI } from "./ai/killerAI";
 import { Renderer } from "./render";
 
 const FIXED_STEP = 1 / 60;
+const STATUS_EFFECT_SIDES = {
+  haste: ["survivor", "killer"],
+  exhausted: ["survivor"],
+  hindered: ["survivor", "killer"],
+  blindness: ["survivor"],
+  exposed: ["survivor"],
+  broken: ["survivor"],
+  mangled: ["survivor"],
+  hemorrhage: ["survivor"],
+  endurance: ["survivor"],
+  oblivious: ["survivor"],
+  undetectable: ["killer"],
+};
 
 export class Game {
   constructor({ canvas, config, input, audio, settings, onSnapshot, onEnd }) {
@@ -709,6 +722,8 @@ export class Game {
 
   applyStatusEffect(entity, effect, duration) {
     if (!entity || !effect || duration <= 0) return;
+    const allowedSides = STATUS_EFFECT_SIDES[effect];
+    if (!allowedSides || !allowedSides.includes(entity.kind)) return;
     const current = entity.statusEffects?.[effect];
     entity.statusEffects = { ...(entity.statusEffects || {}), [effect]: Math.max(current || 0, duration) };
   }
@@ -854,7 +869,7 @@ export class Game {
     const trackingHealing = killerMods.trackHealing && this.survivors.some((s) => s.selfHealing || s.healingTargetId);
     const failureHaste = this.time < (this.killer.perkHasteUntil || 0) ? (killerMods.skillFailSpeedBoost || 1) : 1;
     const chaseMultiplier = this.killer.ai?.state === "chase" ? (killerMods.chaseSpeed || 1) : 1;
-    this.killer.speed = this.killerDef.speed * (killerMods.moveSpeedMult || 1) * Math.min(1.8, killerPerkSpeed * (this.powerOn ? (killerMods.endgameSpeed || 1) : 1) * failureHaste * (trackingHealing ? 1.12 : 1) * chaseMultiplier) * (this.hasStatusEffect(this.killer, "attack_recovery") ? 0.58 : 1) * (this.hasStatusEffect(this.killer, "hindered") ? 0.85 : 1);
+    this.killer.speed = this.killerDef.speed * (killerMods.moveSpeedMult || 1) * Math.min(1.8, killerPerkSpeed * (this.powerOn ? (killerMods.endgameSpeed || 1) : 1) * failureHaste * (trackingHealing ? 1.12 : 1) * chaseMultiplier) * (this.killer.attack.phase === "recover" ? 0.58 : 1) * (this.hasStatusEffect(this.killer, "hindered") ? 0.85 : 1);
     this.killerAuraRange = Math.max(killerMods.auraRange || 0, this.powerOn ? (killerMods.endgameAuraRange || 0) : 0) * (killerMods.auraRangeMult || 1) + (killerMods.auraRangeBonus || 0);
 
     for (const s of this.survivors) {
@@ -1835,7 +1850,6 @@ export class Game {
         const antiTunnelDelay = hitTarget && this.time < (hitTarget.recentlyUnhookedUntil || 0) ? 0.9 : 0;
         atk.timer = this.cheats.noCooldowns ? 0.08 : this.killerDef.attackCooldown * (mods.attackCooldown || 1) + antiTunnelDelay + (hit ? 0 : this.killerDef.attackMissSlow);
         atk.cooldown = atk.timer;
-        this.applyStatusEffect(k, "attack_recovery", atk.timer);
       }
     } else if (atk.phase === "recover") {
       atk.timer -= dt;
