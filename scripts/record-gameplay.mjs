@@ -3,9 +3,9 @@ import { chromium } from "playwright";
 import { mkdir, rm } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 
-const MATCHES = 20;
-const WIDTH = 1280;
-const HEIGHT = 720;
+const MATCHES = 5;
+const WIDTH = 960;
+const HEIGHT = 540;
 const BASE_URL = "http://127.0.0.1:4173/";
 const outputDir = "reports/gameplay";
 const rawDir = "reports/gameplay-webm";
@@ -59,14 +59,14 @@ try {
         window.__NIGHTFALL_DONE__ = true;
       });
     }
-    await delay(1200);
+    await delay(300);
     const result = await page.evaluate(() => window.__NIGHTFALL_RESULT__ || window.__NIGHTFALL_GAME__?.result || null);
     const video = page.video();
     await context.close();
     const webm = await video.path();
     const number = String(index).padStart(2, "0");
     const mp4 = outputDir + "/match-" + number + ".mp4";
-    await run("ffmpeg", ["-y", "-loglevel", "error", "-i", webm, "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "27", "-pix_fmt", "yuv420p", "-movflags", "+faststart", mp4]);
+    await run("ffmpeg", ["-y", "-loglevel", "error", "-i", webm, "-an", "-vf", "scale=960:540", "-r", "30", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "27", "-pix_fmt", "yuv420p", "-movflags", "+faststart", mp4]);
     console.log(JSON.stringify({ match: index, completed, seconds: Number(((Date.now() - started) / 1000).toFixed(1)), outcome: result?.playerOutcome || result?.winner || "recording-time-limit", video: mp4 }));
     await rm(webm, { force: true });
   }
