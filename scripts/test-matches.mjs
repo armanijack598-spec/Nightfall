@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
-import { Game } from "../src/game/Game.js";
+import { createServer } from "vite";
 
 globalThis.navigator ||= { userAgent: "Nightfall CI simulation" };
+const vite = await createServer({ configFile: "./vite.config.js", server: { middlewareMode: true }, appType: "custom" });
+const { Game } = await vite.ssrLoadModule("/src/game/Game.js");
 const STEP = 1 / 30;
 const MATCHES = 20;
 const MAX_SECONDS = 240;
@@ -84,3 +86,4 @@ if (process.env.GITHUB_STEP_SUMMARY) {
   await appendFile(process.env.GITHUB_STEP_SUMMARY, report + "\n");
 }
 assert.equal(results.length, MATCHES, "All 20 match records must be generated");
+await vite.close();
