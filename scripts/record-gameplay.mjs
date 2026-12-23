@@ -49,7 +49,10 @@ try {
       await page.goto(BASE_URL + "?ciMatch=1&index=" + index + "&attempt=" + attempt, { waitUntil: "networkidle", timeout: 30000 });
       await page.waitForFunction(() => window.__NIGHTFALL_READY__ === true, null, { timeout: 30000 });
       const completion = page.waitForFunction(() => window.__NIGHTFALL_DONE__ === true, null, { timeout: MAX_RECORDING_MS }).then(() => true).catch(() => false);
-      const completed = await Promise.race([completion, delay(MAX_RECORDING_MS).then(() => false)]);
+      const timeoutController = new AbortController();
+      const hardLimit = delay(MAX_RECORDING_MS, false, { signal: timeoutController.signal }).catch(() => false);
+      const completed = await Promise.race([completion, hardLimit]);
+      timeoutController.abort();
       if (!completed) {
         console.warn("Match " + index + " attempt " + attempt + " hit the hard " + (MAX_RECORDING_MS / 1000) + " second recording limit; stopping the match and finalizing the clip.");
         await page.evaluate(() => {
