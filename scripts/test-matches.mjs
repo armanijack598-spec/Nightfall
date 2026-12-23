@@ -3,21 +3,17 @@ import { createServer } from "vite";
 
 globalThis.navigator ||= { userAgent: "Nightfall CI simulation" };
 const vite = await createServer({ configFile: "./vite.config.js", server: { middlewareMode: true }, appType: "custom" });
-const { Game } = await vite.ssrLoadModule("/src/game/Game.js");
+const [{ Game }, { Input }] = await Promise.all([
+  vite.ssrLoadModule("/src/game/Game.js"),
+  vite.ssrLoadModule("/src/game/input.js"),
+]);
 const STEP = 1 / 30;
 const MATCHES = 20;
 const MAX_SECONDS = 240;
 const killerTypes = ["stalker", "trapper", "infector"];
 const results = [];
 const audio = new Proxy({}, { get: (_target, key) => key === "ctx" || key === "ambientNodes" ? null : () => {} });
-const input = new Proxy({}, {
-  get: (_target, key) => {
-    if (key === "aimDirection") return undefined;
-    if (key === "autoHit") return false;
-    if (key === "isHeld" || key === "wasPressed" || key === "consumePress") return () => false;
-    return false;
-  }
-});
+const input = new Input();
 
 for (let i = 0; i < MATCHES; i++) {
   const mode = i % 2 === 0 ? "survivor" : "killer";
