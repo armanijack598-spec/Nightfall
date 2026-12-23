@@ -520,6 +520,11 @@ function navigate(game, s, tx, ty, speed, dt, opts) {
   if (v.arrived) {
     s.vx = 0;
     s.vy = 0;
+    if (s.pathFailed) {
+      s.path = null;
+      ai.pathTimer = 0.15;
+      return false;
+    }
     return true;
   }
   if (v.dirX !== undefined && (v.x !== 0 || v.y !== 0)) {
