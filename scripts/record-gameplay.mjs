@@ -38,7 +38,7 @@ try {
     await page.waitForFunction(() => window.__NIGHTFALL_READY__ === true, null, { timeout: 30000 });
     let completed = false;
     try {
-      await page.waitForFunction(() => window.__NIGHTFALL_DONE__ === true, null, { timeout: 180000 });
+      await page.waitForFunction(() => window.__NIGHTFALL_DONE__ === true, null, { timeout: 300000 });
       completed = true;
     } catch {
       console.warn("Match " + index + " reached the recording time limit; preserving the footage.");
