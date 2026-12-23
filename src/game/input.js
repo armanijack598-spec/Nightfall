@@ -67,6 +67,7 @@ export class Input {
     const k = e.key.toLowerCase();
     this.keys.delete(k);
     if (k === "shift") this.held.run = false;
+    if (k === "q" || k === "f") this.release("ability");
   }
 
   press(name) {
