@@ -159,171 +159,45 @@ export function hasLOS(map, x1, y1, x2, y2) {
   return true;
 }
 
-// ---- A* pathfinding ----
-const DIRS = [
-  [1, 0, 1],
-  [-1, 0, 1],
-  [0, 1, 1],
-  [0, -1, 1],
-  [1, 1, 1.414],
-  [1, -1, 1.414],
-  [-1, 1, 1.414],
-  [-1, -1, 1.414],
-];
-
-const gScore = new Float32Array(MAP_W * MAP_H);
-const fScore = new Float32Array(MAP_W * MAP_H);
-const cameFrom = new Int32Array(MAP_W * MAP_H);
-const closed = new Uint8Array(MAP_W * MAP_H);
-const open = new Int32Array(MAP_W * MAP_H + 8);
-const inOpen = new Uint8Array(MAP_W * MAP_H);
-
-function nearestFreeTile(map, tx, ty, opts) {
-  if (!map.isBlockedTile(tx, ty, opts)) return { tx, ty };
-  for (let r = 1; r <= 4; r++) {
-    for (let dy = -r; dy <= r; dy++) {
-      for (let dx = -r; dx <= r; dx++) {
-        const nx = tx + dx;
-        const ny = ty + dy;
-        if (nx < 1 || ny < 1 || nx >= MAP_W - 1 || ny >= MAP_H - 1) continue;
-        if (!map.isBlockedTile(nx, ny, opts)) return { tx: nx, ty: ny };
-      }
-    }
-  }
-  return { tx, ty };
+// ---- Binary-heap A* pathfinding ----
+const DIRS = [[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,Math.SQRT2],[1,-1,Math.SQRT2],[-1,1,Math.SQRT2],[-1,-1,Math.SQRT2]];
+function heuristic(x1,y1,x2,y2){const dx=Math.abs(x1-x2),dy=Math.abs(y1-y2);return Math.max(dx,dy)+(Math.SQRT2-1)*Math.min(dx,dy);}
+class MinHeap {
+  constructor(){this.a=[];}
+  push(v){const a=this.a;a.push(v);let i=a.length-1;while(i>0){const p=(i-1)>>1;if(a[p].f<=v.f)break;a[i]=a[p];i=p;}a[i]=v;}
+  pop(){const a=this.a;if(!a.length)return null;const root=a[0],last=a.pop();if(a.length){let i=0;while(true){const l=i*2+1,r=l+1;if(l>=a.length)break;const c=r<a.length&&a[r].f<a[l].f?r:l;if(a[c].f>=last.f)break;a[i]=a[c];i=c;}a[i]=last;}return root;}
+  get size(){return this.a.length;}
+}
+function nearestFreeTile(map,tx,ty,opts){
+  if(!map.isBlockedTile(tx,ty,opts))return {tx,ty};
+  const queue=[{x:tx,y:ty}],seen=new Uint8Array(MAP_W*MAP_H),idx=(x,y)=>y*MAP_W+x;
+  if(tx<1||ty<1||tx>=MAP_W-1||ty>=MAP_H-1)return null;seen[idx(tx,ty)]=1;
+  for(let h=0;h<queue.length;h++){const p=queue[h];if(Math.max(Math.abs(p.x-tx),Math.abs(p.y-ty))>8)continue;
+    for(const [dx,dy] of [[0,-1],[1,0],[0,1],[-1,0],[-1,-1],[1,-1],[-1,1],[1,1]]){const x=p.x+dx,y=p.y+dy;if(x<1||y<1||x>=MAP_W-1||y>=MAP_H-1)continue;const id=idx(x,y);if(seen[id])continue;seen[id]=1;if(!map.isBlockedTile(x,y,opts))return {tx:x,ty:y};queue.push({x,y});}}
+  return null;
+}
+export function findPath(map,sx,sy,gx,gy,opts){
+  const start=nearestFreeTile(map,Math.floor(sx/TILE),Math.floor(sy/TILE),opts),goal=nearestFreeTile(map,Math.floor(gx/TILE),Math.floor(gy/TILE),opts);
+  if(!start||!goal)return [];
+  const startI=start.ty*MAP_W+start.tx,goalI=goal.ty*MAP_W+goal.tx,total=MAP_W*MAP_H;
+  if(startI===goalI)return pathClear(map,sx,sy,gx,gy,opts)?[{x:gx,y:gy}]:[];
+  const g=new Float32Array(total);g.fill(Infinity);const parent=new Int32Array(total);parent.fill(-1);const closed=new Uint8Array(total),open=new MinHeap();
+  g[startI]=0;open.push({id:startI,x:start.tx,y:start.ty,f:heuristic(start.tx,start.ty,goal.tx,goal.ty)});
+  let found=false,guard=0;
+  while(open.size&&guard++<total*4){const cur=open.pop();if(closed[cur.id])continue;if(cur.id===goalI){found=true;break;}closed[cur.id]=1;
+    for(const [dx,dy,cost] of DIRS){const x=cur.x+dx,y=cur.y+dy;if(x<1||y<1||x>=MAP_W-1||y>=MAP_H-1||map.isBlockedTile(x,y,opts))continue;
+      if(dx&&dy&&(map.isBlockedTile(cur.x+dx,cur.y,opts)||map.isBlockedTile(cur.x,cur.y+dy,opts)))continue;
+      const id=y*MAP_W+x;if(closed[id])continue;const ng=g[cur.id]+cost;if(ng>=g[id])continue;g[id]=ng;parent[id]=cur.id;open.push({id,x,y,f:ng+heuristic(x,y,goal.tx,goal.ty)});}}
+  if(!found)return [];
+  const pts=[];let cur=goalI,safety=0;while(cur!==startI&&cur>=0&&safety++<total){const x=cur%MAP_W,y=(cur-x)/MAP_W;pts.push(tileCenter(x,y));cur=parent[cur];}if(cur!==startI)return [];pts.reverse();if(!pts.length)return [];
+  const last=pts[pts.length-1];if(pathClear(map,last.x,last.y,gx,gy,opts))pts[pts.length-1]={x:gx,y:gy};
+  const smooth=[];let ax=sx,ay=sy,i=0;while(i<pts.length){let far=i;for(let j=pts.length-1;j>i;j--){if(pathClear(map,ax,ay,pts[j].x,pts[j].y,opts)){far=j;break;}}smooth.push(pts[far]);ax=pts[far].x;ay=pts[far].y;i=far+1;}return smooth;
 }
 
-// Returns array of world-space points [{x,y}...] from start to goal (excluding start tile center if already there)
-export function findPath(map, sx, sy, gx, gy, opts) {
-  const start = nearestFreeTile(map, Math.floor(sx / TILE), Math.floor(sy / TILE), opts);
-  const goal = nearestFreeTile(map, Math.floor(gx / TILE), Math.floor(gy / TILE), opts);
-  const startI = start.ty * MAP_W + start.tx;
-  const goalI = goal.ty * MAP_W + goal.tx;
-  if (startI === goalI) return [{ x: gx, y: gy }];
-
-  gScore.fill(Infinity);
-  fScore.fill(Infinity);
-  cameFrom.fill(-1);
-  closed.fill(0);
-  inOpen.fill(0);
-  let openCount = 0;
-  gScore[startI] = 0;
-  fScore[startI] = heuristic(start.tx, start.ty, goal.tx, goal.ty);
-  open[openCount++] = startI;
-  inOpen[startI] = 1;
-
-  let found = false;
-  let guard = 0;
-  while (openCount > 0 && guard++ < 4000) {
-    // pick lowest fScore (linear scan is fine on this small grid)
-    let bestIdx = 0;
-    let bestF = fScore[open[0]];
-    for (let i = 1; i < openCount; i++) {
-      const f = fScore[open[i]];
-      if (f < bestF) {
-        bestF = f;
-        bestIdx = i;
-      }
-    }
-    const current = open[bestIdx];
-    open[bestIdx] = open[openCount - 1];
-    openCount--;
-    inOpen[current] = 0;
-    if (current === goalI) {
-      found = true;
-      break;
-    }
-    closed[current] = 1;
-    const cx = current % MAP_W;
-    const cy = (current - cx) / MAP_W;
-    for (let d = 0; d < 8; d++) {
-      const dir = DIRS[d];
-      const nx = cx + dir[0];
-      const ny = cy + dir[1];
-      if (nx < 0 || ny < 0 || nx >= MAP_W || ny >= MAP_H) continue;
-      if (map.isBlockedTile(nx, ny, opts)) continue;
-      if (dir[2] > 1) {
-        // prevent corner cutting
-        if (map.isBlockedTile(cx + dir[0], cy, opts) || map.isBlockedTile(cx, cy + dir[1], opts)) continue;
-      }
-      const ni = ny * MAP_W + nx;
-      if (closed[ni]) continue;
-      const tentative = gScore[current] + dir[2];
-      if (tentative < gScore[ni]) {
-        cameFrom[ni] = current;
-        gScore[ni] = tentative;
-        fScore[ni] = tentative + heuristic(nx, ny, goal.tx, goal.ty);
-        if (!inOpen[ni]) {
-          if (openCount < open.length) {
-            open[openCount++] = ni;
-            inOpen[ni] = 1;
-          }
-        }
-      }
-    }
-  }
-  if (!found) return [];
-
-  const tiles = [];
-  let cur = goalI;
-  let safety = 0;
-  while (cur !== -1 && cur !== startI && safety++ < 2000) {
-    tiles.push(cur);
-    cur = cameFrom[cur];
-  }
-  tiles.reverse();
-  const pts = tiles.map((i) => {
-    const tx = i % MAP_W;
-    const ty = (i - tx) / MAP_W;
-    return tileCenter(tx, ty);
-  });
-  if (pts.length > 0) pts[pts.length - 1] = { x: gx, y: gy };
-
-  // string-pull smoothing using LOS
-  const smoothed = [];
-  let anchorX = sx;
-  let anchorY = sy;
-  let i = 0;
-  while (i < pts.length) {
-    let far = i;
-    for (let j = Math.min(pts.length - 1, i + 10); j > i; j--) {
-      if (pathClear(map, anchorX, anchorY, pts[j].x, pts[j].y, opts)) {
-        far = j;
-        break;
-      }
-    }
-    smoothed.push(pts[far]);
-    anchorX = pts[far].x;
-    anchorY = pts[far].y;
-    i = far + 1;
-  }
-  return smoothed;
-}
-
-export function pathClear(map, x1, y1, x2, y2, opts) {
-  const dist = Math.hypot(x2 - x1, y2 - y1);
-  const steps = Math.ceil(dist / (TILE * 0.35));
-  if (steps === 0) return true;
-  const sx = (x2 - x1) / steps;
-  const sy = (y2 - y1) / steps;
-  const pad = 12;
-  let x = x1;
-  let y = y1;
-  for (let i = 0; i <= steps; i++) {
-    if (map.isSolidAt(x + pad, y, opts)) return false;
-    if (map.isSolidAt(x - pad, y, opts)) return false;
-    if (map.isSolidAt(x, y + pad, opts)) return false;
-    if (map.isSolidAt(x, y - pad, opts)) return false;
-    x += sx;
-    y += sy;
-  }
-  return true;
-}
-
-function heuristic(x1, y1, x2, y2) {
-  const dx = Math.abs(x1 - x2);
-  const dy = Math.abs(y1 - y2);
-  return dx + dy + (1.414 - 2) * Math.min(dx, dy);
+export function pathClear(map,x1,y1,x2,y2,opts){
+  const dx=x2-x1,dy=y2-y1,d=Math.hypot(dx,dy),steps=Math.max(1,Math.ceil(d/6)),r=opts?.radius||11;
+  const offsets=[[0,0],[r,0],[-r,0],[0,r],[0,-r],[r*.707,r*.707],[r*.707,-r*.707],[-r*.707,r*.707],[-r*.707,-r*.707]];
+  for(let i=0;i<=steps;i++){const x=x1+dx*i/steps,y=y1+dy*i/steps;for(const [ox,oy] of offsets)if(map.isSolidAt(x+ox,y+oy,opts))return false;}return true;
 }
 
 // Path follower: returns next waypoint and advances index when close
@@ -361,6 +235,8 @@ export function setPath(entity, map, x, y, opts) {
   entity.path = findPath(map, entity.x, entity.y, x, y, opts);
   entity.pathIndex = 0;
   entity.pathTarget = { x, y };
+  entity.pathFailed = !entity.path.length;
+  return entity.path.length > 0;
 }
 
 export function randomFloorNear(map, cx, cy, radiusTiles, opts) {
