@@ -114,6 +114,8 @@ export function createKiller(killerDef, spawn, mods, isPlayer) {
       hitDone: false,
     },
     abilityCooldown: 0,
+    sporeCharge: killerDef.id === "infector" ? 100 : 0,
+    sporeAiFiringUntil: 0,
     perkStacks: { save_best: 0 },
     abilityState: null, // { type, timer, dirX, dirY, hitSet }
     trapsLeft: killerDef.ai.trapCapacity || 0,
