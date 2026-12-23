@@ -1,6 +1,7 @@
 // AI killer state machines for The Stalker and The Trapper
 import { KILLERS, MAP_DEF, TILE, WORLD_W } from "../config";
 import { findPath, followPath, setPath, hasLOS, pathClear, tileCenter } from "../navigation";
+import { createMemorySystem, rememberEntity, recallEntity, scoreKillerTarget } from "./yukaTactics";
 import {
   dist,
   killerSight,
