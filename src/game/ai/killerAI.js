@@ -337,8 +337,12 @@ function act(game, k, dt, seen) {
       game.startLunge(k);
       return;
     }
-    if (k.type === "infector" && k.abilityCooldown <= 0 && visible && d > 105 && d < 330 && target.infection < 100 && hasLOS(game.map, k.x, k.y, target.x, target.y)) {
-      k.facing = Math.atan2(target.y - k.y, target.x - k.x);
+    if (k.type === "infector" && k.abilityCooldown <= 0 && visible && d > 90 && d < 330 && target.infection < 100 && hasLOS(game.map, k.x, k.y, target.x, target.y)) {
+      // Lead moving targets slightly so the narrow spore stream intersects their path.
+      const lead = 0.38;
+      const aimX = target.x + (target.vx || 0) * lead;
+      const aimY = target.y + (target.vy || 0) * lead;
+      k.facing = Math.atan2(aimY - k.y, aimX - k.x);
       game.shootSpores(k);
       return;
     }
