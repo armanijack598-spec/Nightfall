@@ -11,6 +11,10 @@ const [{ Game }, { Input }, { ALL_PERKS, ADDON_CATALOGUE, KILLER_ADDONS }, { get
 ]);
 const perkName = (id) => ALL_PERKS.find((item) => item.id === id)?.name || id;
 const addonName = (id) => [...ADDON_CATALOGUE, ...KILLER_ADDONS].find((item) => item.id === id)?.name || id;
+const mapGenerator = await vite.ssrLoadModule("/src/game/mapGenerator.js");
+const permanentMaps = mapGenerator.getPermanentMapCatalog();
+assert.equal(permanentMaps.length, 3, "Exactly three permanent base maps must be retained");
+assert.ok(permanentMaps.every((map) => map.score >= 80), "Every permanent map must pass the quality score threshold");
 const STEP = 1 / 30;
 const MATCHES = 20;
 const MAX_SECONDS = 360;
@@ -35,6 +39,13 @@ for (let i = 0; i < MATCHES; i++) {
   });
   assert.equal(game.survivors.length, 4, "Each match should create four Survivors");
   assert.ok(game.killer, "Each match should create a Killer");
+  assert.ok(permanentMaps.some((map) => map.id === game.layout.mapId), "Each match must use one of the three permanent maps");
+  assert.ok(game.layout.mapName, "Every permanent map must have a stable name");
+  assert.equal(game.layout.generators.length, 7, "Every base map must receive seven randomized generators");
+  assert.equal(game.layout.hooks.length, 9, "Every base map must receive nine randomized hooks");
+  assert.equal(game.layout.lockers.length, 4, "Every base map must receive four randomized lockers");
+  assert.equal(game.layout.removalStations.length, 4, "Every base map must receive four removal stations");
+  assert.equal(game.layout.gates.length, 2, "Every base map must receive two exit gates");
   assert.equal(game.generators.length, 7, "Each match should create seven generators");
   assert.ok(game.pallets.length >= 6, "Each match should create a playable pallet layout");
   assert.ok(game.windows.length >= 4, "Each match should create windows");
