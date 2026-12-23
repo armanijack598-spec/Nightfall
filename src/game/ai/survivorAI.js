@@ -295,20 +295,34 @@ function decide(game, s) {
       const others = game.survivors.filter(
         (o) => o.id !== s.id && o.repairTargetId === g.id && o.status !== "hooked" && o.status !== "downed" && o.status !== "carried"
       ).length;
-      if (others >= 2) sc *= 0.5;
+      // Spread the team across objectives: one helper is useful, a third
+      // survivor is usually better spent progressing another generator.
+      if (others === 1) sc *= 0.68;
+      else if (others >= 2) sc *= 0.32;
+      // Prefer a generator that is close to completion, but don't abandon
+      // a nearly-finished objective merely because another is slightly closer.
+      sc *= 1 + Math.max(0, Math.min(1, g.progress || 0)) * 0.55;
       return sc;
     };
     let current = gens.find((g) => g.id === ai.repairGenId);
     if (current && !danger && ai.action === "repair") {
-      ai.targetId = current.id;
-      ai.target = { type: "gen", id: current.id };
-      return;
+      // Keep committing to a safe generator, especially once meaningful
+      // progress has been invested, rather than constantly re-evaluating it.
+      const assignedElsewhere = game.survivors.filter(
+        (o) => o.id !== s.id && o.repairTargetId === current.id &&
+          o.status !== "hooked" && o.status !== "downed" && o.status !== "carried"
+      ).length;
+      if (assignedElsewhere < 2 || current.progress >= 0.72) {
+        ai.targetId = current.id;
+        ai.target = { type: "gen", id: current.id };
+        return;
+      }
     }
     let best = null;
     let bestScore = -1;
     for (const g of gens) {
       const d = dist(s.x, s.y, g.x, g.y);
-      let score = (p.repairWeight * 100) / (60 + d) + g.progress * 0.35;
+      let score = (p.repairWeight * 100) / (60 + d) + g.progress * 0.8;
       score *= safety(g);
       if (score > bestScore) {
         bestScore = score;
