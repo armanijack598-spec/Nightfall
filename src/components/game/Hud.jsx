@@ -1,19 +1,6 @@
 import React from "react";
 import { Pause, Bug, Zap, Timer, Crosshair, BookOpen } from "lucide-react";
 
-const STATUS_EFFECT_META = {
-  haste: { label: "Haste", tone: "good" },
-  endurance: { label: "Endurance", tone: "good" },
-  exposed: { label: "Exposed", tone: "bad" },
-  exhausted: { label: "Exhausted", tone: "bad" },
-  hindered: { label: "Hindered", tone: "bad" },
-  hemorrhage: { label: "Hemorrhage", tone: "bad" },
-  blindness: { label: "Blindness", tone: "bad" },
-  oblivious: { label: "Oblivious", tone: "bad" },
-  mangled: { label: "Mangled", tone: "bad" },
-  broken: { label: "Broken", tone: "bad" },
-};
-
 const STATUS_LABEL = {
   healthy: "Healthy",
   injured: "Injured",
@@ -135,7 +122,7 @@ export default function Hud({ snapshot, settings, onPause, onLoadout, onToggleDe
                     {s.removeProgress > 0 && <MiniBar value={s.removeProgress} className="bg-cyan-300" />}
                   </div>
                 )}
-                {!!s.statusEffects?.length && <div className="mt-1 flex flex-wrap gap-1">{s.statusEffects.map((effect) => { const meta = STATUS_EFFECT_META[String(effect.name || "").toLowerCase()] || { label: effect.name, tone: "neutral" }; const tone = meta.tone === "good" ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-200" : meta.tone === "bad" ? "border-rose-400/40 bg-rose-500/15 text-rose-200" : "border-slate-600/70 bg-slate-800/80 text-slate-300"; return <span key={effect.name} title={`${meta.label} · ${Math.ceil(effect.time)}s`} className={`rounded border px-1 py-px text-[7px] font-bold uppercase tracking-wide ${tone}`}>{meta.tone === "good" ? "＋ " : meta.tone === "bad" ? "− " : ""}{meta.label}</span>; })}</div>}
+                {!!s.statusEffects?.length && <div className="mt-1 flex flex-wrap gap-1.5">{s.statusEffects.map((effect) => <span key={effect.name} title={`${effect.name} · ${Math.ceil(effect.time)}s`} className="rounded border border-slate-600/70 bg-slate-800/80 px-1 py-px text-[7px] font-bold uppercase tracking-wide text-slate-300">{effect.name}</span>)}</div>}
                 {s.status === "downed" && (
                   <div className="mt-1">
                     <MiniBar value={(s.bleedout || 0) / 90} className="bg-red-400" />
