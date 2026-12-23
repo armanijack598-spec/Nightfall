@@ -66,6 +66,8 @@ export class Game {
       const pickIds = (items, count) => [...items].sort(() => Math.random() - 0.5).slice(0, count).map((item) => item.id);
       if (this.mode === "survivor") {
         if (!(config.perks || []).length) config.perks = pickIds(SURVIVOR_PERKS, 4);
+        // The recorded simulation survivor must exercise the defensive timing perk.
+        if (!config.perks.includes("dead_hard")) config.perks = ["dead_hard", ...config.perks.filter((id) => id !== "dead_hard").slice(0, 3)];
         if (!(config.addons || []).length) config.addons = pickIds(ADDON_CATALOGUE.filter((addon) => addon.implemented), 2);
       } else {
         if (!(config.perks || []).length) config.perks = pickIds(KILLER_PERKS, 4);
@@ -271,6 +273,7 @@ export class Game {
     // utility AI as the bots, so neither side is an idle human placeholder.
     if (this.config.simulationAI && this.playerSurvivor) {
       this.playerSurvivor.archetype = SURVIVOR_ARCHETYPES[1];
+      this.playerSurvivor.metaBuildType = "loop";
       this.playerSurvivor.perkIds = [...(this.config.perks || [])];
       this.playerSurvivor.addonIds = [...(this.config.addons || [])];
       this.playerSurvivor.mods = this.playerMods;
@@ -898,7 +901,7 @@ export class Game {
     const trackingHealing = killerMods.trackHealing && this.survivors.some((s) => s.selfHealing || s.healingTargetId);
     const failureHaste = this.time < (this.killer.perkHasteUntil || 0) ? (killerMods.skillFailSpeedBoost || 1) : 1;
     const chaseMultiplier = this.killer.ai?.state === "chase" ? (killerMods.chaseSpeed || 1) : 1;
-    this.killer.speed = this.killerDef.speed * (killerMods.moveSpeedMult || 1) * Math.min(1.8, killerPerkSpeed * (this.powerOn ? (killerMods.endgameSpeed || 1) : 1) * failureHaste * (trackingHealing ? 1.12 : 1) * chaseMultiplier) * (this.killer.attack.phase === "recover" ? 0.42 : 1) * (this.hasStatusEffect(this.killer, "hindered") ? 0.85 : 1) * (this.hasStatusEffect(this.killer, "haste") ? 1.2 : 1) * (this.killerType === "infector" && (this.killer.sporeWindup > 0 || this.sporeStream) ? 0.82 : 1);
+    this.killer.speed = this.killerDef.speed * (killerMods.moveSpeedMult || 1) * Math.min(1.8, killerPerkSpeed * (this.powerOn ? (killerMods.endgameSpeed || 1) : 1) * failureHaste * (trackingHealing ? 1.12 : 1) * chaseMultiplier) * (this.killer.attack.phase === "recover" ? 0.5 : 1) * (this.hasStatusEffect(this.killer, "hindered") ? 0.85 : 1) * (this.hasStatusEffect(this.killer, "haste") ? 1.2 : 1) * (this.killerType === "infector" && (this.killer.sporeWindup > 0 || this.sporeStream) ? 0.82 : 1);
     this.killerAuraRange = Math.max(killerMods.auraRange || 0, this.powerOn ? (killerMods.endgameAuraRange || 0) : 0) * (killerMods.auraRangeMult || 1) + (killerMods.auraRangeBonus || 0);
 
     for (const s of this.survivors) {
@@ -1848,7 +1851,7 @@ export class Game {
         }
         atk.phase = "recover";
         const antiTunnelDelay = hitTarget && this.time < (hitTarget.recentlyUnhookedUntil || 0) ? 0.9 : 0;
-        atk.timer = this.cheats.noCooldowns ? 0.08 : this.killerDef.attackCooldown * (mods.attackCooldown || 1) + antiTunnelDelay + (hit ? 0 : this.killerDef.attackMissSlow);
+        atk.timer = this.cheats.noCooldowns ? 0.08 : Math.max(hit ? 2.7 : 0, this.killerDef.attackCooldown * (mods.attackCooldown || 1)) + antiTunnelDelay + (hit ? 0 : this.killerDef.attackMissSlow);
         atk.cooldown = atk.timer;
       }
     } else if (atk.phase === "recover") {
