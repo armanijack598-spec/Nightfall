@@ -12,6 +12,7 @@ const MATCHES = 20;
 const MAX_SECONDS = 360;
 const killerTypes = ["stalker", "trapper", "infector"];
 const results = [];
+const replays = [];
 const audio = new Proxy({}, { get: (_target, key) => key === "ctx" || key === "ambientNodes" ? null : () => {} });
 const input = new Input();
 
@@ -35,10 +36,30 @@ for (let i = 0; i < MATCHES; i++) {
   assert.ok(game.windows.length >= 4, "Each match should create windows");
 
   let steps = 0;
+  let nextCapture = 0;
+  const frames = [];
+  const events = [];
+  let seenMessages = 0;
   const maxSteps = Math.ceil(MAX_SECONDS / STEP);
   while (!game.ended && steps < maxSteps) {
     game.update(STEP);
     steps++;
+    if (game.time >= nextCapture || game.ended) {
+      frames.push({
+        t: Number(game.time.toFixed(2)),
+        killer: { x: game.killer.x, y: game.killer.y, facing: game.killer.facing, status: game.killer.status, carryingId: game.killer.carryingId },
+        survivors: game.survivors.map((s) => ({ id: s.id, name: s.name, x: s.x, y: s.y, facing: s.facing, status: s.status, infection: Math.round(s.infection || 0), hookStage: s.hookStage || 0, inLocker: !!s.inLockerId })),
+        generators: game.generators.map((g) => ({ id: g.id, progress: Math.round(g.progress * 10) / 10, repaired: !!g.repaired })),
+        pallets: game.pallets.map((p) => ({ id: p.id, state: p.state })),
+        gates: game.gates.map((g) => ({ id: g.id, progress: Math.round(g.progress * 10) / 10, open: !!g.open })),
+        gensDone: game.gensDone,
+      });
+      nextCapture = game.time + 0.5;
+    }
+    while (seenMessages < game.messages.length) {
+      const message = game.messages[seenMessages++];
+      events.push({ t: Number((message.t || game.time).toFixed(2)), text: message.text || message.message || String(message) });
+    }
   }
 
   const result = game.result;
@@ -56,6 +77,12 @@ for (let i = 0; i < MATCHES; i++) {
     runtimeMs: Math.round(performance.now() - started),
   };
   results.push(row);
+  replays.push({
+    match: i + 1, mode, killer: killerType,
+    result: row,
+    map: { width: game.map.width, height: game.map.height, grid: Array.from(game.map.grid), layout: game.layout },
+    frames, events,
+  });
   game.destroy();
   console.log(JSON.stringify(row));
 }
@@ -81,6 +108,7 @@ const csv = [
   ...results.map((row) => csvColumns.map(([key]) => csvCell(row[key])).join(",")),
 ].join("\n") + "\n";
 await writeFile(`${reportDir}/nightfall-match-metrics.csv`, csv);
+await writeFile(`${reportDir}/nightfall-match-replays.json`, JSON.stringify({ format: "nightfall-replay-v1", generatedAt: new Date().toISOString(), captureIntervalSeconds: 0.5, matches: replays }));
 await writeFile(`${reportDir}/nightfall-match-metrics.json`, JSON.stringify({
   generatedAt: new Date().toISOString(),
   matchesSimulated: MATCHES,
