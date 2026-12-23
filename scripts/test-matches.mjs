@@ -15,6 +15,14 @@ const mapGenerator = await vite.ssrLoadModule("/src/game/mapGenerator.js");
 const permanentMaps = mapGenerator.getPermanentMapCatalog();
 assert.equal(permanentMaps.length, 3, "Exactly three permanent base maps must be retained");
 assert.ok(permanentMaps.every((map) => map.score >= 80), "Every permanent map must pass the quality score threshold");
+assert.ok(permanentMaps.every((map) =>
+  map.metrics?.spawnConnectivity &&
+  map.metrics?.loopVariety === 4 &&
+  map.metrics?.objectiveSectorCoverage >= 5 &&
+  map.metrics?.loopSectorCoverage >= 5 &&
+  map.metrics?.averageGeneratorPathDistance > 0 &&
+  map.metrics?.cycleRank > 0
+), "Permanent maps must pass asymmetrical topology, route-choice, and objective-distribution checks");
 const STEP = 1 / 30;
 const MATCHES = 20;
 const MAX_SECONDS = 360;
@@ -41,6 +49,8 @@ for (let i = 0; i < MATCHES; i++) {
   assert.ok(game.killer, "Each match should create a Killer");
   assert.ok(permanentMaps.some((map) => map.id === game.layout.mapId), "Each match must use one of the three permanent maps");
   assert.ok(game.layout.mapName, "Every permanent map must have a stable name");
+  assert.ok(game.layout.mapMetrics?.objectiveSectorCoverage >= 5, "Objectives must span at least five map sectors");
+  assert.ok(game.layout.mapMetrics?.loopSectorCoverage >= 5, "Chase loops must span at least five map sectors");
   assert.equal(game.layout.generators.length, 7, "Every base map must receive seven randomized generators");
   assert.equal(game.layout.hooks.length, 9, "Every base map must receive nine randomized hooks");
   assert.equal(game.layout.lockers.length, 4, "Every base map must receive four randomized lockers");
