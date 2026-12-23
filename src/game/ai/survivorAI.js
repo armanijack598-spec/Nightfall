@@ -13,10 +13,16 @@ import {
 
 const TAU = Math.PI * 2;
 
+const DBD_UNITS_PER_METER = 28;
+const DBD_CHASE_END_DISTANCE = 18 * DBD_UNITS_PER_METER;
+const DBD_LOST_SIGHT_SECONDS = 8;
 function freshKnown(game, s) {
   const kk = s.ai.knownKiller;
   if (!kk) return null;
-  if (game.time - kk.t > 3.4) return null;
+  const age = game.time - kk.t;
+  if (age > DBD_LOST_SIGHT_SECONDS) return null;
+  const killer = game.killer;
+  if (killer && dist(s.x, s.y, killer.x, killer.y) > DBD_CHASE_END_DISTANCE) return null;
   return kk;
 }
 
@@ -183,7 +189,10 @@ function decide(game, s) {
   if (hooked.length > 0) {
     hooked.sort((a, b) => a.hookTimer - b.hookTimer);
     for (const h of hooked) {
-      const dangerAt = kk && dist(kk.x, kk.y, h.x, h.y) < 230;
+      const killerToHook = kk ? dist(kk.x, kk.y, h.x, h.y) : Infinity;
+      const dangerAt = killerToHook < 230;
+      const urgentHook = h.hookTimer < 9 || h.hookStage >= 2;
+      const rescueRisk = dangerAt && (s.status === "injured" || killerToHook < 145) && !urgentHook;
       const otherAssigned = game.survivors.some(
         (o) =>
           o.id !== s.id &&
@@ -196,8 +205,10 @@ function decide(game, s) {
       if (otherAssigned) continue;
       let score = p.rescuePriority * 70;
       if (s.status === "injured") score -= 16;
-      if (dangerAt) score -= p.id === "aggressive" ? 18 : 52;
+      if (dangerAt) score -= p.id === "aggressive" ? 30 : 62;
+      if (rescueRisk) score -= 48;
       if (h.hookTimer < 13) score += 28;
+      if (urgentHook && !rescueRisk) score += 18;
       if (p.id === "team") score += 12;
       if (score > 36) {
         ai.action = "rescue";
@@ -619,7 +630,9 @@ function executeFlee(game, s, dt, opts) {
     const palletDown = game.pallets.find((pl) => {
       if (pl.state !== "down" || time < pl.cooldownUntil) return false;
       if (dist(s.x, s.y, pl.x, pl.y) > 50) return false;
-      const sameSide = (s.y - pl.y) * (kk.y - pl.y) > 0;
+      const sameSide = pl.dir === "h"
+        ? (s.y - pl.y) * (kk.y - pl.y) > 0
+        : (s.x - pl.x) * (kk.x - pl.x) > 0;
       return sameSide && kd < 120;
     });
     if (palletDown && kd < 110) {
@@ -627,7 +640,9 @@ function executeFlee(game, s, dt, opts) {
     }
     const win = game.windows.find((w) => {
       if (dist(s.x, s.y, w.x, w.y) > 48) return false;
-      const sameSide = (s.x - w.x) * (kk.x - w.x) > 0;
+      const sameSide = w.axis === "v"
+        ? (s.y - w.y) * (kk.y - w.y) > 0
+        : (s.x - w.x) * (kk.x - w.x) > 0;
       return sameSide && kd < 150;
     });
     if (win && kd < 130) {
@@ -639,10 +654,13 @@ function executeFlee(game, s, dt, opts) {
   if (kk) {
     const kd = dist(s.x, s.y, kk.x, kk.y);
     const anchors = [
-      ...(killer.carryingId ? [] : game.pallets.filter((pl) => pl.state !== "broken").map((pl) => ({ x: pl.x, y: pl.y }))),
-      ...game.windows.map((w) => ({ x: w.x, y: w.y })),
-    ].filter((a) => dist(s.x, s.y, a.x, a.y) < 155);
-    anchors.sort((a, b) => dist(s.x, s.y, a.x, a.y) - dist(s.x, s.y, b.x, b.y));
+      ...(killer.carryingId ? [] : game.pallets.filter((pl) => pl.state !== "broken").map((pl) => ({ x: pl.x, y: pl.y, kind: "pallet" }))),
+      ...game.windows.map((w) => ({ x: w.x, y: w.y, kind: "window" })),
+    ].filter((a) => dist(s.x, s.y, a.x, a.y) < 175 && pathClear(game.map, s.x, s.y, a.x, a.y, opts));
+    anchors.sort((a, b) => {
+      const score = (anchor) => dist(anchor.x, anchor.y, kk.x, kk.y) - dist(s.x, s.y, anchor.x, anchor.y) * 0.65 + (anchor.kind === "window" ? 12 : 0);
+      return score(b) - score(a);
+    });
     const anchor = anchors[0];
     if (anchor && kd < 235) {
       if (!ai.loopAnchor || dist(ai.loopAnchor.x, ai.loopAnchor.y, anchor.x, anchor.y) > 24 || time >= (ai.loopUntil || 0)) {
