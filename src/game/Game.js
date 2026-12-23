@@ -969,6 +969,7 @@ export class Game {
       if (this.time < (s.hasteUntil || 0)) speed *= s.hasteMult || 1;
       if (this.playerMods.chaseHaste > 0 && running && !this.hasStatusEffect(s, "exhausted") && (s.status === "healthy" || s.status === "injured") && this.mode === "survivor" && this.time >= (s.chasePerkReadyAt || 0) && !s.chasePerkTriggered && I.dist(s.x, s.y, this.killer.x, this.killer.y) < 300) {
         s.hasteUntil = this.time + this.playerMods.chaseHasteTime;
+        this.applyStatusEffect(s, "haste", this.playerMods.chaseHasteTime);
         this.applyStatusEffect(s, "exhausted", 40);
         s.hasteMult = this.playerMods.chaseHaste;
         s.chasePerkReadyAt = this.time + this.playerMods.chaseCooldown;
@@ -1630,6 +1631,7 @@ export class Game {
               this.playerSurvivor.status = this.playerSurvivor.status === "downed" ? "injured" : "healthy";
               this.playerSurvivor.recoverProgress = 0;
               this.playerSurvivor.hasteUntil = this.time + this.playerMods.endgameHasteTime;
+              this.applyStatusEffect(this.playerSurvivor, "haste", this.playerMods.endgameHasteTime);
               this.playerSurvivor.hasteMult = this.playerMods.endgameHaste;
               this.pushMessage("Adrenaline Rush activated!");
             }
