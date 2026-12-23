@@ -53,6 +53,7 @@ assert.ok(game.includes("allowedSides.includes(entity.kind)") && game.includes("
 assert.ok(perks.includes("addon.implemented = !!addonEffects[addon.id]") && perks.includes('"attackCooldown", "attackWindupMult", "moveSpeedMult"'), "Killer add-on implementation flags and advertised modifiers must be wired");
 assert.match(perks, /function annotateSideFlags\(item, owner\)/, "Every perk and add-on must receive side-benefit metadata");
 assert.match(perks, /item\.effectFlags = effectFlags/, "Each individual effect condition must receive a side flag");
+assert.match(perks, /intendedFor: owner, beneficialTo: \[\], harmfulTo: \[\]/, "Unsupported catalogue-only conditions must be explicitly flagged as inactive");
 assert.match(perks, /item\.similarPerksOrAddons =/, "Exact/near duplicate effect groups must be surfaced for review");
 assert.match(perks, /gauze: \{ selfHealSpeed: 1\.25 \}/, "Gauze must be distinct from Clean Cloth");
 assert.match(perks, /lucky_coin: \{ avoidHitChance: 0\.2 \}/, "Lucky Coin must be distinct from Styptic");
