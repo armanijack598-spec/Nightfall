@@ -561,6 +561,7 @@ export class Game {
       hitSet: new Set(),
     };
     k.abilityCooldown = ab.cooldown * (k.mods?.abilityCooldownMult || 1);
+    k.stats.powerUses = (k.stats.powerUses || 0) + 1;
     this.audio.attackWhoosh();
   }
 
@@ -581,6 +582,7 @@ export class Game {
   // AI Infector uses the same sustained stream for a short controlled burst.
   shootSpores(k) {
     if (!k || k.abilityCooldown > 0 || (k.sporeCharge || 0) <= 0) return;
+    if ((k.sporeAiFiringUntil || 0) <= this.time) k.stats.powerUses = (k.stats.powerUses || 0) + 1;
     k.sporeAiFiringUntil = this.time + 0.7;
   }
 
@@ -699,6 +701,7 @@ export class Game {
     }
     this.traps.push(trap);
     k.stats.trapsPlaced++;
+    k.stats.powerUses = (k.stats.powerUses || 0) + 1;
     k.abilityCooldown = ab.cooldown * (k.mods?.abilityCooldownMult || 1);
     this.audio.tone(240, 0.12, "triangle", 0.16);
     this.pushMessage(`${k.isPlayer ? "You" : k.name} placed a trap`);
