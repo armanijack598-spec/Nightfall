@@ -53,7 +53,7 @@ function effectTone(line, role = "survivor") {
   // Judge the direction of the stat change, not just words such as
   // "increased" or "reduced". Lower cooldowns are beneficial; lower
   // range/distance is harmful. This applies to both roles.
-  const change = text.match(/\\b(increased?|raises?|raised|boosted|boosts?|gains?|gained|reduced?|decreased?|lowers?|lowered|shortened?|shortens?|lengthened?|lengthens?)\\b/);
+  const change = text.match(/\b(increased?|raises?|raised|boosted|boosts?|gains?|gained|reduced?|decreased?|lowers?|lowered|shortened?|shortens?|lengthened?|lengthens?)\b/);
   const metric = /cooldown|recharge time|recovery time|wind-?up|windup|action time|placement time/.test(text);
   const reachMetric = /distance|range|reach|radius|detection|detection radius|clue radius/.test(text);
   const speedMetric = /speed|movement|vault|repair|healing|attack recovery|break speed/.test(text);
@@ -89,8 +89,8 @@ function EffectLines({ description, role = "survivor" }) {
   // Descriptions already use one bullet per effect. Preserve those
   // boundaries instead of classifying a whole trade-off as one sentence.
   const lines = String(description || "No description is available for this entry.")
-    .split(/\\r?\\n|;\\s*/)
-    .map((line) => line.replace(/^\\s*[•·-]\\s*/, "").trim())
+    .split(/\r?\n|;\s*/)
+    .map((line) => line.replace(/^\s*[•·-]\s*/, "").trim())
     .filter(Boolean);
 
   return <div className="space-y-2">{lines.map((line, index) => {
@@ -332,7 +332,7 @@ export default function MenuScreen({ config, setConfig, onStart, onTutorial, onS
                   <button
                     key={perk.id}
                     onClick={() => handleItemClick(() => togglePerk(perk.id))}
-                    onContextMenu={(e) => { e.preventDefault(); clearTimeout(longPressTimer.current); setDetail({ ...perk, kind: "perk" }); }}
+                    onContextMenu={(e) => { e.preventDefault(); clearTimeout(longPressTimer.current); setDetail({ ...perk, kind: "perk", role: perk.role || config.mode }); }}
                     onPointerDown={(e) => { if (e.button === 0) beginLongPress(perk, "perk"); }}
                     onPointerUp={endLongPress}
                     onPointerCancel={endLongPress}
