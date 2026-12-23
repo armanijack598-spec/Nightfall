@@ -245,6 +245,7 @@ export function updateVault(game, entity, dt) {
       if (mods.postVaultHaste > 0 && game.time >= (entity.postVaultReadyAt || 0)) {
         entity.hasteUntil = game.time + (mods.postVaultHasteTime || 2);
         entity.hasteMult = mods.postVaultHaste;
+        game.applyStatusEffect?.(entity, "haste", mods.postVaultHasteTime || 2);
         entity.postVaultReadyAt = game.time + (mods.postVaultCooldown || 0);
       }
       if (v.type === "pallet") {
@@ -444,6 +445,7 @@ export function rescueSurvivor(game, s, target) {
     for (const actor of [s, target]) {
       actor.hasteUntil = Math.max(actor.hasteUntil || 0, hasteUntil);
       actor.hasteMult = Math.max(actor.hasteMult || 1, rescuerMods.rescueHaste);
+      game.applyStatusEffect?.(actor, "haste", rescuerMods.rescueHasteTime || 4);
     }
   }
   game.audio.escape();
@@ -464,8 +466,6 @@ export function applyHit(game, k, s) {
     return false;
   }
   k.stats.hits++;
-  game.applyStatusEffect?.(s, "mangled", 28);
-  game.applyStatusEffect?.(s, "hemorrhage", 22);
   game.audio.hit();
   game.spawnBurst(s.x, s.y, "#ef4444", 8);
   if ((k.mods?.resetGenOnHit || k.mods?.genHitPenalty > 0) && s.repairTargetId) {
