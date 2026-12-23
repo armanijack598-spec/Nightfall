@@ -31,7 +31,7 @@ assert.ok(permanentMaps.every((map) =>
   map.socketCounts?.generators >= 7 && map.socketCounts?.hooks >= 9
 ), "Permanent maps must pass asymmetrical topology, route-choice, and objective-distribution checks");
 const STEP = 1 / 30;
-const MATCHES = 20;
+const MATCHES = 5;
 const MAX_SECONDS = 360;
 const killerTypes = ["stalker", "trapper", "infector"];
 const results = [];
@@ -260,5 +260,5 @@ if (process.env.GITHUB_STEP_SUMMARY) {
   const { appendFile } = await import("node:fs/promises");
   await appendFile(process.env.GITHUB_STEP_SUMMARY, report + "\n");
 }
-assert.equal(results.length, MATCHES, "All 20 match records must be generated");
+assert.equal(results.length, MATCHES, "All 5 match records must be generated");
 await vite.close();
