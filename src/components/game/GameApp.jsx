@@ -334,16 +334,12 @@ export default function GameApp() {
             className="absolute inset-0 block h-full w-full touch-none select-none"
             style={{ touchAction: "none" }}
           />
-          {(gameLoading || gameError) && (
-            <div className="absolute inset-0 z-[80] flex items-center justify-center bg-slate-950 p-6 text-center">
-              <div className="max-w-sm rounded-2xl border border-slate-700 bg-slate-900/95 p-6 shadow-2xl">
-                <p className="text-xs font-black uppercase tracking-[0.25em] text-amber-300">
-                  {gameError ? "Match could not start" : "Preparing the arena"}
-                </p>
-                <p className="mt-3 text-sm leading-relaxed text-slate-300">
-                  {gameError || "Building and validating the map. This can take a moment on mobile devices."}
-                </p>
-                {gameError && <button onClick={quitToMenu} className="mt-5 rounded-lg border border-slate-600 px-4 py-2 text-xs font-bold">Return to menu</button>}
+          {gameError && (
+            <div className="absolute inset-0 z-[80] flex items-center justify-center bg-slate-950/90 p-6 text-center">
+              <div className="max-w-sm rounded-2xl border border-red-500/40 bg-slate-900/95 p-6 shadow-2xl">
+                <p className="text-xs font-black uppercase tracking-[0.25em] text-red-300">Match could not start</p>
+                <p className="mt-3 text-sm leading-relaxed text-slate-300">{gameError}</p>
+                <button onClick={quitToMenu} className="mt-5 rounded-lg border border-slate-600 px-4 py-2 text-xs font-bold">Return to menu</button>
               </div>
             </div>
           )}
