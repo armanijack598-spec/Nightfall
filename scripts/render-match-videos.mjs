@@ -40,7 +40,7 @@ function worldPoint(x, y) {
   return { x: Math.round((x / TILE) * TILE_PX), y: Math.round((y / TILE) * TILE_PX) };
 }
 function drawFrame(replay, frame, previous, progress, timestamp) {
-  const buf = Buffer.alloc(WIDTH * HEIGHT);
+  const buf = Buffer.alloc(WIDTH * HEIGHT * 3);
   for (let i = 0; i < buf.length; i += 3) { buf[i] = 10; buf[i + 1] = 14; buf[i + 2] = 23; }
   const map = replay.map || {};
   const grid = map.grid || [];
@@ -124,7 +124,7 @@ async function renderOne(file) {
     const a = frames[index], b = frames[Math.min(index + 1, frames.length - 1)];
     const span = Math.max(0.001, b.t - a.t);
     const p = clamp((t - a.t) / span, 0, 1);
-    const frame = drawFrame(replay, b.t <= t ? b : a, a, p, t);
+    const frame = drawFrame(replay, b, a, p, t);
     if (!ff.stdin.write(frame)) await new Promise((resolve) => ff.stdin.once("drain", resolve));
   }
   ff.stdin.end();
