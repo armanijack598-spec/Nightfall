@@ -338,9 +338,75 @@ const CANDIDATE_SEEDS = [
 const REQUIRED_LOOPS = ["long_wall", "L", "U", "jungle_gym"];
 let permanentMapCache = null;
 
+function analyzeWalkableGraph(map, reachable) {
+  const nodes = [...reachable].map((id) => {
+    const [x, y] = id.split(",").map(Number);
+    return { x, y, id };
+  });
+  let edges = 0, deadEnds = 0, junctions = 0;
+  const degree = new Map();
+  for (const node of nodes) {
+    const neighbors = [[1,0],[-1,0],[0,1],[0,-1]]
+      .filter(([dx,dy]) => reachable.has(key(node.x + dx, node.y + dy)));
+    degree.set(node.id, neighbors.length);
+    edges += neighbors.length;
+    if (neighbors.length <= 1) deadEnds++;
+    if (neighbors.length >= 3) junctions++;
+  }
+  // Count independent cycles in the reachable movement graph. This is a
+  // useful proxy for route choice, not a claim that every cycle is a safe loop.
+  const cycleRank = Math.max(0, Math.round(edges / 2) - nodes.length + 1);
+  return {
+    nodes, degree, cycleRank,
+    deadEndRatio: nodes.length ? deadEnds / nodes.length : 1,
+    junctionRatio: nodes.length ? junctions / nodes.length : 0,
+  };
+}
+
+function shortestPathDistances(start, graph) {
+  const distances = new Map([[key(start.x, start.y), 0]]);
+  const queue = [start];
+  for (let head = 0; head < queue.length; head++) {
+    const point = queue[head];
+    const nextDistance = distances.get(key(point.x, point.y)) + 1;
+    for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const id = key(point.x + dx, point.y + dy);
+      if (!graph.has(id) || distances.has(id)) continue;
+      distances.set(id, nextDistance);
+      queue.push({ x: point.x + dx, y: point.y + dy });
+    }
+  }
+  return distances;
+}
+
+function averagePairDistance(points, graph) {
+  if (points.length < 2) return 0;
+  let total = 0, pairs = 0;
+  for (let i = 0; i < points.length; i++) {
+    const distances = shortestPathDistances(points[i], graph);
+    for (let j = i + 1; j < points.length; j++) {
+      const value = distances.get(key(points[j].x, points[j].y));
+      if (Number.isFinite(value)) { total += value; pairs++; }
+    }
+  }
+  return pairs ? total / pairs : 0;
+}
+
+function sectorCoverage(points) {
+  const sectors = new Set();
+  for (const point of points) {
+    const col = Math.min(2, Math.max(0, Math.floor(point.x / MAP_W * 3)));
+    const row = Math.min(2, Math.max(0, Math.floor(point.y / MAP_H * 3)));
+    sectors.add(row * 3 + col);
+  }
+  return sectors.size;
+}
+
 function scoreArenaCandidate(layout) {
   const geometry = buildMap({ ...layout, windows: [], gates: [], crates: [] });
   const reachable = getSpawnReachableTiles(geometry, layout);
+  const graph = new Set(reachable);
+  const topology = analyzeWalkableGraph(geometry, reachable);
   let floorCount = 0;
   for (let y = 1; y < MAP_H - 1; y++) {
     for (let x = 1; x < MAP_W - 1; x++) if (geometry.tileAt(x, y) === 0) floorCount++;
@@ -351,25 +417,53 @@ function scoreArenaCandidate(layout) {
   const loopFamilies = new Set(layout.loopTiles.map((loop) => loop.type));
   const loopVariety = REQUIRED_LOOPS.filter((name) => loopFamilies.has(name)).length;
   const loopCount = layout.loopTiles.length;
+  const genDistances = averagePairDistance(layout.generatorSpots || layout.generators || [], graph);
+  const spawnGenDistances = layout.survivorSpawns.map((spawn) =>
+    averagePairDistance([spawn, ...(layout.generatorSpots || layout.generators || [])], graph)
+  );
+  const objectiveSpread = sectorCoverage(layout.generatorSpots || layout.generators || []);
+  const loopSpread = sectorCoverage(layout.loopTiles.map((loop) => ({
+    x: loop.x + loop.w / 2, y: loop.y + loop.h / 2,
+  })));
+  const routeOptionScore = Math.min(1,
+    ((layout.palletSpots?.length || 0) + (layout.windowSpots?.length || 0) * 1.25) / 24
+  );
+  const patrolDistanceScore = Math.max(0, 1 - Math.abs(genDistances - 24) / 42);
+  const topologyScore = Math.min(1, topology.cycleRank / 150);
+  const deadEndPenalty = Math.max(0, topology.deadEndRatio - 0.16);
+  const sectorScore = (objectiveSpread / 9) * 0.6 + (loopSpread / 9) * 0.4;
+  const spawnTravelScore = spawnGenDistances.length
+    ? Math.min(1, spawnGenDistances.reduce((a, b) => a + b, 0) / spawnGenDistances.length / 34)
+    : 0;
   const score = Math.round(
-    (loopVariety / 4) * 25 +
-    (spawnConnectivity ? 20 : 0) +
-    Math.min(1, reachableRatio / 0.62) * 15 +
-    Math.min(1, loopCount / 18) * 8 +
-    Math.min(1, (layout.palletSpots?.length || 0) / 12) * 8 +
-    Math.min(1, (layout.windowSpots?.length || 0) / 8) * 8 +
-    Math.min(1, (layout.generatorSpots?.length || 0) / 7) * 5 +
-    Math.min(1, (layout.hookSpots?.length || 0) / 9) * 5 +
-    (layout.spawnConnectivity ? 6 : 0)
+    (loopVariety / 4) * 18 +
+    (spawnConnectivity ? 12 : 0) +
+    Math.min(1, reachableRatio / 0.62) * 8 +
+    Math.min(1, loopCount / 18) * 5 +
+    routeOptionScore * 14 +
+    topologyScore * 10 +
+    patrolDistanceScore * 9 +
+    sectorScore * 10 +
+    spawnTravelScore * 6 +
+    Math.min(1, (layout.generatorSpots?.length || 0) / 7) * 3 +
+    Math.min(1, (layout.hookSpots?.length || 0) / 9) * 2 -
+    deadEndPenalty * 10
   );
   return {
-    score,
+    score: Math.max(0, Math.min(100, score)),
     metrics: {
       loopVariety, loopCount, reachableRatio: Number(reachableRatio.toFixed(3)),
       spawnConnectivity, palletSpots: layout.palletSpots?.length || 0,
       windowSpots: layout.windowSpots?.length || 0,
       generatorSpots: layout.generatorSpots?.length || 0,
       hookSpots: layout.hookSpots?.length || 0,
+      graphNodes: topology.nodes.length,
+      cycleRank: topology.cycleRank,
+      deadEndRatio: Number(topology.deadEndRatio.toFixed(3)),
+      junctionRatio: Number(topology.junctionRatio.toFixed(3)),
+      objectiveSectorCoverage: objectiveSpread,
+      loopSectorCoverage: loopSpread,
+      averageGeneratorPathDistance: Number(genDistances.toFixed(1)),
     },
   };
 }
