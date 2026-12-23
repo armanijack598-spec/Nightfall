@@ -236,6 +236,7 @@ export default function Hud({ snapshot, settings, onPause, onLoadout, onToggleDe
               </div>
             )}
             {player.killerType === "infector" && <div className="mt-1 text-[9px] font-semibold text-lime-300">{player.sporeRecharging ? "Spore tank recharging." : "Hold Spore and drag to aim. Hooks are separate."}</div>}
+            {player.killerType === "infector" && player.corruptPurgeRemaining > 0 && <div className="mt-1 rounded border border-rose-400/40 bg-rose-950/50 px-1.5 py-1 text-[9px] font-black uppercase tracking-wider text-rose-200">Corrupt Purge · {Math.ceil(player.corruptPurgeRemaining)}s · hits injure / down</div>}
             {player.dormantTimer > 0 && <div className="mt-1 text-[9px] font-semibold text-lime-200">Dormant {player.dormantTimer.toFixed(0)}s</div>}
             {player.stunTimer > 0 && (
               <div className="mt-1 text-[9px] font-semibold text-amber-300">
