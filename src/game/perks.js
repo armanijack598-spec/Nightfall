@@ -352,9 +352,9 @@ export const ADDON_CATALOGUE = sourceCatalogue.ADDONS.map((addon) => ({
     clean_cloth: "Your self-healing speed is increased by 15%.",
     rusted_key: "The first Generator you repair starts with 25% progress.",
     map_fragment: "The Auras of Pallets and Hooks are revealed. The nearest unfinished Generator is highlighted.",
-    styptic: "This Add-on's effect is not currently active in gameplay.",
-    gauze: "This Add-on's effect is not currently active in gameplay.",
-    syringe: "This Add-on's effect is not currently active in gameplay.",
+    styptic: "Gain a 15% chance to avoid a hit.",
+    gauze: "Your self-healing speed is increased by 15%.",
+    syringe: "Your self-healing speed is increased by 50%.",
     spring_insert: "Sprint Burst's cooldown is reduced by 3 seconds.",
     worn_leather: "Your movement speed is increased by 10%.",
     lucky_coin: "Gain a 15% chance to avoid a hit.",
@@ -365,7 +365,7 @@ export const ADDON_CATALOGUE = sourceCatalogue.ADDONS.map((addon) => ({
     broken_compass: "The Killer's Aura is revealed to you within 400 units.",
     stress_pill: "Your recovery speed while in the Dying State is increased by 15%."
   })[addon.id] || "This Add-on's effect is not currently active in gameplay.",
-  implemented: !["styptic", "gauze", "syringe"].includes(addon.id),
+  implemented: true,
   source: "uploaded_catalogue",
 }));;
 ADDON_CATALOGUE.push(
