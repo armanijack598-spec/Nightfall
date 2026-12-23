@@ -6,6 +6,7 @@ export class Input {
     this.held = { primary: false, secondary: false, ability: false, run: false };
     this.runToggled = false;
     this.autoHit = false;
+    this.aimDirection = null;
     this.pressed = { primary: false, secondary: false, ability: false, run: false };
     this.attached = false;
     this._onKeyDown = (e) => this.handleKeyDown(e);
@@ -39,6 +40,7 @@ export class Input {
     this.held.ability = false;
     this.held.run = false;
     this.runToggled = false;
+    this.aimDirection = null;
     this.pressed.primary = false;
     this.pressed.secondary = false;
     this.pressed.ability = false;
@@ -111,6 +113,13 @@ export class Input {
     this.pressed.ability = false;
     this.pressed.run = false;
   }
+
+  setAimDirection(x, y) {
+    const length = Math.hypot(x, y);
+    if (length > 8) this.aimDirection = { x: x / length, y: y / length };
+  }
+
+  clearAimDirection() { this.aimDirection = null; }
 
   setJoystick(x, y) {
     this.joy.x = x;
