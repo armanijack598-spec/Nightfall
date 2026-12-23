@@ -232,7 +232,13 @@ export class Game {
         s.metaBuildType = metaBuild?.type || null;
         s.perkIds = metaBuild ? metaBuild.perks.filter((id) => SURVIVOR_PERKS.some((perk) => perk.id === id)) : shuffled.slice(0, 4).map((perk) => perk.id);
 
-        s.mods = computeModifiers(s.perkIds);
+        // AI Survivors bring two random, gameplay-supported add-ons into every Trial.
+        const usableAddons = ADDON_CATALOGUE.filter((addon) => addon.implemented);
+        s.addonIds = usableAddons
+          .sort(() => Math.random() - 0.5)
+          .slice(0, 2)
+          .map((addon) => addon.id);
+        s.mods = computeModifiers(s.perkIds, s.addonIds);
         this.survivors.push(s);
       }
     }
@@ -2020,7 +2026,7 @@ export class Game {
       })),
       killerStats: { ...this.killer.stats },
       killerPerks: (this.mode === "killer" ? (this.config.perks || []) : (this.killer.perkIds || [])).map((id) => { const p = ALL_PERKS.find((item) => item.id === id); return p ? { id: p.id, name: p.name, icon: p.icon || "✦", description: p.description } : null; }).filter(Boolean),
-      survivorLoadouts: this.survivors.map((sv) => ({ name: sv.isPlayer ? "You" : sv.name, build: sv.metaBuildType || null, perks: (sv.isPlayer ? (this.mode === "survivor" ? (this.config.perks || []) : []) : (sv.perkIds || [])).map((id) => { const p = ALL_PERKS.find((item) => item.id === id); return p ? { id: p.id, name: p.name, icon: p.icon || "✦", description: p.description } : null; }).filter(Boolean), addons: (sv.isPlayer && this.mode === "survivor" ? (this.config.addons || []) : []).map((id) => { const a = ADDON_CATALOGUE.find((item) => item.id === id); return a ? { id: a.id, name: a.name, description: a.description } : null; }).filter(Boolean) })),
+      survivorLoadouts: this.survivors.map((sv) => ({ name: sv.isPlayer ? "You" : sv.name, build: sv.metaBuildType || null, perks: (sv.isPlayer ? (this.mode === "survivor" ? (this.config.perks || []) : []) : (sv.perkIds || [])).map((id) => { const p = ALL_PERKS.find((item) => item.id === id); return p ? { id: p.id, name: p.name, icon: p.icon || "✦", description: p.description } : null; }).filter(Boolean), addons: (sv.isPlayer && this.mode === "survivor" ? (this.config.addons || []) : (sv.addonIds || [])).map((id) => { const a = ADDON_CATALOGUE.find((item) => item.id === id); return a ? { id: a.id, name: a.name, rarity: a.rarity, description: a.description } : null; }).filter(Boolean) })),
       survivorPerks: (this.mode === "survivor" ? (this.config.perks || []) : []).map((id) => { const p = ALL_PERKS.find((item) => item.id === id); return p ? { id: p.id, name: p.name, icon: p.icon || "✦", description: p.description } : null; }).filter(Boolean),
       playerAddons: (this.mode === "survivor" ? (this.config.addons || []) : []).map((id) => { const a = ADDON_CATALOGUE.find((item) => item.id === id); return a ? { id: a.id, name: a.name, rarity: a.rarity, description: a.description } : null; }).filter(Boolean),
       playerStats: this.mode === "survivor" ? { ...this.playerSurvivor.stats } : { ...this.killer.stats },
