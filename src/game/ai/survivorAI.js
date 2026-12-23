@@ -516,7 +516,7 @@ function navigate(game, s, tx, ty, speed, dt, opts) {
     setPath(s, game.map, tx, ty, opts);
     ai.pathTimer = 0.7 + Math.random() * 0.25;
   }
-  const v = followPath(s, speed, dt, game.map, opts);
+  const v = followPath(s, speed, dt);
   if (v.arrived) {
     s.vx = 0;
     s.vy = 0;
@@ -527,15 +527,10 @@ function navigate(game, s, tx, ty, speed, dt, opts) {
     const av = avoidTraps(game, s, v.x, v.y);
     game.moveEntity(s, av.x, av.y, dt);
   } else {
-    // fallback: steer directly if no path was found
-    const dx = tx - s.x;
-    const dy = ty - s.y;
-    const l = Math.hypot(dx, dy) || 1;
-    if (l > 6) {
-      s.facing = Math.atan2(dy, dx);
-      const av = avoidTraps(game, s, (dx / l) * speed, (dy / l) * speed);
-      game.moveEntity(s, av.x, av.y, dt);
-    }
+    // Never replace a failed route with direct steering through walls.
+    s.vx = 0;
+    s.vy = 0;
+    if (s.pathFailed) { ai.pathTimer = 0.15; s.path = null; }
   }
   return false;
 }
