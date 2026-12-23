@@ -110,16 +110,22 @@ export default function GameApp() {
       settings,
       onSnapshot: (snap) => setSnapshot(snap),
       onEnd: (res) => {
+        if (window.__NIGHTFALL_CI__) window.__NIGHTFALL_DONE__ = true;
         setResult(res);
         setPaused(false);
         setScreen("ended");
       },
     });
     gameRef.current = game;
+    if (window.__NIGHTFALL_CI__) {
+      window.__NIGHTFALL_GAME__ = game;
+      window.__NIGHTFALL_READY__ = true;
+    }
     game.start();
 
     return () => {
       game.destroy();
+      if (window.__NIGHTFALL_CI__) window.__NIGHTFALL_GAME__ = null;
       gameRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -173,6 +179,18 @@ export default function GameApp() {
     setScreen("game");
     setRunId((r) => r + 1);
   }, []);
+
+  // CI-only entry point: launch a real, AI-controlled match directly in the game UI.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (!ready || params.get("ciMatch") !== "1" || window.__NIGHTFALL_CI_STARTED__) return;
+    window.__NIGHTFALL_CI__ = true;
+    window.__NIGHTFALL_CI_STARTED__ = true;
+    const index = Math.max(1, Number(params.get("index")) || 1);
+    const mode = index % 2 === 1 ? "survivor" : "killer";
+    const killers = ["stalker", "trapper", "infector"];
+    startMatch({ mode, killerType: killers[(index - 1) % killers.length], perks: [], addons: [], killerAddons: [], simulationAI: true, simulationSpeed: 8 });
+  }, [ready, startMatch]);
 
   const quitToMenu = useCallback(() => {
     setScreen("menu");
