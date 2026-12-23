@@ -49,8 +49,8 @@ function StatBar({ label, value }) {
 function effectTone(line) {
   const text = line.toLowerCase();
   // Split trade-offs first; classify explicit drawbacks before benefits.
-  if (/penalty|takes longer|drains faster|slower|reduced|decreased|less\\b|shorter duration|smaller|but|however/.test(text)) return "bad";
-  if (/faster|increased|larger|more\\b|bonus|gain|grants|revealed|avoid|additional|extra|longer stun|longer hit protection/.test(text)) return "good";
+  if (/penalty|takes longer|drains faster|slower|movement speed reduced|repair speed reduced|healing speed reduced|vault speed reduced|less progress|smaller|put into the dying state|lose a health state|but|however/.test(text)) return "bad";
+  if (/cooldown reduced|recovery time reduced|stun duration reduced|stun time reduced|faster|increased|larger|more\\b|bonus|gain|grants|revealed|avoid|additional|extra|longer stun|longer hit protection/.test(text)) return "good";
   return "neutral";
 }
 function EffectLines({ description }) {
