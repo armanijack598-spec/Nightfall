@@ -21,6 +21,7 @@ function freshKnown(game, s) {
   if (!kk) return null;
   const age = game.time - kk.t;
   if (age > DBD_LOST_SIGHT_SECONDS) return null;
+  if (s.inLockerId && game.time - (s.inLockerSince || game.time) >= 5) return null;
   const killer = game.killer;
   if (killer && dist(s.x, s.y, killer.x, killer.y) > DBD_CHASE_END_DISTANCE) return null;
   return kk;
