@@ -538,6 +538,7 @@ export class Game {
       k.sporeCharge = 100;
       k.sporeRecharging = false;
     }
+    if (this.mode === "killer" && this.input.aimDirection) k.facing = Math.atan2(this.input.aimDirection.y, this.input.aimDirection.x);
     const playerFiring = this.mode === "killer" && this.input.isHeld("ability");
     const aiFiring = !k.isPlayer && this.time < (k.sporeAiFiringUntil || 0);
     const canFire = (playerFiring || aiFiring) && k.status === "idle" && !k.carryingId && !k.action && !k.vault && k.attack.phase === "ready" && !k.sporeRecharging && k.abilityCooldown <= 0 && k.sporeCharge > 0;
