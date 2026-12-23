@@ -6,7 +6,7 @@ import { setTimeout as delay } from "node:timers/promises";
 const MATCHES = 20;
 const WIDTH = 1280;
 const HEIGHT = 720;
-const BASE_URL = "http://127.0.0.1:4173/Nightfall/";
+const BASE_URL = "http://127.0.0.1:4173/Nightfall";
 const outputDir = "reports/gameplay";
 const rawDir = "reports/gameplay-webm";
 await mkdir(outputDir, { recursive: true });
