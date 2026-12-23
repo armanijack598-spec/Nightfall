@@ -272,6 +272,7 @@ export function enterLocker(game, s, locker) {
   if (s.inLockerId) return false;
   if (s.status !== "healthy" && s.status !== "injured") return false;
   s.inLockerId = locker.id;
+  s.inLockerSince = game.time;
   locker.occupantId = s.id;
   s.x = locker.x;
   s.y = locker.y;
@@ -291,6 +292,7 @@ export function exitLocker(game, s, silent) {
   const locker = game.lockers.find((l) => l.id === s.inLockerId);
   if (locker) locker.occupantId = null;
   s.inLockerId = null;
+  s.inLockerSince = 0;
   if (locker) {
     // place next to locker on a free side
     const offsets = [
