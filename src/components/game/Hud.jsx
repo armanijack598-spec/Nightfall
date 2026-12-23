@@ -122,9 +122,11 @@ export default function Hud({ snapshot, settings, onPause, onLoadout, onToggleDe
                   </div>
                 )}
                 {!!s.statusEffects?.length && <div className="mt-1 flex flex-wrap gap-1">{s.statusEffects.map((effect) => <span key={effect.name} title={`${effect.name} · ${Math.ceil(effect.time)}s`} className="rounded border border-slate-600/70 bg-slate-800/80 px-1 py-px text-[7px] font-bold uppercase tracking-wide text-slate-300">{effect.name}</span>)}</div>}
-                {s.status === "downed" && (s.revive > 0 || s.recover > 0) && (
+                {s.status === "downed" && (
                   <div className="mt-1">
-                    <MiniBar value={Math.max(s.revive, s.recover)} className="bg-emerald-400" />
+                    <MiniBar value={(s.bleedout || 0) / 90} className="bg-red-400" />
+                    <div className="mt-0.5 text-[8px] text-red-300">Bleeding out · {Math.ceil(s.bleedout || 0)}s</div>
+                    {(s.revive > 0 || s.recover > 0) && <MiniBar value={Math.max(s.revive, s.recover)} className="bg-emerald-400" />}
                   </div>
                 )}
                 {s.status === "carried" && s.wiggle > 0 && (
