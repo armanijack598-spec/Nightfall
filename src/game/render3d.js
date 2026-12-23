@@ -92,12 +92,17 @@ export class Renderer3D {
         } else if (tile === T_CRATE) {
           this.world.add(box(TILE * 0.82, 28, TILE * 0.82, materials.crate, x, 14, z));
         } else if (tile === T_WINDOW) {
-          this.world.add(box(TILE, 42, TILE, materials.wall, x, 21, z));
           const axis = game.map.windowAxisAt(tx, ty);
           if (axis === "v") {
-            this.world.add(box(5, 18, TILE * 0.78, materials.window, x, 23, z));
+            for (const dx of [-14, 14]) this.world.add(box(4, 42, 5, materials.wallTop, x + dx, 21, z));
+            this.world.add(box(TILE, 5, 6, materials.wall, x, 2.5, z));
+            this.world.add(box(TILE, 5, 6, materials.wall, x, 39, z));
+            this.world.add(box(TILE * 0.68, 13, 2, materials.window, x, 23, z));
           } else {
-            this.world.add(box(TILE * 0.78, 18, 5, materials.window, x, 23, z));
+            for (const dz of [-14, 14]) this.world.add(box(5, 42, 4, materials.wallTop, x, 21, z + dz));
+            this.world.add(box(6, 5, TILE, materials.wall, x, 2.5, z));
+            this.world.add(box(6, 5, TILE, materials.wall, x, 39, z));
+            this.world.add(box(2, 13, TILE * 0.68, materials.window, x, 23, z));
           }
         }
       }
@@ -147,7 +152,7 @@ export class Renderer3D {
     }
     for (const gate of game.gates || []) {
       const g = new THREE.Group();
-      const leaf = box(gate.w * TILE * 0.78, 42, 7, materials.gate, 0, 21, 0);
+      const leaf = box(7, 42, gate.h * TILE * 0.82, materials.gate, 0, 21, 0);
       g.add(leaf);
       g.position.set(gate.x, 0, gate.y);
       this.dynamic.add(g);
@@ -190,7 +195,7 @@ export class Renderer3D {
       const down = entity.status === "downed" || entity.status === "carried" || entity.status === "hooked";
       mesh.scale.y = down ? 0.48 : 1;
       mesh.visible = entity.status !== "sacrificed" && entity.status !== "escaped";
-      if (entity.vault) mesh.position.y = 13 + Math.sin(Math.min(1, (entity.vault.timer || 0) / Math.max(0.01, entity.vault.duration || 1)) * Math.PI) * 15;
+      if (entity.vault) {\n        const progress = Math.max(0, Math.min(1, entity.vault.t ?? 0));\n        mesh.position.y = 8 + Math.sin(progress * Math.PI) * 22;\n      }
     }
     for (const gen of game.generators || []) {
       if (gen._mesh3d) gen._mesh3d.children[0].material = gen.repaired ? materials.green : materials.generator;
