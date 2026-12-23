@@ -325,6 +325,7 @@ const CANDIDATE_SEEDS = [
 ];
 const REQUIRED_LOOPS = ["long_wall", "L", "U", "jungle_gym"];
 let permanentMapCache = null;
+let permanentMapPromise = null;
 
 function analyzeWalkableGraph(map, reachable) {
   const nodes = [...reachable].map((id) => {
@@ -739,6 +740,48 @@ export function getPermanentMapCatalog() {
       hooks: layout.hookSpots?.length || 0,
     },
   }));
+}
+
+
+export async function generateArenaLayoutAsync() {
+  if (permanentMapCache) {
+    const maps = permanentMapCache;
+    const mapRecord = maps[Math.floor(Math.random() * maps.length)];
+    return randomizeObjects(mapRecord.layout, mapRecord, Math.floor(Math.random() * 0xffffffff));
+  }
+  if (!permanentMapPromise) {
+    permanentMapPromise = (async () => {
+      const candidates = [];
+      for (const seed of CANDIDATE_SEEDS) {
+        try {
+          const layout = buildArenaCandidate(seed);
+          const rating = scoreArenaCandidate(layout);
+          const m = rating.metrics;
+          if (m.spawnConnectivity && m.loopVariety >= 4 && m.palletSpots >= 6 &&
+              m.windowSpots >= 4 && m.generatorSpots >= 7 && m.hookSpots >= 9) {
+            candidates.push({ layout, score: rating.score, metrics: rating.metrics });
+          }
+        } catch (error) {
+          // Reject invalid candidates and continue evaluating the catalogue.
+        }
+        // Yield between candidates so mobile browsers can paint and respond.
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+      candidates.sort((a, b) => b.score - a.score || a.layout.mapSeed - b.layout.mapSeed);
+      if (candidates.length < 3) {
+        throw new Error("Nightfall could not validate three permanent base maps; only " + candidates.length + " passed.");
+      }
+      permanentMapCache = candidates.slice(0, 3).map((candidate, index) => ({
+        ...candidate,
+        id: "nightfall-" + (index + 1),
+        name: ["The Overgrowth", "The Broken Circuit", "The Hollow Grounds"][index],
+      }));
+      return permanentMapCache;
+    })().finally(() => { permanentMapPromise = null; });
+  }
+  const maps = await permanentMapPromise;
+  const mapRecord = maps[Math.floor(Math.random() * maps.length)];
+  return randomizeObjects(mapRecord.layout, mapRecord, Math.floor(Math.random() * 0xffffffff));
 }
 
 export function generateArenaLayout() {
