@@ -34,6 +34,7 @@ const FIXED_STEP = 1 / 60;
 const STATUS_EFFECT_SIDES = {
   haste: ["survivor", "killer"],
   exhausted: ["survivor"],
+  oblivious: ["survivor"],
   hindered: ["survivor", "killer"],
   exposed: ["survivor"],
   broken: ["survivor"],
@@ -925,7 +926,7 @@ export class Game {
       const ps = this.playerSurvivor;
       const k = this.killer;
       const d = I.dist(ps.x, ps.y, k.x, k.y);
-      const intensity = Math.max(0, Math.min(1, 1 - d / 430));
+      const intensity = this.hasStatusEffect(ps, "oblivious") ? 0 : Math.max(0, Math.min(1, 1 - d / 430));
       if (intensity > 0.05 && ps.status !== "escaped" && ps.status !== "sacrificed") {
         this.audio.heartbeat(intensity);
       }
