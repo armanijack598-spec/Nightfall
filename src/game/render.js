@@ -15,8 +15,8 @@ export class Renderer {
     this.cam = { x: WORLD_W / 2, y: WORLD_H / 2, scale: 1, init: false };
     this.fogGrad = null;
     this.heartGrad = null;
-    this.bg = this._buildBackground();
     try { this.renderer3d = new Renderer3D(game); } catch (error) { this.renderer3d = null; console.warn("3D renderer unavailable; using 2D fallback.", error); }
+    this.bg = this.renderer3d ? null : this._buildBackground();
     this._onResize = () => this.resize();
     this.resize();
     if (typeof ResizeObserver !== "undefined") {
