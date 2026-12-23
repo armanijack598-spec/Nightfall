@@ -332,6 +332,44 @@ export class Game {
     if (this.audio) this.audio.stopAmbient();
   }
 
+  // One shared rule protects the recorder-controlled Survivor across all damage systems.
+  isSurvivorInvincible(s) {
+    return !!s && s.isPlayer && this.mode === "survivor" &&
+      (!!this.cheats?.godMode || !!this.recorderInvincibilityActive);
+  }
+
+  enforceRecorderInvincibility() {
+    const s = this.playerSurvivor;
+    if (!this.isSurvivorInvincible(s)) return;
+    const safeStatus = this.recorderInvincibilityStatus || "healthy";
+    if (s.hookId) {
+      const hook = this.hooks.find((item) => item.id === s.hookId);
+      if (hook) hook.survivorId = null;
+    }
+    if (this.killer?.carryingId === s.id) {
+      this.killer.carryingId = null;
+      if (this.killer.status === "carrying") this.killer.status = "idle";
+      if (this.killer.action?.survivorId === s.id) this.killer.action = null;
+    }
+    for (const locker of this.lockers) if (locker.occupantId === s.id) locker.occupantId = null;
+    if (["downed", "carried", "hooked", "sacrificed"].includes(s.status)) s.status = safeStatus;
+    s.hookId = null;
+    s.hookedBy = null;
+    s.hookStage = 0;
+    s.hookTimer = 0;
+    s.bleedoutStarted = false;
+    s.bleedoutTimer = 90;
+    s.pinnedUntil = 0;
+    s.inLockerId = null;
+    s.carriedBy = null;
+    s.hasImplant = false;
+    s.infection = 0;
+    s.implantTimer = 0;
+    s.implantMax = 0;
+    s.statusEffects = {};
+    s.vault = null;
+  }
+
   // ---------- helpers used by AI / interactions ----------
   getPathOpts() {
     if (this._opts) return this._opts;
@@ -591,6 +629,7 @@ export class Game {
 
     const segLenSq = Math.max(1, (ex - sx) ** 2 + (ey - sy) ** 2);
     for (const survivor of this.survivors) {
+      if (this.isSurvivorInvincible(survivor)) continue;
       const corruptPurge = this.time < (k.corruptPurgeUntil || 0);
       if ((survivor.hasImplant && !corruptPurge) || !["healthy", "injured"].includes(survivor.status) || survivor.inLockerId) continue;
       const t = Math.max(0, Math.min(1, ((survivor.x - sx) * (ex - sx) + (survivor.y - sy) * (ey - sy)) / segLenSq));
@@ -784,6 +823,7 @@ export class Game {
     this.updateStatusEffects(dt);
     if (this.killerType !== "infector") return;
     for (const s of this.survivors) {
+      if (this.isSurvivorInvincible(s)) continue;
       if (!s.hasImplant && (s.infection || 0) > 0 && this.time - (s.infectionLastHitAt || 0) > ((this.killerDef.implant.infectionDecayDelay || 12) * (this.killer.mods?.sporeDecayDelayMult || 1))) {
         s.infection = Math.max(0, s.infection - this.killerDef.implant.infectionDecayRate * (this.killer.mods?.sporeDecayMult || 1) * dt);
       }
@@ -794,7 +834,7 @@ export class Game {
   }
 
   sacrificeSurvivor(s, k) {
-    if (s.status === "sacrificed") return;
+    if (this.isSurvivorInvincible(s) || s.status === "sacrificed") return;
     s.status = "sacrificed";
     s.hookStage = 3;
     s.hookTimer = 0;
@@ -880,6 +920,8 @@ export class Game {
     this.updateSkillChecks(dt);
     this.updateEscapes();
     this.updateParticles(dt);
+    // Last line of defense against any future damage path that misses a guard.
+    this.enforceRecorderInvincibility();
     this.checkEnd();
 
     // prune
@@ -1365,6 +1407,7 @@ export class Game {
     let best = null;
     let bd = 40;
     for (const s of this.survivors) {
+      if (this.isSurvivorInvincible(s)) continue;
       const pickable = s.status === "downed" || (s.status === "injured" && time < (s.pinnedUntil || 0));
       if (!pickable) continue;
       const d = I.dist(k.x, k.y, s.x, s.y);
@@ -1429,6 +1472,7 @@ export class Game {
     for (const g of this.gates) g.opening = false;
 
     for (const s of this.survivors) {
+      if (this.isSurvivorInvincible(s)) continue;
       if (s.status === "downed") {
         if (!s.bleedoutStarted) {
           const downedMods = s.isPlayer ? this.playerMods : (s.mods || this.emptyMods);
@@ -1709,7 +1753,7 @@ export class Game {
 
   updateHooks(dt) {
     for (const s of this.survivors) {
-      if (s.status !== "hooked") continue;
+      if (this.isSurvivorInvincible(s) || s.status !== "hooked") continue;
       if (this.cheats.noHookTimer) continue;
       if (s.hookStage >= 3) continue;
       let drain = 1;
@@ -1867,7 +1911,7 @@ export class Game {
         k.action = null;
         if (a.type === "pickup") {
           const s = this.survivors.find((sv) => sv.id === a.survivorId);
-          const pickable = s && (s.status === "downed" || (s.status === "injured" && this.time < (s.pinnedUntil || 0)));
+          const pickable = s && !this.isSurvivorInvincible(s) && (s.status === "downed" || (s.status === "injured" && this.time < (s.pinnedUntil || 0)));
           if (pickable) {
             if (s.status === "injured") s.status = "downed";
             I.startCarry(this, k, s);
@@ -1919,7 +1963,7 @@ export class Game {
           if (l && l.occupantId) {
             const s = this.survivors.find((sv) => sv.id === l.occupantId);
             l.occupantId = null;
-            if (s) {
+            if (s && !this.isSurvivorInvincible(s)) {
               s.inLockerId = null;
               s.pinnedUntil = 0;
               s.path = null;
@@ -1964,6 +2008,7 @@ export class Game {
       }
       if (!t.triggered) {
         for (const s of this.survivors) {
+          if (this.isSurvivorInvincible(s)) continue;
           if (s.status !== "healthy" && s.status !== "injured") continue;
           if (s.inLockerId || s.vault) continue;
           if (I.dist(s.x, s.y, t.x, t.y) < ab.triggerRadius * (t.radius ? t.radius / 18 : 1)) {
