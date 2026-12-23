@@ -147,8 +147,7 @@ function chooseDistributed(count, candidates, occupied, minGap, rng) {
   return picked;
 }
 
-export function generateArenaLayout() {
-  const seed = Math.floor(Math.random() * 0xffffffff);
+function buildArenaCandidate(seed) {
   const rng = seededRandom(seed);
   const { columns, rows, observed } = buildMacroMap(rng);
   const layout = {
@@ -322,4 +321,228 @@ export function generateArenaLayout() {
   layout.hooks = hooks.slice(0, 9);
   layout.hookSpots = hookCandidates;
   return layout;
+}
+
+// Build a fixed catalogue once per app session. Seeds and scoring rules are
+// version-controlled, so the same three base layouts are selected consistently.
+const CANDIDATE_SEEDS = [
+  0x14a72c91, 0x2b6d90e3, 0x3f81a5c7, 0x47c2d109, 0x58e31b6d,
+  0x69f4c2a1, 0x71a83d5f, 0x82b9e407, 0x93c15a2b, 0xa4d26f81,
+  0xb5e37a49, 0xc6f481d3, 0xd70892e5, 0xe819a3b7, 0xf92ab4c1,
+  0x0a3bc5d7, 0x1b4cd6e9, 0x2c5de7fb, 0x3d6ef80d, 0x4e7f091f,
+  0x5f801a31, 0x60912b43, 0x71a23c55, 0x82b34d67,
+];
+const REQUIRED_LOOPS = ["long_wall", "L", "U", "jungle_gym"];
+let permanentMapCache = null;
+
+function scoreArenaCandidate(layout) {
+  const geometry = buildMap({ ...layout, windows: [], gates: [], crates: [] });
+  const reachable = getSpawnReachableTiles(geometry, layout);
+  let floorCount = 0;
+  for (let y = 1; y < MAP_H - 1; y++) {
+    for (let x = 1; x < MAP_W - 1; x++) if (geometry.tileAt(x, y) === 0) floorCount++;
+  }
+  const reachableRatio = floorCount ? reachable.size / floorCount : 0;
+  const spawnPoints = [...layout.survivorSpawns, ...Object.values(layout.killerSpawns)];
+  const spawnConnectivity = spawnPoints.every((point) => reachable.has(key(point.x, point.y)));
+  const loopFamilies = new Set(layout.loopTiles.map((loop) => loop.type));
+  const loopVariety = REQUIRED_LOOPS.filter((name) => loopFamilies.has(name)).length;
+  const loopCount = layout.loopTiles.length;
+  const score = Math.round(
+    (loopVariety / 4) * 25 +
+    (spawnConnectivity ? 20 : 0) +
+    Math.min(1, reachableRatio / 0.62) * 15 +
+    Math.min(1, loopCount / 18) * 8 +
+    Math.min(1, (layout.palletSpots?.length || 0) / 12) * 8 +
+    Math.min(1, (layout.windowSpots?.length || 0) / 8) * 8 +
+    Math.min(1, (layout.generatorSpots?.length || 0) / 7) * 5 +
+    Math.min(1, (layout.hookSpots?.length || 0) / 9) * 5 +
+    (layout.spawnConnectivity ? 6 : 0)
+  );
+  return {
+    score,
+    metrics: {
+      loopVariety, loopCount, reachableRatio: Number(reachableRatio.toFixed(3)),
+      spawnConnectivity, palletSpots: layout.palletSpots?.length || 0,
+      windowSpots: layout.windowSpots?.length || 0,
+      generatorSpots: layout.generatorSpots?.length || 0,
+      hookSpots: layout.hookSpots?.length || 0,
+    },
+  };
+}
+
+function getPermanentMaps() {
+  if (permanentMapCache) return permanentMapCache;
+  const candidates = [];
+  for (const seed of CANDIDATE_SEEDS) {
+    try {
+      const layout = buildArenaCandidate(seed);
+      const rating = scoreArenaCandidate(layout);
+      const m = rating.metrics;
+      if (!m.spawnConnectivity || m.loopVariety < 4 || m.palletSpots < 6 ||
+          m.windowSpots < 4 || m.generatorSpots < 7 || m.hookSpots < 9) continue;
+      candidates.push({ layout, score: rating.score, metrics: rating.metrics });
+    } catch (error) {
+      // A failed WFC seed is another rejected candidate.
+    }
+  }
+  candidates.sort((a, b) => b.score - a.score || a.layout.mapSeed - b.layout.mapSeed);
+  if (candidates.length < 3) {
+    throw new Error("Nightfall could not validate three permanent base maps; only " + candidates.length + " passed.");
+  }
+  permanentMapCache = candidates.slice(0, 3).map((candidate, index) => ({
+    ...candidate,
+    id: "nightfall-" + (index + 1),
+    name: ["The Overgrowth", "The Broken Circuit", "The Hollow Grounds"][index],
+  }));
+  return permanentMapCache;
+}
+
+function clonePoints(points) {
+  return (points || []).map((point) => ({ ...point }));
+}
+
+function selectPallets(candidates, protectedPoints, rng) {
+  const picked = [];
+  const modules = new Set();
+  for (const point of shuffle(candidates, rng)) {
+    if (modules.has(point.moduleId) || !farFrom(point, protectedPoints, 2.1) || !farFrom(point, picked, 5.2)) continue;
+    if (picked.some((other) => (other.y === point.y && Math.abs(other.x - point.x) < 9) ||
+      (other.x === point.x && Math.abs(other.y - point.y) < 9))) continue;
+    picked.push({ ...point });
+    modules.add(point.moduleId);
+    if (picked.length === 12) break;
+  }
+  if (picked.length < 6) {
+    for (const point of shuffle(candidates, rng)) {
+      if (modules.has(point.moduleId) || !farFrom(point, protectedPoints, 1.7) || !farFrom(point, picked, 3.8)) continue;
+      picked.push({ ...point });
+      modules.add(point.moduleId);
+      if (picked.length >= 6) break;
+    }
+  }
+  return picked;
+}
+
+function selectWindows(candidates, map, reachable, pallets, rng) {
+  const palletWalls = new Set();
+  for (const point of pallets) {
+    if (point.dir === "v") {
+      palletWalls.add(key(point.x, point.y - 1));
+      palletWalls.add(key(point.x, point.y + 1));
+    } else {
+      palletWalls.add(key(point.x - 1, point.y));
+      palletWalls.add(key(point.x + 1, point.y));
+    }
+  }
+  const picked = [];
+  const modules = new Set();
+  for (const point of shuffle(candidates, rng)) {
+    if (modules.has(point.moduleId) || palletWalls.has(key(point.x, point.y)) || !farFrom(point, picked, 8)) continue;
+    if (point.axis === "h") {
+      if (map.tileAt(point.x - 1, point.y) !== 0 || map.tileAt(point.x + 1, point.y) !== 0 ||
+          !reachable.has(key(point.x - 1, point.y)) || !reachable.has(key(point.x + 1, point.y))) continue;
+    } else if (map.tileAt(point.x, point.y - 1) !== 0 || map.tileAt(point.x, point.y + 1) !== 0 ||
+      !reachable.has(key(point.x, point.y - 1)) || !reachable.has(key(point.x, point.y + 1))) continue;
+    picked.push({ ...point });
+    modules.add(point.moduleId);
+    if (picked.length >= 8) break;
+  }
+  if (picked.length < 4) {
+    for (const point of shuffle(candidates, rng)) {
+      if (modules.has(point.moduleId) || palletWalls.has(key(point.x, point.y)) || !farFrom(point, picked, 5)) continue;
+      picked.push({ ...point });
+      modules.add(point.moduleId);
+      if (picked.length >= 4) break;
+    }
+  }
+  return picked;
+}
+
+function randomizeObjects(base, mapRecord, seed) {
+  const rng = seededRandom(seed);
+  const layout = {
+    ...base,
+    wallRects: clonePoints(base.wallRects),
+    gaps: clonePoints(base.gaps),
+    loopTiles: clonePoints(base.loopTiles),
+    survivorSpawns: clonePoints(base.survivorSpawns),
+    killerSpawns: Object.fromEntries(Object.entries(base.killerSpawns).map(([type, point]) => [type, { ...point }])),
+    crates: [],
+    windows: [],
+    pallets: [],
+    generators: [],
+    hooks: [],
+    lockers: [],
+    removalStations: [],
+    gates: [
+      { x: 0, y: 7 + Math.floor(rng() * (MAP_H - 16)), w: 1, h: 2, side: "left" },
+      { x: MAP_W - 1, y: 7 + Math.floor(rng() * (MAP_H - 16)), w: 1, h: 2, side: "right" },
+    ],
+    mapSeed: seed,
+    mapId: mapRecord.id,
+    mapName: mapRecord.name,
+    mapScore: mapRecord.score,
+  };
+  const structuralMap = buildMap({ ...layout, gates: [], windows: [] });
+  const reachable = getSpawnReachableTiles(structuralMap, layout);
+  const protectedPoints = [...layout.survivorSpawns, ...Object.values(layout.killerSpawns)];
+  const floor = (base.generatorSpots || []).filter((point) =>
+    reachable.has(key(point.x, point.y)) && farFrom(point, protectedPoints, 2)
+  );
+
+  layout.pallets = selectPallets(
+    (base.palletSpots || []).filter((point) => reachable.has(key(point.x, point.y))),
+    protectedPoints,
+    rng
+  );
+  if (layout.pallets.length < 6) layout.pallets = clonePoints(base.pallets);
+  layout.windows = selectWindows(
+    (base.windowSpots || []).filter((point) => reachable.has(key(point.x, point.y))),
+    structuralMap,
+    reachable,
+    layout.pallets,
+    rng
+  );
+  if (layout.windows.length < 4) layout.windows = clonePoints(base.windows);
+
+  const occupied = [...protectedPoints, ...layout.pallets, ...layout.windows];
+  let generators = chooseDistributed(7, floor.filter((point) => farFrom(point, occupied, 2.2)), [], 4.5, rng);
+  if (generators.length < 7) {
+    for (const point of shuffle(floor, rng)) {
+      if (farFrom(point, occupied.concat(generators), 2.2) && farFrom(point, generators, 3.2)) generators.push(point);
+      if (generators.length >= 7) break;
+    }
+  }
+  layout.generators = generators.length >= 7 ? generators.slice(0, 7) : clonePoints(base.generators);
+
+  const hookPool = floor.filter((point) => farFrom(point, [...occupied, ...layout.generators], 1.8));
+  let hooks = chooseDistributed(9, hookPool, [], 3.0, rng);
+  if (hooks.length < 9) hooks = chooseDistributed(9, floor.filter((point) => farFrom(point, layout.generators, 1.7)), [], 2.4, rng);
+  layout.hooks = hooks.length >= 9 ? hooks.slice(0, 9) : clonePoints(base.hooks);
+
+  const objectiveOccupied = [...occupied, ...layout.generators, ...layout.hooks];
+  const lockerPool = floor.filter((point) => farFrom(point, objectiveOccupied, 1.8));
+  const lockers = chooseDistributed(4, lockerPool, [], 3.0, rng);
+  layout.lockers = lockers.length >= 4 ? lockers.slice(0, 4) : clonePoints(base.lockers);
+
+  const stationPool = floor.filter((point) => farFrom(point, [...objectiveOccupied, ...layout.lockers], 1.8));
+  const stations = chooseDistributed(4, stationPool, [], 3.0, rng);
+  layout.removalStations = stations.length >= 4 ? stations.slice(0, 4) : clonePoints(base.removalStations);
+  layout.spawnConnectivity = protectedPoints.every((point) => reachable.has(key(point.x, point.y)));
+  layout.mapMetrics = mapRecord.metrics;
+  return layout;
+}
+
+export function getPermanentMapCatalog() {
+  return getPermanentMaps().map(({ id, name, score, metrics, layout }) => ({
+    id, name, score, metrics, seed: layout.mapSeed,
+  }));
+}
+
+export function generateArenaLayout() {
+  const maps = getPermanentMaps();
+  const mapRecord = maps[Math.floor(Math.random() * maps.length)];
+  const seed = Math.floor(Math.random() * 0xffffffff);
+  return randomizeObjects(mapRecord.layout, mapRecord, seed);
 }
