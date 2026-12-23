@@ -1346,6 +1346,11 @@ export class Game {
 
     for (const s of this.survivors) {
       if (s.status === "downed") {
+        if (!s.bleedoutStarted) {
+          const downedMods = s.isPlayer ? this.playerMods : (s.mods || this.emptyMods);
+          s.bleedoutTimer = 90 * (downedMods.bleedoutDurationMult || 1);
+          s.bleedoutStarted = true;
+        }
         s.bleedoutTimer = Math.max(0, (s.bleedoutTimer ?? 90) - dt);
         if (s.bleedoutTimer <= 0) {
           this.sacrificeSurvivor(s, this.killer);
@@ -1360,6 +1365,7 @@ export class Game {
         continue;
       }
       const mods = s.mods || (s.isPlayer ? this.playerMods : this.emptyMods);
+      const resilienceMultiplier = mods.resilience && s.status === "injured" ? 1.09 : 1;
       if (s.hasImplant && s.removingImplant) {
         const station = this.removalBoxes.find((b) => I.dist(s.x, s.y, b.x, b.y) < 56);
         if (station && !s.implantSearched.includes(station.id)) {
@@ -1407,7 +1413,7 @@ export class Game {
       if (s.rescueTargetId) {
         const t = this.survivors.find((o) => o.id === s.rescueTargetId);
         if (t && t.status === "hooked" && I.dist(s.x, s.y, t.x, t.y) < 54) {
-          t.rescueProgress += (dt / SURVIVOR_BASE.rescueTime) * (mods.rescueSpeed || 1) * (mods.allActionSpeed || 1) * (s.hasImplant ? 0.5 * (this.killer.mods?.implantActionMult || 1) : 1);
+          t.rescueProgress += (dt / SURVIVOR_BASE.rescueTime) * (mods.rescueSpeed || 1) * (mods.allActionSpeed || 1) * resilienceMultiplier * (s.hasImplant ? 0.5 * (this.killer.mods?.implantActionMult || 1) : 1);
           if (t.rescueProgress >= 1) {
             t.rescueProgress = 0;
             I.rescueSurvivor(this, s, t);
@@ -1419,7 +1425,7 @@ export class Game {
       if (s.reviveTargetId) {
         const t = this.survivors.find((o) => o.id === s.reviveTargetId);
         if (t && t.status === "downed" && I.dist(s.x, s.y, t.x, t.y) < 48) {
-          t.reviveProgress += (dt / SURVIVOR_BASE.reviveTime) * (mods.reviveSpeed || 1) * (mods.allActionSpeed || 1) * (s.hasImplant ? 0.5 * (this.killer.mods?.implantActionMult || 1) : 1);
+          t.reviveProgress += (dt / SURVIVOR_BASE.reviveTime) * (mods.reviveSpeed || 1) * (mods.allActionSpeed || 1) * resilienceMultiplier * (s.hasImplant ? 0.5 * (this.killer.mods?.implantActionMult || 1) : 1);
           if (t.reviveProgress >= 1) {
             t.reviveProgress = 0;
             t.status = "injured";
@@ -1437,7 +1443,7 @@ export class Game {
       if (s.healingTargetId) {
         const t = this.survivors.find((o) => o.id === s.healingTargetId);
         if (t && t.status === "injured" && !this.hasStatusEffect(t, "broken") && I.dist(s.x, s.y, t.x, t.y) < 46) {
-          t.healProgress += (dt / SURVIVOR_BASE.healTime) * (mods.healSpeed || 1) * (mods.allActionSpeed || 1) * (s.hasImplant ? 0.5 * (this.killer.mods?.implantActionMult || 1) : 1) * (this.hasStatusEffect(t, "mangled") ? 0.75 : 1);
+          t.healProgress += (dt / SURVIVOR_BASE.healTime) * (mods.healSpeed || 1) * (mods.allActionSpeed || 1) * resilienceMultiplier * (s.hasImplant ? 0.5 * (this.killer.mods?.implantActionMult || 1) : 1) * (this.hasStatusEffect(t, "mangled") ? 0.75 : 1);
           if (t.healProgress >= 1) {
             t.healProgress = 0;
             t.status = "healthy";
@@ -1452,7 +1458,7 @@ export class Game {
 
       // SELF HEAL
       if (s.selfHealing && s.status === "injured" && !this.hasStatusEffect(s, "broken")) {
-        s.healProgress += (dt / SURVIVOR_BASE.selfHealTime) * (mods.selfHealSpeed || 1) * (mods.allActionSpeed || 1) * (this.hasStatusEffect(s, "mangled") ? 0.75 : 1);
+        s.healProgress += (dt / SURVIVOR_BASE.selfHealTime) * (mods.selfHealSpeed || 1) * (mods.allActionSpeed || 1) * resilienceMultiplier * (this.hasStatusEffect(s, "mangled") ? 0.75 : 1);
         if (s.healProgress >= 1) {
           s.healProgress = 0;
           s.status = "healthy";
@@ -1466,15 +1472,23 @@ export class Game {
 
       // SELF RECOVER
       if (s.recovering && s.status === "downed") {
-        // Self-recovery only fills the recovery meter; another survivor must revive.
-        s.recoverProgress = Math.min(0.95, s.recoverProgress + (dt / SURVIVOR_BASE.selfRecoverTime) * (mods.selfRecoverSpeed || 1) * (mods.allActionSpeed || 1));
+        const canUnbreakable = !!mods.unbreakable && !s.unbreakableUsed;
+        s.recoverProgress = Math.min(canUnbreakable ? 1 : 0.95, s.recoverProgress + (dt / SURVIVOR_BASE.selfRecoverTime) * (mods.selfRecoverSpeed || 1) * (mods.allActionSpeed || 1));
+        if (canUnbreakable && s.recoverProgress >= 1) {
+          s.status = "injured";
+          s.recoverProgress = 0;
+          s.unbreakableUsed = true;
+          s.bleedoutStarted = false;
+          this.spawnBurst(s.x, s.y, "#86efac", 8);
+          this.pushMessage(`${s.isPlayer ? "You" : s.name} recovered with Unbreakable!`);
+        }
       }
 
       // EXIT GATE OPENING
       if (s.openingGateId && this.powerOn) {
         const g = this.gates.find((gg) => gg.id === s.openingGateId);
         if (g && !g.open && I.dist(s.x, s.y, g.x, g.y) < 68 && (s.status === "healthy" || s.status === "injured")) {
-          g.progress += dt / (SURVIVOR_BASE.gateOpenTime * (this.killer.mods?.gateSlow || 1)) * (mods.gateSpeed || 1) * (mods.allActionSpeed || 1) * (s.hasImplant ? 0.5 * (this.killer.mods?.implantActionMult || 1) : 1);
+          g.progress += dt / (SURVIVOR_BASE.gateOpenTime * (this.killer.mods?.gateSlow || 1)) * (mods.gateSpeed || 1) * (mods.allActionSpeed || 1) * resilienceMultiplier * (s.hasImplant ? 0.5 * (this.killer.mods?.implantActionMult || 1) : 1);
           g.opening = true;
           if (g.progress >= 1) {
             g.progress = 1;
@@ -1519,7 +1533,7 @@ export class Game {
           const sv = this.survivors.find((x) => x.id === id);
           const mods = sv?.mods || (sv?.isPlayer ? this.playerMods : this.emptyMods);
           const perkIds = sv?.isPlayer ? (this.config.perks || []) : (sv?.perkIds || []);
-          const resilienceFactor = perkIds.includes("resilience") && sv?.status !== "injured" ? 1 / 1.06 : 1;
+          const resilienceFactor = mods.resilience && sv?.status === "injured" ? 1.09 : 1;
           const implantAction = sv?.hasImplant ? ((this.killerDef.implant?.actionSpeedMult || 0.5) * (this.killer.mods?.implantActionMult || 1)) : 1;
           rate += SURVIVOR_BASE.repairRate * mult * mods.repairSpeed * resilienceFactor * (mods.allActionSpeed || 1) * implantAction;
         }
