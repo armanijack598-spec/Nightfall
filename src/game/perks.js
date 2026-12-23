@@ -469,6 +469,7 @@ for (const addon of KILLER_ADDONS) {
     e.sporeDecayDelayMult = e.implantDormancyMult;
     delete e.implantDormancyMult;
   }
+}
 
 function describeKillerAddon(addon) {
   const e = addon.effects || {};
