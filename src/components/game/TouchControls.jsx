@@ -1,11 +1,13 @@
 import React, { useRef, useState } from "react";
 import { Hand, Swords, Zap, Footprints, Lock, Crosshair } from "lucide-react";
 
-function ActionButton({ input, action, label, icon: Icon, size = "md", cooldown = 0, disabled = false, accent = "amber", toggle = false, defaultActive = false }) {
+function ActionButton({ input, action, label, icon: Icon, size = "md", cooldown = 0, disabled = false, accent = "amber", toggle = false, defaultActive = false, aimable = false }) {
   const [active, setActive] = useState(defaultActive);
+  const aimOrigin = useRef({ x: 0, y: 0 });
   const handleDown = (e) => {
     e.preventDefault();
     if (disabled) return;
+    aimOrigin.current = { x: e.clientX, y: e.clientY };
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch (err) {
@@ -23,6 +25,7 @@ function ActionButton({ input, action, label, icon: Icon, size = "md", cooldown 
     if (toggle) return;
     setActive(false);
     input.release(action);
+    if (aimable) input.clearAimDirection();
   };
   const dim = size === "lg" ? "h-[76px] w-[76px] sm:h-[88px] sm:w-[88px]" : "h-[58px] w-[58px] sm:h-[64px] sm:w-[64px]";
   const color =
@@ -36,6 +39,7 @@ function ActionButton({ input, action, label, icon: Icon, size = "md", cooldown 
       type="button"
       onPointerDown={handleDown}
       onPointerUp={handleUp}
+      onPointerMove={(e) => { if (aimable && active) input.setAimDirection(e.clientX - aimOrigin.current.x, e.clientY - aimOrigin.current.y); }}
       onPointerCancel={handleUp}
       onPointerLeave={(e) => {
         if (active && e.buttons === 0) handleUp(e);
@@ -181,7 +185,8 @@ export default function TouchControls({ input, snapshot }) {
                 size="lg"
                 accent="red"
                 cooldown={player.abilityCooldown > 0 ? player.abilityCooldown : 0}
-                disabled={player.abilityCooldown > 0}
+                aimable={player.killerType === "infector"}
+                disabled={player.abilityCooldown > 0 || (player.killerType === "infector" && player.sporeCharge <= 0)}
               />
               <ActionButton input={input} action="autoHit" label="Auto Hit" icon={Crosshair} accent="blue" toggle defaultActive={!!player.autoHit} />
             </div>
