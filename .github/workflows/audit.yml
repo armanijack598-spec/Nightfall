@@ -1,4 +1,4 @@
-name: Nightfall full build and 20-match audit
+name: Nightfall build, 20-match simulation audit, and 5 gameplay recordings
 
 on:
   push:
@@ -37,7 +37,7 @@ jobs:
         run: npm run build
       - name: Simulate and record 20 matches
         run: node scripts/test-matches.mjs
-      - name: Record actual rendered gameplay as WebM
+      - name: Record five actual gameplay matches as WebM
         run: node scripts/record-gameplay.mjs
       - name: Upload downloadable match metrics and videos
         if: always()
