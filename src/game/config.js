@@ -277,7 +277,7 @@ export const MAP_DEF = {
     { x: 22, y: 17, dir: "h" },
   ],
   removalStations: [
-    { x: 14, y: 5 }, { x: 25, y: 14 }, { x: 14, y: 24 }, { x: 35, y: 23 },
+    { x: 14, y: 5 }, { x: 24, y: 14 }, { x: 14, y: 24 }, { x: 35, y: 23 },
   ],
   lockers: [
     { x: 12, y: 3 },
