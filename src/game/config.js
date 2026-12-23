@@ -98,7 +98,7 @@ export const KILLERS = {
     soundRange: 480,
     ability: {
       name: "Bear Trap",
-      description: "Place a trap at your feet. Max 4 active. A survivor who steps on it is injured and pinned briefly.",
+      description: "• Place a trap at your feet; up to 4 can be active.\n• A Survivor who triggers it is injured and pinned for 2.4 seconds.\n• Applies Hindered (5s) and Exposed (6s).",
       cooldown: 1.6,
       maxTraps: 4,
       armTime: 1.0,

@@ -31,6 +31,19 @@ import { updateKillerAI, initKillerAI } from "./ai/killerAI";
 import { Renderer } from "./render";
 
 const FIXED_STEP = 1 / 60;
+const STATUS_EFFECT_SIDES = {
+  haste: ["survivor", "killer"],
+  exhausted: ["survivor"],
+  hindered: ["survivor", "killer"],
+  blindness: ["survivor"],
+  exposed: ["survivor"],
+  broken: ["survivor"],
+  mangled: ["survivor"],
+  hemorrhage: ["survivor"],
+  endurance: ["survivor"],
+  oblivious: ["survivor"],
+  undetectable: ["killer"],
+};
 
 export class Game {
   constructor({ canvas, config, input, audio, settings, onSnapshot, onEnd }) {
@@ -707,22 +720,68 @@ export class Game {
     this.pushMessage(`${k.isPlayer ? "You" : k.name} placed a trap`);
   }
 
-  applyStatusEffect(s, effect, duration) {
-    if (!s || !effect || duration <= 0) return;
-    const current = s.statusEffects?.[effect];
-    s.statusEffects = { ...(s.statusEffects || {}), [effect]: Math.max(current || 0, duration) };
+  applyStatusEffect(entity, effect, duration) {
+    if (!entity || !effect || duration <= 0) return;
+    const allowedSides = STATUS_EFFECT_SIDES[effect];
+    if (!allowedSides || !allowedSides.includes(entity.kind)) return;
+    const current = entity.statusEffects?.[effect];
+    entity.statusEffects = { ...(entity.statusEffects || {}), [effect]: Math.max(current || 0, duration) };
   }
 
-  hasStatusEffect(s, effect) { return (s?.statusEffects?.[effect] || 0) > 0; }
+  hasStatusEffect(entity, effect) { return (entity?.statusEffects?.[effect] || 0) > 0; }
+
+  getSurvivorMovementSpeed(s, running = true, baseOverride = null) {
+    const mods = s.mods || (s.isPlayer ? this.playerMods : this.emptyMods);
+    let speed = baseOverride ?? (running ? SURVIVOR_BASE.runSpeed : SURVIVOR_BASE.walkSpeed);
+    if (s.status === "downed") return SURVIVOR_BASE.crawlSpeed * (mods.crawlSpeed || 1);
+    if (running) speed *= mods.runSpeed || 1;
+    if (s.status === "injured") speed *= mods.injuredRunSpeed || 1;
+    if (s.hasImplant) speed *= (this.killerDef.implant?.moveSpeedMult || 0.8) * (this.killer.mods?.implantMoveMult || 1);
+    if (this.hasStatusEffect(s, "hindered")) speed *= 0.85;
+    if (this.time < (s.hasteUntil || 0)) speed *= s.hasteMult || 1;
+    if (this.cheats.speedBoost) speed *= 1.45;
+    if (this.cheats.superSpeed) speed *= 2.25;
+    return speed;
+  }
+
+  attemptSelfUnhook(s) {
+    if (!s || s.status !== "hooked" || ![1, 2].includes(s.hookStage) || this.time < (s.nextSelfUnhookAt || 0)) return false;
+    const mods = s.mods || (s.isPlayer ? this.playerMods : this.emptyMods);
+    const guaranteed = !!mods.selfUnhookGuaranteed && !s.lastResortUsed;
+    s.selfUnhookAnimation = 0.65;
+    s.nextSelfUnhookAt = this.time + 5;
+    s.selfUnhookAttempts = (s.selfUnhookAttempts || 0) + 1;
+    const success = guaranteed || Math.random() < 0.05;
+    if (guaranteed) s.lastResortUsed = true;
+    if (success) {
+      const hook = this.hooks.find((h) => h.id === s.hookId);
+      if (hook) hook.survivorId = null;
+      s.status = "injured";
+      s.hookId = null;
+      s.hookedBy = null;
+      s.hookTimer = 0;
+      s.hitProtectionUntil = this.time + 1.5;
+      s.hasteUntil = this.time + 4;
+      s.hasteMult = 1.05;
+      this.applyStatusEffect(s, "haste", 4);
+      this.pushMessage(guaranteed ? "Last Resort — guaranteed escape!" : `${s.isPlayer ? "You" : s.name} escaped the hook!`);
+    } else {
+      s.hookTimer = Math.max(1, s.hookTimer - 1.5);
+    }
+    return true;
+  }
 
   updateStatusEffects(dt) {
-    for (const s of this.survivors) {
-      if (!s.statusEffects) continue;
-      for (const [effect, remaining] of Object.entries(s.statusEffects)) {
-        if (remaining <= dt) delete s.statusEffects[effect];
-        else s.statusEffects[effect] = remaining - dt;
+    for (const entity of [...this.survivors, this.killer]) {
+      if (entity.selfUnhookAnimation > 0) entity.selfUnhookAnimation = Math.max(0, entity.selfUnhookAnimation - dt);
+      if (!entity.statusEffects) continue;
+      for (const [effect, remaining] of Object.entries(entity.statusEffects)) {
+        if (remaining <= dt) delete entity.statusEffects[effect];
+        else entity.statusEffects[effect] = remaining - dt;
       }
-      if (this.hasStatusEffect(s, "hemorrhage") && !s.selfHealing && !s.healingTargetId && s.status === "injured") s.healProgress = Math.max(0, (s.healProgress || 0) - dt * 0.012);
+      if (entity.kind === "survivor" && this.hasStatusEffect(entity, "hemorrhage") && !entity.selfHealing && !entity.healingTargetId && entity.status === "injured") {
+        entity.healProgress = Math.max(0, (entity.healProgress || 0) - dt * 0.012);
+      }
     }
   }
 
@@ -809,7 +868,7 @@ export class Game {
     const trackingHealing = killerMods.trackHealing && this.survivors.some((s) => s.selfHealing || s.healingTargetId);
     const failureHaste = this.time < (this.killer.perkHasteUntil || 0) ? (killerMods.skillFailSpeedBoost || 1) : 1;
     const chaseMultiplier = this.killer.ai?.state === "chase" ? (killerMods.chaseSpeed || 1) : 1;
-    this.killer.speed = this.killerDef.speed * (killerMods.moveSpeedMult || 1) * Math.min(1.8, killerPerkSpeed * (this.powerOn ? (killerMods.endgameSpeed || 1) : 1) * failureHaste * (trackingHealing ? 1.12 : 1) * chaseMultiplier);
+    this.killer.speed = this.killerDef.speed * (killerMods.moveSpeedMult || 1) * Math.min(1.8, killerPerkSpeed * (this.powerOn ? (killerMods.endgameSpeed || 1) : 1) * failureHaste * (trackingHealing ? 1.12 : 1) * chaseMultiplier) * (this.killer.attack.phase === "recover" ? 0.58 : 1) * (this.hasStatusEffect(this.killer, "hindered") ? 0.85 : 1);
     this.killerAuraRange = Math.max(killerMods.auraRange || 0, this.powerOn ? (killerMods.endgameAuraRange || 0) : 0) * (killerMods.auraRangeMult || 1) + (killerMods.auraRangeBonus || 0);
 
     for (const s of this.survivors) {
@@ -939,28 +998,15 @@ export class Game {
 
     if (s.status === "hooked") {
       if (interactPressed && s.hookTimer > 0) {
-        if (s.hookStage === 1 && (s.selfUnhookAttempts || 0) < 3) {
-          s.selfUnhookAttempts = (s.selfUnhookAttempts || 0) + 1;
-          if (Math.random() < 0.04) {
-            const hook = this.hooks.find((h) => h.id === s.hookId);
-            if (hook) hook.survivorId = null;
-            s.status = "injured"; s.hookId = null; s.hookedBy = null; s.hookTimer = 0;
-            s.hitProtectionUntil = this.time + 4; s.hasteUntil = this.time + 2; s.hasteMult = 1.15;
-            this.pushMessage("You escaped the hook!");
-          } else {
-            s.hookTimer = Math.max(1, s.hookTimer - 2);
-            this.pushMessage(`Escape attempt ${s.selfUnhookAttempts}/3 failed.`);
-          }
-        } else if (s.hookStage >= 2) {
-          s.struggleGrip = 2.2;
-        }
+        if (s.hookStage >= 2) s.struggleGrip = 2.2;
+        this.attemptSelfUnhook(s);
         this.audio.hookStruggle();
         this.spawnBurst(s.x, s.y, "#ef4444", 2);
       }
       this.playerContext = {
         type: "struggle",
         hold: false,
-        label: s.hookStage >= 2 ? "Tap repeatedly to resist until rescued!" : `Self-unhook attempts: ${s.selfUnhookAttempts || 0}/3`,
+        label: s.hookStage >= 2 ? "Tap to struggle or attempt a 5% self-unhook!" : "Tap to attempt a 5% self-unhook!",
       };
       return;
     }
@@ -999,11 +1045,12 @@ export class Game {
         const killerDistance = I.dist(s.x, s.y, this.killer.x, this.killer.y);
         const outsideBonus = killerDistance > 300 ? this.playerMods.outsideTerrorSpeed : 1;
         const endgameBonus = this.powerOn ? this.playerMods.endgameRunSpeed : 1;
-        const injuryBonus = s.status === "injured" ? (this.playerMods.injuredRunSpeed || 1) : 1;
-        speed = (running ? SURVIVOR_BASE.runSpeed * this.playerMods.runSpeed : SURVIVOR_BASE.walkSpeed) * injuryBonus * outsideBonus * endgameBonus * (s.hasImplant ? ((this.killerDef.implant?.moveSpeedMult || 0.8) * (this.killer.mods?.implantMoveMult || 1)) : 1) * (this.hasStatusEffect(s, "hindered") ? 0.85 : 1) * (this.cheats.speedBoost ? 1.45 : 1) * (this.cheats.superSpeed ? 2.25 : 1);
+        speed = (running ? SURVIVOR_BASE.runSpeed : SURVIVOR_BASE.walkSpeed) * outsideBonus * endgameBonus;
+        speed = this.getSurvivorMovementSpeed(s, running, speed);
         if (s.skillCheck) speed = 0;
       }
-      if (this.time < (s.hasteUntil || 0)) speed *= s.hasteMult || 1;
+      if (s.status === "downed") speed = this.getSurvivorMovementSpeed(s, false);
+
       if (this.playerMods.chaseHaste > 0 && running && !this.hasStatusEffect(s, "exhausted") && (s.status === "healthy" || s.status === "injured") && this.mode === "survivor" && this.time >= (s.chasePerkReadyAt || 0) && !s.chasePerkTriggered && I.dist(s.x, s.y, this.killer.x, this.killer.y) < 300) {
         s.hasteUntil = this.time + this.playerMods.chaseHasteTime;
         this.applyStatusEffect(s, "haste", this.playerMods.chaseHasteTime);
@@ -1560,12 +1607,13 @@ export class Game {
 
       // SELF RECOVER
       if (s.recovering && s.status === "downed") {
-        const canUnbreakable = !!mods.unbreakable && !s.unbreakableUsed;
+        const canUnbreakable = !!mods.unbreakable && !s.unbreakableUsed && (!mods.selfUnhookGuaranteed || !s.lastResortUsed);
         s.recoverProgress = Math.min(canUnbreakable ? 1 : 0.95, s.recoverProgress + (dt / SURVIVOR_BASE.selfRecoverTime) * (mods.selfRecoverSpeed || 1) * (mods.allActionSpeed || 1));
         if (canUnbreakable && s.recoverProgress >= 1) {
           s.status = "injured";
           s.recoverProgress = 0;
           s.unbreakableUsed = true;
+          if (mods.selfUnhookGuaranteed) s.lastResortUsed = true;
           s.bleedoutStarted = false;
           this.spawnBurst(s.x, s.y, "#86efac", 8);
           this.pushMessage(`${s.isPlayer ? "You" : s.name} recovered with Unbreakable!`);
@@ -1942,7 +1990,6 @@ export class Game {
             if (s.status === "healthy") s.status = "injured";
             s.pinnedUntil = this.time + Math.max(0.5, ab.pinTime + (this.killer.mods?.trapPinBonus || 0));
             this.applyStatusEffect(s, "hindered", 5);
-            this.applyStatusEffect(s, "blindness", 12);
             this.applyStatusEffect(s, "exposed", 6);
             s.repairTargetId = null;
             s.path = null;
@@ -2052,6 +2099,7 @@ export class Game {
         label: s.archetype ? s.archetype.label : "You",
         status: s.status,
         hookStage: s.hookStage,
+         selfUnhookAnimation: s.selfUnhookAnimation || 0,
         isPlayer: s.isPlayer,
         color: s.color,
       })),
@@ -2159,6 +2207,7 @@ export class Game {
                 : null,
               stunTimer: k.status === "stunned" ? k.stunTimer : 0,
               attackPhase: k.attack.phase,
+               statusEffects: Object.entries(k.statusEffects || {}).filter(([, time]) => time > 0).map(([name, time]) => ({ name, time })),
               autoHit: !!this.input.autoHit,
               actionType: k.action ? k.action.type : null,
               actionProgress: k.action ? Math.min(1, k.action.timer / k.action.duration) : 0,

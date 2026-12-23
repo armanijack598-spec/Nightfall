@@ -29,21 +29,8 @@ export function updateSurvivorAI(game, s, dt) {
     s.wiggle = Math.min(1, (s.wiggle || 0) + dt * 0.07);
     if (s.wiggle >= 1) dropCarried(game, game.killer, "wiggle");
   }
-  if (s.status === "hooked" && s.hookStage === 1 && (s.selfUnhookAttempts || 0) < 3 && game.time >= (s.nextSelfUnhookAt || 0)) {
-    s.selfUnhookAttempts = (s.selfUnhookAttempts || 0) + 1;
-    s.nextSelfUnhookAt = game.time + 7.5;
-    if (Math.random() < 0.04) {
-      const hook = game.hooks.find((h) => h.id === s.hookId);
-      if (hook) hook.survivorId = null;
-      s.status = "injured";
-      s.hookId = null;
-      s.hookedBy = null;
-      s.hookTimer = 0;
-      s.hitProtectionUntil = game.time + 3;
-      game.pushMessage(`${s.name} escaped the hook!`);
-    } else {
-      s.hookTimer = Math.max(1, s.hookTimer - 2);
-    }
+  if (s.status === "hooked" && s.hookTimer > 0 && game.time >= (s.nextSelfUnhookAt || 0)) {
+    game.attemptSelfUnhook(s);
   }
   if (s.status === "hooked" || s.status === "carried" || s.status === "sacrificed" || s.status === "escaped") {
     s.repairTargetId = null;
@@ -496,9 +483,7 @@ function executeRemoveImplant(game, s, dt, opts) {
 
 function navigate(game, s, tx, ty, speed, dt, opts) {
   const ai = s.ai;
-  if (s.hasImplant) speed *= (game.killerDef.implant?.moveSpeedMult || 0.8) * (game.killer.mods?.implantMoveMult || 1);
-  if (game.hasStatusEffect?.(s, "hindered")) speed *= 0.85;
-  if (game.time < (s.hasteUntil || 0)) speed *= (s.hasteMult || 1);
+  speed = game.getSurvivorMovementSpeed(s, s.status !== "downed", speed);
   ai.pathTimer -= dt;
   const targetChanged = !s.pathTarget || dist(s.pathTarget.x, s.pathTarget.y, tx, ty) > 26;
   if (ai.pathTimer <= 0 || targetChanged || !s.path) {

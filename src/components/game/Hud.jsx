@@ -126,6 +126,7 @@ export default function Hud({ snapshot, settings, onPause, onLoadout, onToggleDe
                     />
                   </div>
                 )}
+                {s.selfUnhookAnimation > 0 && <div className="mt-1 animate-pulse text-[8px] font-black uppercase tracking-wider text-amber-300">Attempting self-unhook…</div>}
                 {!s.hasImplant && s.infection > 0 && <div className="mt-0.5 text-[8px] font-bold text-lime-300">Spore infection · {Math.round(s.infection)}%</div>}
                 {s.hasImplant && s.implantMax > 0 && (
                   <div className="mt-1">
@@ -257,6 +258,7 @@ export default function Hud({ snapshot, settings, onPause, onLoadout, onToggleDe
                 Stunned {player.stunTimer.toFixed(1)}s
               </div>
             )}
+            {!!player.statusEffects?.length && <div className="mt-1 flex flex-wrap gap-1">{player.statusEffects.map((effect) => <span key={effect.name} className="rounded border border-amber-400/30 bg-amber-500/10 px-1 py-px text-[8px] font-bold uppercase text-amber-200">{effect.name.replaceAll("_", " ")} · {Math.ceil(effect.time)}s</span>)}</div>}
           </div>
         )}
 

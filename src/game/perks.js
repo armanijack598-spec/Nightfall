@@ -127,7 +127,7 @@ const SURVIVOR_EFFECT_TEXT = {
   streetwise: "Good Skill Checks grant +2 additional Generator progress.",
   adrenaline_rush: "When the Exit Gates are powered, heal one health state and gain 50% Haste for 4 seconds.",
   marathoner: "While outside the Killer's Terror Radius, your movement speed is increased by 8%.",
-  sprint_burst: "When you start running, gain 50% Haste for 2 seconds. This Perk then goes on a 40-second cooldown.",
+  sprint_burst: "When you start running, gain 50% Haste for 2 seconds and become Exhausted for 40 seconds.",
   lithe: "After a rushed Window vault, gain 50% Haste for 3 seconds. This Perk then goes on a 40-second cooldown.",
   dead_hard: "While running, press [F] to avoid a hit for 0.5 seconds. This Perk then goes on a 30-second cooldown.",
   iron_skin: "You can withstand one additional hit before being put into the Dying State.",
@@ -247,7 +247,8 @@ const ORIGINAL_SURVIVOR_PERKS = [
   { id: "last_breath", name: "Last Breath", role: "survivor", icon: "Wind", description: "While Downed, crawl 35% faster, but your bleed-out timer is 10% shorter.", effects: { crawlSpeed: 1.35, bleedoutDurationMult: 0.9 }, implemented: true, source: "original" },
   { id: "rally_cry", name: "Rally Cry", role: "survivor", icon: "HeartPulse", description: "When you unhook a Survivor, both of you gain 8% Haste for 4 seconds. Your unhooking speed is also increased by 10%.", effects: { rescueSpeed: 1.1, rescueHaste: 1.08, rescueHasteTime: 4 }, implemented: true, source: "original" },
   { id: "circuit_medic", name: "Circuit Medic", role: "survivor", icon: "HeartPulse", description: "You heal other Survivors 20% faster, but heal yourself 10% slower.", effects: { healSpeed: 1.2, selfHealSpeed: 0.9 }, implemented: true, source: "original" },
-  { id: "quick_repair", name: "Quick Repair", role: "survivor", icon: "Wrench", description: "Repair Generators 10% faster, but Skill Check needles move 10% faster.", effects: { repairSpeed: 1.1, skillSweepSpeed: 1.1 }, implemented: true, source: "original" },
+  { id: "quick_repair", name: "Quick Repair", role: "survivor", icon: "Wrench", description: "• Repair Generators 10% faster.\n• Skill Check needles move 10% faster.", effects: { repairSpeed: 1.1, skillSweepSpeed: 1.1 }, implemented: true, source: "original" },
+  { id: "last_resort", name: "Last Resort", role: "survivor", icon: "ShieldCheck", description: "Once per Trial, choose one guaranteed escape: fully recover from the Dying State without help, or guarantee a self-unhook attempt on either Hook Stage. Using either option consumes the Perk.", effects: { unbreakable: true, selfUnhookGuaranteed: true }, implemented: true, source: "original" },
 ];
 for (const perk of ORIGINAL_SURVIVOR_PERKS) {
   if (!SURVIVOR_PERKS.some((existing) => existing.id === perk.id)) SURVIVOR_PERKS.push(perk);
@@ -351,7 +352,7 @@ export const ADDON_CATALOGUE = sourceCatalogue.ADDONS.map((addon) => ({
     scraps_wire: "Bonus Skill Check zones are 50% larger.",
     clean_cloth: "Your self-healing speed is increased by 15%.",
     rusted_key: "The first Generator you repair starts with 25% progress.",
-    map_fragment: "The Auras of Pallets and Hooks are revealed. The nearest unfinished Generator is highlighted.",
+    map_fragment: "Pallet and Hook Auras are revealed. The nearest unfinished Generator is highlighted.",
     styptic: "Gain a 15% chance to avoid a hit.",
     gauze: "Your self-healing speed is increased by 15%.",
     syringe: "Your self-healing speed is increased by 50%.",
@@ -365,7 +366,7 @@ export const ADDON_CATALOGUE = sourceCatalogue.ADDONS.map((addon) => ({
     broken_compass: "The Killer's Aura is revealed to you within 400 units.",
     stress_pill: "Your recovery speed while in the Dying State is increased by 15%."
   })[addon.id] || "This Add-on's effect is not currently active in gameplay.",
-  implemented: true,
+  implemented: false,
   source: "uploaded_catalogue",
 }));;
 ADDON_CATALOGUE.push(
@@ -380,6 +381,7 @@ ADDON_CATALOGUE.push(
   { id: "chalk_marks", name: "Chalk Marks", rarity: "ASHEN", description: "The Auras of Pallets and Windows are revealed through obstacles.", implemented: true, source: "custom" },
   { id: "silent_solder", name: "Silent Solder", rarity: "VERY RARE", description: "Failed Skill Checks do not create a noise notification for the Killer, but your Generator repair speed is reduced by 5%.", implemented: true, source: "custom" }
 );
+for (const addon of ADDON_CATALOGUE) addon.implemented = !addon.description.includes("not currently active");
 
 export const KILLER_ADDONS = [
   { id: "stalker_01", killer: "stalker", name: "Echo Fang", rarity: "UNCOMMON", description: "Lunge distance +15%; basic attack recovery +5%.", effects: {"abilityRangeMult": 1.15, "attackCooldown": 1.05} },
@@ -467,27 +469,6 @@ for (const addon of KILLER_ADDONS) {
     e.sporeDecayDelayMult = e.implantDormancyMult;
     delete e.implantDormancyMult;
   }
-  // Convert legacy general-stat add-ons into modifiers for the Killer's actual power.
-  if (addon.killer === "stalker") {
-    if (e.chaseSpeed !== undefined) e.abilitySpeedMult = e.chaseSpeed;
-    if (e.moveSpeedMult !== undefined) e.abilitySpeedMult = e.moveSpeedMult;
-    if (e.clueRangeMult !== undefined) e.abilityRangeMult = e.clueRangeMult;
-    if (e.auraRangeMult !== undefined) e.abilityRangeMult = e.auraRangeMult;
-    if (e.auraRangeBonus !== undefined) e.abilityRangeMult = 1 + e.auraRangeBonus / 960;
-    if (e.attackCooldown !== undefined) e.abilityCooldownMult = e.attackCooldown;
-    if (e.attackWindupMult !== undefined) e.abilityDurationMult = e.attackWindupMult;
-    if (e.palletBreakSpeed !== undefined) e.abilityDurationMult = e.palletBreakSpeed;
-    if (e.carrySpeedMult !== undefined) e.abilityDurationMult = e.carrySpeedMult;
-  }
-  if (addon.killer === "trapper" && e.clueRangeMult !== undefined) e.trapRadiusMult = e.clueRangeMult;
-  if (addon.killer === "trapper" && e.moveSpeedMult !== undefined) e.trapArmSpeed = e.moveSpeedMult;
-  if (addon.killer === "stalker") {
-    addon.effects = Object.fromEntries(Object.entries(e).filter(([key]) => ["abilityRangeMult", "abilitySpeedMult", "abilityDurationMult", "abilityCooldownMult"].includes(key)));
-  } else if (addon.killer === "trapper") {
-    addon.effects = Object.fromEntries(Object.entries(e).filter(([key]) => ["trapPinBonus", "trapArmSpeed", "trapRadiusMult", "trapPlaceTimeMult", "abilityCooldownMult"].includes(key)));
-  } else if (addon.killer === "infector") {
-    addon.effects = Object.fromEntries(Object.entries(e).filter(([key]) => ["implantTimerMult", "implantMoveMult", "implantActionMult", "implantRemovalTimeMult", "implantDrainMult", "implantAuraRangeBonus", "abilitySpeedMult", "abilityCooldownMult", "sporeInfectionMult", "sporeDecayMult", "sporeDecayDelayMult", "sporeProjectileSpeedMult", "sporeProjectileLifeMult", "sporeRangeMult", "sporeWidthMult", "sporeChargeDrainMult", "sporeRechargeMult", "sporeCorruptDurationMult"].includes(key)));
-  }
 }
 
 function describeKillerAddon(addon) {
@@ -539,6 +520,17 @@ for (const addon of KILLER_ADDONS) {
 const PERK_ICON_GLYPHS = Array.from(new Set(Array.from("✦✧❖◆◇⬟⬢◈◉◎◌◍◐◑◒◓◔◕☼☾☽⚝⚙⚒⚔⚡☄♜♞♟♠♣♥♦♨♧♤♢♩♪♫♬⚑⚐⚒⚓⚖⚗⚘⚛⚜⚝⚕⚙⚡⚒⚔⚰⚱⚲⚳⚴⚵⚶⚷⚸⚹⚺⚻⚼⚿⛁⛃⛊⛋⛏⛓⛨⛭⛯⛶⛬⛿☣☢☠☤☥☧☩☫☬☭☮☯☸♁♆♇♅♄♃♉♊♋♌♍♎♏♐♑♒♓")));
 [...SURVIVOR_PERKS, ...KILLER_PERKS].forEach((perk, index) => { perk.icon = PERK_ICON_GLYPHS[index] || `✦${index + 1}`; perk.sourceIcon = perk.icon; });
 
+function normalizeEffectBullets(item) {
+  if (!item?.description) return;
+  item.description = item.description.split("\n").flatMap((line) =>
+    line.split(/(?<=[.!?])\s+(?=[A-Z•])/).map((part) => {
+      const clean = part.trim();
+      if (!clean || clean.startsWith("•")) return clean;
+      return "• " + clean;
+    })
+  ).join("\n");
+}
+[...SURVIVOR_PERKS, ...KILLER_PERKS, ...ADDON_CATALOGUE, ...KILLER_ADDONS].forEach(normalizeEffectBullets);
 export const ALL_PERKS = [...SURVIVOR_PERKS, ...KILLER_PERKS];
 
 export function emptyModifiers() {
@@ -583,6 +575,7 @@ export function emptyModifiers() {
     crawlSpeed: 1,
     bleedoutDurationMult: 1,
     unbreakable: false,
+    selfUnhookGuaranteed: false,
     resilience: false,
     wellMakeIt: false,
     rescueHaste: 1,
@@ -666,6 +659,7 @@ export function computeModifiers(perkIds, addonIds = []) {
     mods.crawlSpeed *= e.crawlSpeed ?? 1;
     mods.bleedoutDurationMult *= e.bleedoutDurationMult ?? 1;
     mods.unbreakable = mods.unbreakable || !!e.unbreakable;
+    mods.selfUnhookGuaranteed = mods.selfUnhookGuaranteed || !!e.selfUnhookGuaranteed;
     mods.resilience = mods.resilience || !!e.resilience;
     mods.wellMakeIt = mods.wellMakeIt || !!e.wellMakeIt;
     if (e.rescueHaste) {
@@ -719,6 +713,10 @@ export function computeModifiers(perkIds, addonIds = []) {
     spring_insert: { chaseCooldown: -3 },
     lucky_coin: { avoidHitChance: 0.15 },
   };
+  for (const addon of ADDON_CATALOGUE) {
+    addon.implemented = !!addonEffects[addon.id];
+    if (!addon.implemented) addon.description = "Cosmetic only — no gameplay effect.";
+  }
   for (const id of addonIds || []) {
     const e = addonEffects[id];
     if (!e) continue;
@@ -747,12 +745,13 @@ export function computeModifiers(perkIds, addonIds = []) {
     mods.nearestGeneratorAura = mods.nearestGeneratorAura || !!e.nearestGeneratorAura;
     mods.visionRangeMult *= e.visionRangeMult ?? 1;
     mods.injuredVisionMult *= e.injuredVisionMult ?? 1;
+    mods.clueRange *= e.clueRangeMult ?? 1;
   }
   for (const id of addonIds || []) {
     const addon = KILLER_ADDONS.find((a) => a.id === id);
     if (!addon) continue;
     const e = addon.effects || {};
-    for (const key of ["abilityRangeMult", "abilityCooldownMult", "abilityDurationMult", "abilitySpeedMult", "trapArmSpeed", "trapRadiusMult", "trapPlaceTimeMult", "implantTimerMult", "implantMoveMult", "implantActionMult", "implantRemovalTimeMult", "implantDrainMult", "sporeInfectionMult", "sporeDecayMult", "sporeDecayDelayMult", "sporeProjectileSpeedMult", "sporeProjectileLifeMult", "sporeRangeMult", "sporeWidthMult", "sporeChargeDrainMult", "sporeRechargeMult", "sporeCorruptDurationMult"]) mods[key] = (mods[key] ?? 1) * (e[key] ?? 1);
+    for (const key of ["abilityRangeMult", "abilityCooldownMult", "abilityDurationMult", "abilitySpeedMult", "attackCooldown", "attackWindupMult", "moveSpeedMult", "chaseSpeed", "carrySpeedMult", "palletBreakSpeed", "clueRangeMult", "auraRangeMult", "trapArmSpeed", "trapRadiusMult", "trapPlaceTimeMult", "implantTimerMult", "implantMoveMult", "implantActionMult", "implantRemovalTimeMult", "implantDrainMult", "sporeInfectionMult", "sporeDecayMult", "sporeDecayDelayMult", "sporeProjectileSpeedMult", "sporeProjectileLifeMult", "sporeRangeMult", "sporeWidthMult", "sporeChargeDrainMult", "sporeRechargeMult", "sporeCorruptDurationMult"]) mods[key] = (mods[key] ?? 1) * (e[key] ?? 1);
     mods.trapPinBonus += e.trapPinBonus ?? 0;
     mods.auraRangeBonus += e.auraRangeBonus ?? 0;
     mods.implantAuraRangeBonus += e.implantAuraRangeBonus ?? 0;

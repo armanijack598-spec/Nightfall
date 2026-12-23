@@ -39,5 +39,15 @@ assert.doesNotMatch(ai, /if \(kk && !killer\.carryingId\)/, "Pallet-save logic m
 assert.match(ai, /crawlTarget[\s\S]{0,1000}navigate\(game, s, crawlTarget\.x, crawlTarget\.y/, "Downed AI must be able to crawl toward a safer pallet/window loop");
 checks.push("Dead Hard timing", "AI pallet saves during carry", "Downed AI loop positioning");
 
+assert.ok(perks.includes('id: "last_resort"') && perks.includes("selfUnhookGuaranteed: true"), "Last Resort must grant a guaranteed self-unhook/self-recovery use");
+assert.ok(game.includes("attemptSelfUnhook(s)") && game.includes("Math.random() < 0.05"), "Both hook stages must use the 5% self-unhook roll");
+assert.ok(ai.includes("game.attemptSelfUnhook(s)"), "AI Survivors must use the shared self-unhook resolver");
+assert.ok(game.includes("getSurvivorMovementSpeed(s, running, speed)") && ai.includes("game.getSurvivorMovementSpeed(s, s.status !== \"downed\", speed)"), "Player and AI Survivors must use the same movement calculation");
+assert.ok(game.includes('this.killer.attack.phase === "recover" ? 0.58 : 1'), "Killer movement must be slowed throughout attack recovery");
+assert.ok(interactions.includes('s.hasteUntil = game.time + 4;') && interactions.includes('game.applyStatusEffect?.(s, "haste", 4)'), "Survivors must receive timed four-second post-hit Haste");
+assert.ok(game.includes("allowedSides.includes(entity.kind)") && game.includes("[...this.survivors, this.killer]"), "Timed status effects must be side-validated and expire for both sides");
+assert.ok(perks.includes("addon.implemented = !!addonEffects[addon.id]") && perks.includes('"attackCooldown", "attackWindupMult", "moveSpeedMult"'), "Killer add-on implementation flags and advertised modifiers must be wired");
+checks.push("Last Resort", "5% self-unhook on both stages", "shared player/AI movement", "Killer attack recovery slow", "four-second post-hit Haste", "timed side-validated status effects", "killer add-on modifier coverage");
+
 console.log("PASS: " + checks.length + " perk/gameplay regression checks");
 for (const check of checks) console.log("  ✓ " + check);
