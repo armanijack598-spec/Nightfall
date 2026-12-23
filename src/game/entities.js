@@ -123,6 +123,7 @@ export function createKiller(killerDef, spawn, mods, isPlayer) {
     },
     abilityCooldown: 0,
     sporeCharge: killerDef.id === "infector" ? 100 : 0,
+    sporeWindup: 0,
     sporeAiFiringUntil: 0,
     corruptPurgeUntil: 0,
     perkStacks: { save_best: 0 },
