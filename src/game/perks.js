@@ -247,7 +247,8 @@ const ORIGINAL_SURVIVOR_PERKS = [
   { id: "last_breath", name: "Last Breath", role: "survivor", icon: "Wind", description: "While Downed, crawl 35% faster, but your bleed-out timer is 10% shorter.", effects: { crawlSpeed: 1.35, bleedoutDurationMult: 0.9 }, implemented: true, source: "original" },
   { id: "rally_cry", name: "Rally Cry", role: "survivor", icon: "HeartPulse", description: "When you unhook a Survivor, both of you gain 8% Haste for 4 seconds. Your unhooking speed is also increased by 10%.", effects: { rescueSpeed: 1.1, rescueHaste: 1.08, rescueHasteTime: 4 }, implemented: true, source: "original" },
   { id: "circuit_medic", name: "Circuit Medic", role: "survivor", icon: "HeartPulse", description: "You heal other Survivors 20% faster, but heal yourself 10% slower.", effects: { healSpeed: 1.2, selfHealSpeed: 0.9 }, implemented: true, source: "original" },
-  { id: "quick_repair", name: "Quick Repair", role: "survivor", icon: "Wrench", description: "Repair Generators 10% faster, but Skill Check needles move 10% faster.", effects: { repairSpeed: 1.1, skillSweepSpeed: 1.1 }, implemented: true, source: "original" },
+  { id: "quick_repair", name: "Quick Repair", role: "survivor", icon: "Wrench", description: "• Repair Generators 10% faster.\n• Skill Check needles move 10% faster.", effects: { repairSpeed: 1.1, skillSweepSpeed: 1.1 }, implemented: true, source: "original" },
+  { id: "last_resort", name: "Last Resort", role: "survivor", icon: "ShieldCheck", description: "Once per Trial, choose one guaranteed escape: fully recover from the Dying State without help, or guarantee a self-unhook attempt on either Hook Stage. Using either option consumes the Perk.", effects: { unbreakable: true, selfUnhookGuaranteed: true }, implemented: true, source: "original" },
 ];
 for (const perk of ORIGINAL_SURVIVOR_PERKS) {
   if (!SURVIVOR_PERKS.some((existing) => existing.id === perk.id)) SURVIVOR_PERKS.push(perk);
@@ -365,7 +366,7 @@ export const ADDON_CATALOGUE = sourceCatalogue.ADDONS.map((addon) => ({
     broken_compass: "The Killer's Aura is revealed to you within 400 units.",
     stress_pill: "Your recovery speed while in the Dying State is increased by 15%."
   })[addon.id] || "This Add-on's effect is not currently active in gameplay.",
-  implemented: true,
+  implemented: false,
   source: "uploaded_catalogue",
 }));;
 ADDON_CATALOGUE.push(
@@ -539,6 +540,15 @@ for (const addon of KILLER_ADDONS) {
 const PERK_ICON_GLYPHS = Array.from(new Set(Array.from("✦✧❖◆◇⬟⬢◈◉◎◌◍◐◑◒◓◔◕☼☾☽⚝⚙⚒⚔⚡☄♜♞♟♠♣♥♦♨♧♤♢♩♪♫♬⚑⚐⚒⚓⚖⚗⚘⚛⚜⚝⚕⚙⚡⚒⚔⚰⚱⚲⚳⚴⚵⚶⚷⚸⚹⚺⚻⚼⚿⛁⛃⛊⛋⛏⛓⛨⛭⛯⛶⛬⛿☣☢☠☤☥☧☩☫☬☭☮☯☸♁♆♇♅♄♃♉♊♋♌♍♎♏♐♑♒♓")));
 [...SURVIVOR_PERKS, ...KILLER_PERKS].forEach((perk, index) => { perk.icon = PERK_ICON_GLYPHS[index] || `✦${index + 1}`; perk.sourceIcon = perk.icon; });
 
+function normalizeEffectBullets(item) {
+  if (!item?.description) return;
+  item.description = item.description.split("\n").map((line) => {
+    const clean = line.trim();
+    if (!clean || clean.startsWith("•")) return clean;
+    return "• " + clean;
+  }).join("\n");
+}
+[...SURVIVOR_PERKS, ...KILLER_PERKS, ...ADDON_CATALOGUE, ...KILLER_ADDONS].forEach(normalizeEffectBullets);
 export const ALL_PERKS = [...SURVIVOR_PERKS, ...KILLER_PERKS];
 
 export function emptyModifiers() {
@@ -583,6 +593,7 @@ export function emptyModifiers() {
     crawlSpeed: 1,
     bleedoutDurationMult: 1,
     unbreakable: false,
+    selfUnhookGuaranteed: false,
     resilience: false,
     wellMakeIt: false,
     rescueHaste: 1,
@@ -666,6 +677,7 @@ export function computeModifiers(perkIds, addonIds = []) {
     mods.crawlSpeed *= e.crawlSpeed ?? 1;
     mods.bleedoutDurationMult *= e.bleedoutDurationMult ?? 1;
     mods.unbreakable = mods.unbreakable || !!e.unbreakable;
+    mods.selfUnhookGuaranteed = mods.selfUnhookGuaranteed || !!e.selfUnhookGuaranteed;
     mods.resilience = mods.resilience || !!e.resilience;
     mods.wellMakeIt = mods.wellMakeIt || !!e.wellMakeIt;
     if (e.rescueHaste) {
@@ -719,6 +731,10 @@ export function computeModifiers(perkIds, addonIds = []) {
     spring_insert: { chaseCooldown: -3 },
     lucky_coin: { avoidHitChance: 0.15 },
   };
+  for (const addon of ADDON_CATALOGUE) {
+    addon.implemented = !!addonEffects[addon.id];
+    if (!addon.implemented) addon.description = "Cosmetic only — no gameplay effect.";
+  }
   for (const id of addonIds || []) {
     const e = addonEffects[id];
     if (!e) continue;
@@ -752,7 +768,7 @@ export function computeModifiers(perkIds, addonIds = []) {
     const addon = KILLER_ADDONS.find((a) => a.id === id);
     if (!addon) continue;
     const e = addon.effects || {};
-    for (const key of ["abilityRangeMult", "abilityCooldownMult", "abilityDurationMult", "abilitySpeedMult", "trapArmSpeed", "trapRadiusMult", "trapPlaceTimeMult", "implantTimerMult", "implantMoveMult", "implantActionMult", "implantRemovalTimeMult", "implantDrainMult", "sporeInfectionMult", "sporeDecayMult", "sporeDecayDelayMult", "sporeProjectileSpeedMult", "sporeProjectileLifeMult", "sporeRangeMult", "sporeWidthMult", "sporeChargeDrainMult", "sporeRechargeMult", "sporeCorruptDurationMult"]) mods[key] = (mods[key] ?? 1) * (e[key] ?? 1);
+    for (const key of ["abilityRangeMult", "abilityCooldownMult", "abilityDurationMult", "abilitySpeedMult", "attackCooldown", "attackWindupMult", "moveSpeedMult", "chaseSpeed", "carrySpeedMult", "palletBreakSpeed", "clueRangeMult", "auraRangeMult", "trapArmSpeed", "trapRadiusMult", "trapPlaceTimeMult", "implantTimerMult", "implantMoveMult", "implantActionMult", "implantRemovalTimeMult", "implantDrainMult", "sporeInfectionMult", "sporeDecayMult", "sporeDecayDelayMult", "sporeProjectileSpeedMult", "sporeProjectileLifeMult", "sporeRangeMult", "sporeWidthMult", "sporeChargeDrainMult", "sporeRechargeMult", "sporeCorruptDurationMult"]) mods[key] = (mods[key] ?? 1) * (e[key] ?? 1);
     mods.trapPinBonus += e.trapPinBonus ?? 0;
     mods.auraRangeBonus += e.auraRangeBonus ?? 0;
     mods.implantAuraRangeBonus += e.implantAuraRangeBonus ?? 0;
