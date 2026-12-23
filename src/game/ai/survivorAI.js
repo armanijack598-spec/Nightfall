@@ -1,5 +1,6 @@
 // Utility-based AI for survivor bots. Four archetypes with distinct priorities.
 import { SURVIVOR_BASE } from "../config";
+import { rememberEntity, recallEntity, scoreSurvivorThreat } from "./yukaTactics";
 import { findPath, followPath, setPath, hasLOS, pathClear } from "../navigation";
 import {
   dist,
@@ -17,7 +18,7 @@ const DBD_UNITS_PER_METER = 28;
 const DBD_CHASE_END_DISTANCE = 18 * DBD_UNITS_PER_METER;
 const DBD_LOST_SIGHT_SECONDS = 8;
 function freshKnown(game, s) {
-  const kk = s.ai.knownKiller;
+  const kk = recallEntity(s.ai.killerMemory, game.killer, game.time) || s.ai.knownKiller;
   if (!kk) return null;
   const age = game.time - kk.t;
   if (age > DBD_LOST_SIGHT_SECONDS) return null;
@@ -59,6 +60,7 @@ export function updateSurvivorAI(game, s, dt) {
     else if (d < 340 && hasLOS(game.map, s.x, s.y, killer.x, killer.y)) sees = true;
     if (sees) {
       ai.knownKiller = { x: killer.x, y: killer.y, t: game.time };
+      rememberEntity(ai, "killerMemory", killer, killer.x, killer.y, game.time);
       ai.lastSeenKillerAt = game.time;
       if (p.id === "team") {
         game.sharedKiller = { x: killer.x, y: killer.y, t: game.time };
@@ -140,8 +142,11 @@ function decide(game, s) {
   let threatDist = kk ? dist(s.x, s.y, kk.x, kk.y) : Infinity;
   const killer = game.killer;
   if (killer && killer.carryingId) threatDist += 170; // carrying survivors can't attack
-  const panic = threatDist < p.fleeAt;
-  const danger = threatDist < p.threatRadius;
+  const threatScore = kk
+    ? scoreSurvivorThreat(threatDist, time - kk.t < 1.5, !!killer?.carryingId)
+    : 0;
+  const panic = threatDist < p.fleeAt || threatScore >= 68;
+  const danger = threatDist < p.threatRadius || threatScore >= 38;
 
   if (danger && !panic && p.hideBonus > 0.4 && kk) {
     const cover = computeFleePoint(game, s, kk);
