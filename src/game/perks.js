@@ -447,7 +447,7 @@ export const KILLER_ADDONS = [
   { id: "infector_13", killer: "infector", name: "Clinging Spores", rarity: "RARE", description: "Movement impairment +15%; action impairment +5%.", effects: {"implantMoveMult": 0.85, "implantActionMult": 0.95} },
   { id: "infector_14", killer: "infector", name: "Host Locator", rarity: "RARE", description: "Aura reveal range +180; implant duration -10%.", effects: {"implantAuraRangeBonus": 180, "implantTimerMult": 0.9} },
   { id: "infector_15", killer: "infector", name: "Long Dormancy", rarity: "RARE", description: "Dormancy +20%; attack recovery +6%.", effects: {"implantDormancyMult": 1.2, "attackCooldown": 1.06} },
-  { id: "infector_16", killer: "infector", name: "Mature Colony", rarity: "VERY RARE", description: "Implant duration +25%; removal time +12%.", effects: {"implantTimerMult": 1.25, "implantRemovalTimeMult": 1.12} },
+  { id: "infector_16", killer: "infector", name: "Mature Colony", rarity: "VERY RARE", description: "Corrupt Purge lasts 25% longer, but tank recharge takes 12% longer. Implant duration +25%; removal time +12%.", effects: {"implantTimerMult": 1.25, "implantRemovalTimeMult": 1.12, "sporeCorruptDurationMult": 1.25, "sporeRechargeMult": 1.12} },
   { id: "infector_17", killer: "infector", name: "Black Mycelium", rarity: "VERY RARE", description: "Movement impairment +20%; implant drains 15% faster.", effects: {"implantMoveMult": 0.8, "implantDrainMult": 1.15} },
   { id: "infector_18", killer: "infector", name: "Suture Bloom", rarity: "VERY RARE", description: "Removal time -30%; actions slowed 10% more.", effects: {"implantRemovalTimeMult": 0.7, "implantActionMult": 0.9} },
   { id: "infector_19", killer: "infector", name: "Parasitic Beacon", rarity: "VERY RARE", description: "Aura reveal range +260; movement impairment +8%.", effects: {"implantAuraRangeBonus": 260, "implantMoveMult": 0.92} },
@@ -486,7 +486,7 @@ for (const addon of KILLER_ADDONS) {
   } else if (addon.killer === "trapper") {
     addon.effects = Object.fromEntries(Object.entries(e).filter(([key]) => ["trapPinBonus", "trapArmSpeed", "trapRadiusMult", "trapPlaceTimeMult", "abilityCooldownMult"].includes(key)));
   } else if (addon.killer === "infector") {
-    addon.effects = Object.fromEntries(Object.entries(e).filter(([key]) => ["implantTimerMult", "implantMoveMult", "implantActionMult", "implantRemovalTimeMult", "implantDrainMult", "implantAuraRangeBonus", "abilitySpeedMult", "abilityCooldownMult", "sporeInfectionMult", "sporeDecayMult", "sporeDecayDelayMult", "sporeProjectileSpeedMult", "sporeProjectileLifeMult", "sporeRangeMult", "sporeWidthMult", "sporeChargeDrainMult", "sporeRechargeMult"].includes(key)));
+    addon.effects = Object.fromEntries(Object.entries(e).filter(([key]) => ["implantTimerMult", "implantMoveMult", "implantActionMult", "implantRemovalTimeMult", "implantDrainMult", "implantAuraRangeBonus", "abilitySpeedMult", "abilityCooldownMult", "sporeInfectionMult", "sporeDecayMult", "sporeDecayDelayMult", "sporeProjectileSpeedMult", "sporeProjectileLifeMult", "sporeRangeMult", "sporeWidthMult", "sporeChargeDrainMult", "sporeRechargeMult", "sporeCorruptDurationMult"].includes(key)));
   }
 }
 
@@ -524,6 +524,7 @@ function describeKillerAddon(addon) {
   if (e.sporeWidthMult !== undefined) range(e.sporeWidthMult, "Spore spray width");
   if (e.sporeChargeDrainMult !== undefined) duration(e.sporeChargeDrainMult, "Spore tank drain rate");
   if (e.sporeRechargeMult !== undefined) duration(e.sporeRechargeMult, "Spore tank recharge time");
+  if (e.sporeCorruptDurationMult !== undefined) duration(e.sporeCorruptDurationMult, "Corrupt Purge duration");
   if (e.sporeDecayMult !== undefined) speed(e.sporeDecayMult, "Infection decay rate");
   if (e.sporeDecayDelayMult !== undefined) duration(e.sporeDecayDelayMult, "Delay before infection starts fading");
   if (e.sporeProjectileSpeedMult !== undefined) speed(e.sporeProjectileSpeedMult, "Spore projectile speed");
@@ -613,7 +614,7 @@ export function emptyModifiers() {
     visionRangeMult: 1,
     injuredVisionMult: 1,
     unhookProtectionTime: 0,
-    chaseSpeed: 1, moveSpeedMult: 1, abilityRangeMult: 1, abilityCooldownMult: 1, abilityDurationMult: 1, abilitySpeedMult: 1, trapPinBonus: 0, trapArmSpeed: 1, trapRadiusMult: 1, trapPlaceTimeMult: 1, auraRangeBonus: 0, auraRangeMult: 1, attackWindupMult: 1, implantTimerMult: 1, implantMoveMult: 1, implantActionMult: 1, implantRemovalTimeMult: 1, implantDormancyMult: 1, implantDrainMult: 1, implantAuraRangeBonus: 0, sporeInfectionMult: 1, sporeDecayMult: 1, sporeDecayDelayMult: 1, sporeProjectileSpeedMult: 1, sporeProjectileLifeMult: 1, sporeRangeMult: 1, sporeWidthMult: 1, sporeChargeDrainMult: 1, sporeRechargeMult: 1,
+    chaseSpeed: 1, moveSpeedMult: 1, abilityRangeMult: 1, abilityCooldownMult: 1, abilityDurationMult: 1, abilitySpeedMult: 1, trapPinBonus: 0, trapArmSpeed: 1, trapRadiusMult: 1, trapPlaceTimeMult: 1, auraRangeBonus: 0, auraRangeMult: 1, attackWindupMult: 1, implantTimerMult: 1, implantMoveMult: 1, implantActionMult: 1, implantRemovalTimeMult: 1, implantDormancyMult: 1, implantDrainMult: 1, implantAuraRangeBonus: 0, sporeInfectionMult: 1, sporeDecayMult: 1, sporeDecayDelayMult: 1, sporeProjectileSpeedMult: 1, sporeProjectileLifeMult: 1, sporeRangeMult: 1, sporeWidthMult: 1, sporeChargeDrainMult: 1, sporeRechargeMult: 1, sporeCorruptDurationMult: 1,
   };
 }
 
@@ -751,7 +752,7 @@ export function computeModifiers(perkIds, addonIds = []) {
     const addon = KILLER_ADDONS.find((a) => a.id === id);
     if (!addon) continue;
     const e = addon.effects || {};
-    for (const key of ["abilityRangeMult", "abilityCooldownMult", "abilityDurationMult", "abilitySpeedMult", "trapArmSpeed", "trapRadiusMult", "trapPlaceTimeMult", "implantTimerMult", "implantMoveMult", "implantActionMult", "implantRemovalTimeMult", "implantDrainMult", "sporeInfectionMult", "sporeDecayMult", "sporeDecayDelayMult", "sporeProjectileSpeedMult", "sporeProjectileLifeMult", "sporeRangeMult", "sporeWidthMult", "sporeChargeDrainMult", "sporeRechargeMult"]) mods[key] = (mods[key] ?? 1) * (e[key] ?? 1);
+    for (const key of ["abilityRangeMult", "abilityCooldownMult", "abilityDurationMult", "abilitySpeedMult", "trapArmSpeed", "trapRadiusMult", "trapPlaceTimeMult", "implantTimerMult", "implantMoveMult", "implantActionMult", "implantRemovalTimeMult", "implantDrainMult", "sporeInfectionMult", "sporeDecayMult", "sporeDecayDelayMult", "sporeProjectileSpeedMult", "sporeProjectileLifeMult", "sporeRangeMult", "sporeWidthMult", "sporeChargeDrainMult", "sporeRechargeMult", "sporeCorruptDurationMult"]) mods[key] = (mods[key] ?? 1) * (e[key] ?? 1);
     mods.trapPinBonus += e.trapPinBonus ?? 0;
     mods.auraRangeBonus += e.auraRangeBonus ?? 0;
     mods.implantAuraRangeBonus += e.implantAuraRangeBonus ?? 0;
