@@ -154,7 +154,7 @@ try {
       "-y", "-v", "error", "-i", temporaryWebm,
       "-map", "0:v:0", "-map", "0:a:0",
       "-c:v", "libx264", "-preset", "ultrafast", "-crf", String(SETTINGS.crf),
-      "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", String(SETTINGS.audioBitsPerSecond),
+      "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", String(SETTINGS.audioBitsPerSecond),
       "-movflags", "+faststart", mp4,
     ], { encoding: "utf8" });
     if (ffmpeg.status !== 0) {
