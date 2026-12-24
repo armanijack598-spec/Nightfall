@@ -111,17 +111,18 @@ for (const map of MAPS) {
 
 
 export function getLoopTestCatalog(){
- const usedPallets=new Set(),usedWindows=new Set();
- return MAPS.flatMap(map=>map.loops.map((loop,index)=>{
-  const center={x:loop.x+loop.w/2,y:loop.y+loop.h/2};
-  const nearest=(items,used)=>items.map((item,i)=>({item,i,d:Math.hypot(item.x-center.x,item.y-center.y)}))
-   .filter(v=>!used.has(v.i)).sort((a,b)=>a.d-b.d)[0];
-  const p=nearest(map.palletSpots,usedPallets),w=nearest(map.windowSpots,usedWindows);
-  const pallet=p&&p.d<=12? (usedPallets.add(p.i),{...p.item}):null;
-  const window=w&&w.d<=12? (usedWindows.add(w.i),{...w.item}):null;
-  return {id:`${map.id}-loop-${String(index+1).padStart(2,"0")}`,mapId:map.id,mapName:map.name,
-   type:loop.type,x:loop.x,y:loop.y,w:loop.w,h:loop.h,wallRects:loop.wallRects.map(r=>({...r})),pallet,window};
- }));
+ return MAPS.flatMap(map=>{
+  const usedPallets=new Set(),usedWindows=new Set();
+  return map.loops.map((loop,index)=>{
+   const center={x:loop.x+loop.w/2,y:loop.y+loop.h/2};
+   const inside=item=>item.x>=loop.x-3&&item.x<=loop.x+loop.w+3&&item.y>=loop.y-3&&item.y<=loop.y+loop.h+3;
+   const nearest=(items,used)=>items.map((item,i)=>({item,i,d:Math.hypot(item.x-center.x,item.y-center.y)})).filter(v=>!used.has(v.i)&&inside(v.item)).sort((a,b)=>a.d-b.d)[0];
+   const p=nearest(map.palletSpots,usedPallets),w=nearest(map.windowSpots,usedWindows);
+   const pallet=p?(usedPallets.add(p.i),{...p.item}):null;
+   const window=w?(usedWindows.add(w.i),{...w.item}):null;
+   return {id:`${map.id}-loop-${String(index+1).padStart(2,"0")}`,mapId:map.id,mapName:map.name,type:loop.type,x:loop.x,y:loop.y,w:loop.w,h:loop.h,wallRects:loop.wallRects.map(r=>({...r})),pallet,window};
+  });
+ });
 }
 
 function rngFor(seed){let s=seed>>>0;return()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296);}
