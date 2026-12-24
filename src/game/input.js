@@ -124,8 +124,8 @@ export class Input {
   }
 
   lookBy(dx, dy) {
-    this.cameraYaw -= dx * 0.0045;
-    this.cameraPitch = Math.max(-0.42, Math.min(0.32, this.cameraPitch + dy * 0.003));
+    this.cameraYaw += dx * 0.0045;
+    this.cameraPitch = Math.max(-0.42, Math.min(0.32, this.cameraPitch - dy * 0.003));
   }
 
   setAimDirection(x, y) {
