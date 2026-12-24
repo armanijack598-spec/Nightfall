@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { TILE, MAP_W, MAP_H, WORLD_W, WORLD_H } from "./config";
 import { T_WALL, T_WINDOW, T_CRATE, T_GATE } from "./navigation";
+import { loadCharacterAsset, characterAnimationState, updateCharacterAnimation } from "./characterAssets";
 
 const mat = (color, roughness = 0.88, metalness = 0.04) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
 const materials = {
@@ -109,6 +110,8 @@ export class Renderer3D {
     this.dynamic = new THREE.Group();
     this.scene.add(this.dynamic);
     this.actors = new Map();
+    this.characterAssets = new Map();
+    this.animationClock = new THREE.Clock();
     this.trapMeshes = new Map();
     this.sporeBeam = null;
     this._buildWorld();
@@ -177,6 +180,16 @@ export class Renderer3D {
       const mesh = actor(entity === game.killer ? materials.killer : materials.survivor);
       this.actors.set(entity.id, mesh);
       this.dynamic.add(mesh);
+      const assetUrl = entity === game.killer ? "/assets/characters/killer.glb" : "/assets/characters/survivor.glb";
+      loadCharacterAsset(assetUrl, mesh).then((asset) => {
+        this.characterAssets.set(entity.id, asset);
+        // Keep the lightweight procedural rig visible until the external GLB is ready.
+        for (const child of mesh.children) {
+          if (child !== asset.root) child.visible = false;
+        }
+      }).catch(() => {
+        // Missing or invalid assets deliberately leave the procedural fallback active.
+      });
     }
     for (const trap of game.traps || []) this._createTrapMesh(trap);
     for (const gen of game.generators || []) {
@@ -235,6 +248,7 @@ export class Renderer3D {
   render(width, height, focus, mode, gameTime) {
     this.resize(width, height);
     const game = this.game;
+    const animationDelta = Math.min(0.05, this.animationClock.getDelta());
     const entity = focus || game.playerSurvivor || game.killer;
     if (!entity) return;
 
@@ -316,6 +330,8 @@ export class Renderer3D {
       }
       mesh.rotation.y = -(entity.facing || 0) - Math.PI / 2;
       mesh.scale.y = down || carried ? 0.72 : hooked ? 0.9 : 1;
+      const externalAsset = this.characterAssets.get(entity.id);
+      if (externalAsset) updateCharacterAnimation(externalAsset, characterAnimationState(entity, game), animationDelta);
       const parts = mesh.userData.animParts;
       if (parts) {
         const moving = Math.min(1, Math.hypot(entity.vx || 0, entity.vy || 0) / 100);
