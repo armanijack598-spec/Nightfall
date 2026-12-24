@@ -704,7 +704,35 @@ function randomizeObjects(base, mapRecord, seed) {
     rng,
     layout.loopTiles
   );
-  if (layout.windows.length < 4) layout.windows = clonePoints(base.windows);
+  if (layout.windows.length < 4) {
+    // Never restore the base-map window list blindly: randomized pallets may
+    // use one of those window tiles as a required support wall.
+    const palletSupportWalls = new Set();
+    for (const pallet of layout.pallets) {
+      if (pallet.dir === "v") {
+        palletSupportWalls.add(key(pallet.x, pallet.y - 1));
+        palletSupportWalls.add(key(pallet.x, pallet.y + 1));
+      } else {
+        palletSupportWalls.add(key(pallet.x - 1, pallet.y));
+        palletSupportWalls.add(key(pallet.x + 1, pallet.y));
+      }
+    }
+    const windowKeys = new Set(layout.windows.map((point) => key(point.x, point.y)));
+    const fallbackWindows = shuffle([...(base.windowSpots || []), ...(base.windows || [])], rng);
+    for (const point of fallbackWindows) {
+      if (layout.windows.length >= 4) break;
+      const pointKey = key(point.x, point.y);
+      if (windowKeys.has(pointKey) || palletSupportWalls.has(pointKey) ||
+          structuralMap.tileAt(point.x, point.y) !== 1) continue;
+      const crossing = point.axis === "h"
+        ? [[point.x - 1, point.y], [point.x + 1, point.y]]
+        : [[point.x, point.y - 1], [point.x, point.y + 1]];
+      if (!crossing.every(([x, y]) => structuralMap.tileAt(x, y) === 0 && reachable.has(key(x, y)))) continue;
+      if (!farFrom(point, layout.windows, 2.5)) continue;
+      layout.windows.push({ ...point });
+      windowKeys.add(pointKey);
+    }
+  }
 
   const occupied = [...protectedPoints, ...layout.pallets, ...layout.windows];
   let generators = chooseDistributed(7, floor.filter((point) => farFrom(point, occupied, 2.2)), [], 4.5, rng);
