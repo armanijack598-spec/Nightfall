@@ -1,7 +1,7 @@
 // Utility-based AI for survivor bots. Four archetypes with distinct priorities.
 import { SURVIVOR_BASE } from "../config";
 import { rememberEntity, recallEntity, scoreSurvivorThreat } from "./yukaTactics";
-import { findPath, followPath, setPath, hasLOS, pathClear } from "../navigation";
+import { findPath, followPath, setPath, hasLOS, pathClear, randomFloorNear } from "../navigation";
 import {
   dist,
   dropPallet,
@@ -52,6 +52,10 @@ export function updateSurvivorAI(game, s, dt) {
   }
 
   // ---- perception: only what this survivor can see/hear, plus team callouts ----
+  if(game.hatch?.open&&dist(s.x,s.y,game.hatch.x,game.hatch.y)<190&&hasLOS(game.map,s.x,s.y,game.hatch.x,game.hatch.y))ai.knownHatch={x:game.hatch.x,y:game.hatch.y,t:game.time};
+  ai.knownGeneratorIds=ai.knownGeneratorIds||[];ai.knownGateIds=ai.knownGateIds||[];
+  for(const gen of game.generators)if(dist(s.x,s.y,gen.x,gen.y)<175&&hasLOS(game.map,s.x,s.y,gen.x,gen.y)&&!ai.knownGeneratorIds.includes(gen.id))ai.knownGeneratorIds.push(gen.id);
+  for(const gate of game.gates)if(dist(s.x,s.y,gate.x,gate.y)<230&&!ai.knownGateIds.includes(gate.id))ai.knownGateIds.push(gate.id);
   if(game.hatch?.open&&dist(s.x,s.y,game.hatch.x,game.hatch.y)<190&&hasLOS(game.map,s.x,s.y,game.hatch.x,game.hatch.y))ai.knownHatch={x:game.hatch.x,y:game.hatch.y,t:game.time};
   const killer = game.killer;
   if (killer) {
@@ -304,7 +308,13 @@ function decide(game, s) {
   }
 
   // ---- Repair generators ----
-  const gens = game.generators.filter((g) => !g.repaired && g.blockedUntil <= time);
+  const gens = game.generators.filter(g=>!g.repaired&&g.blockedUntil<=time&&ai.knownGeneratorIds.includes(g.id));
+  if(gens.length===0){
+    const unknown=game.generators.filter(g=>!g.repaired&&g.blockedUntil<=time&&!ai.knownGeneratorIds.includes(g.id))
+      .filter(g=>!game.survivors.some(o=>o.id!==s.id&&o.ai?.action==="search_generator"&&o.ai.targetId===g.id))
+      .sort((a,b)=>dist(s.x,s.y,a.x,a.y)-dist(s.x,s.y,b.x,b.y))[0];
+    if(unknown){ai.action="search_generator";ai.targetId=unknown.id;ai.target={type:"generator_search",id:unknown.id};return;}
+  }
   if (gens.length > 0) {
     const safety = (g) => {
       let sc = 1;
@@ -385,13 +395,9 @@ function execute(game, s, dt) {
   // ---- Downed: self-recovery + crawl away from a nearby killer ----
   if (s.status === "downed") {
     const onlySurvivor = game.survivors.filter((sv) => sv.status !== "escaped" && sv.status !== "sacrificed").length === 1;
-    if (game.hatch?.open && onlySurvivor) {
-      if (dist(s.x, s.y, game.hatch.x, game.hatch.y) < 46) {
-        s.hatchInteracting = true;
-        s.vx = 0; s.vy = 0;
-      } else {
-        navigate(game, s, game.hatch.x, game.hatch.y, SURVIVOR_BASE.crawlSpeed * (s.mods?.crawlSpeed || 1), dt, opts);
-      }
+    if(game.hatch?.open&&onlySurvivor&&ai.knownHatch){
+      if(dist(s.x,s.y,ai.knownHatch.x,ai.knownHatch.y)<46){s.hatchInteracting=true;s.vx=0;s.vy=0;}
+      else navigate(game,s,ai.knownHatch.x,ai.knownHatch.y,SURVIVOR_BASE.crawlSpeed*(s.mods?.crawlSpeed||1),dt,opts);
       return;
     }
     s.recovering = true;
@@ -473,6 +479,12 @@ function execute(game, s, dt) {
     case "repair":
       executeRepair(game, s, dt, opts);
       break;
+    case "search_generator": {
+      const target=game.generators.find(g=>g.id===ai.targetId&&!g.repaired);
+      if(target)navigate(game,s,target.x,target.y,SURVIVOR_BASE.runSpeed,dt,opts);
+      else {ai.action="idle";ai.targetId=null;}
+      break;
+    }
     case "rescue":
       executeRescue(game, s, dt, opts);
       break;
