@@ -115,6 +115,8 @@ try {
           constructHatchEnvelope({ interact: 1.5 }),
           constructCooldownEnvelope({ cooldown: 1.4 }),
         ] : [
+          constructGeneratorEnvelope({ repair: 1.5 }),
+          constructHatchEnvelope({ interact: 1.5 }),
           constructRechargeEnvelope({ recharge: 1.8 }),
           constructCooldownEnvelope({ cooldown: 1.8 }),
         ]),
