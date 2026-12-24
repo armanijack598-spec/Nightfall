@@ -146,6 +146,8 @@ export function createKiller(killerDef, spawn, mods, isPlayer) {
       bloodlust: 0,
       bloodlustTargetId: null,
       knownHatch: null,
+      knownGeneratorIds: [],
+      knownGateIds: [],
       genPatrolledAt: {},
       thinkTimer: 0,
       targetId: null,
