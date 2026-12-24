@@ -37,7 +37,7 @@ function rotateCells(loop,turns) {
  };
  const pallet=loop.pallet?transformResource(loop.pallet,b,turns,w,h):null;
  const window=loop.window?transformResource(loop.window,b,turns,w,h):null;
- return {wall,w,h,width:w+PAD*2,height:h+PAD*2,points,pallet,window};
+ return {wall,w:w+PAD*2,h:h+PAD*2,shapeW:w,shapeH:h,width:w+PAD*2,height:h+PAD*2,points,pallet,window};
 }
 function transformResource(p,b,turns,w,h){
  let x=p.x-b.minX,y=p.y-b.minY,ww=b.maxX-b.minX+1,hh=b.maxY-b.minY+1;
@@ -69,7 +69,7 @@ function shortestPathCount(grid,start,goal){
  return ways.get(key(goal.x,goal.y))||0;
 }
 function routeCycle(grid){
- const left=PAD-2,right=PAD+grid.w-1+2,top=PAD-2,bottom=PAD+grid.h-1+2,route=[];
+ const left=PAD-2,right=PAD+grid.shapeW-1+2,top=PAD-2,bottom=PAD+grid.shapeH-1+2,route=[];
  for(let x=left;x<=right;x++)route.push({x,y:top});
  for(let y=top+1;y<=bottom;y++)route.push({x:right,y});
  for(let x=right-1;x>=left;x--)route.push({x,y:bottom});
@@ -117,7 +117,7 @@ function svgFor(loop,results){
  const cell=14,pad=24,cols=2,rows=2,w=640,h=520;
  const panels=results.map((r,i)=>{
   const shape=rotateCells(loop,i),ox=(i%2)*320+pad,oy=Math.floor(i/2)*250+45;
-  const maxW=270,maxH=170,scale=Math.min(maxW/(shape.w+PAD*2),maxH/(shape.h+PAD*2));
+  const maxW=270,maxH=170,scale=Math.min(maxW/shape.w,maxH/shape.h);
   const sx=ox,sy=oy;
   let body="";
   for(const k of shape.wall){const [x,y]=k.split(",").map(Number);body+=`<rect x="${sx+x*scale}" y="${sy+y*scale}" width="${scale}" height="${scale}" fill="#64748b"/>`;}
