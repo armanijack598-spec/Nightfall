@@ -488,6 +488,8 @@ export function applyHit(game, k, s) {
     return false;
   }
   k.stats.hits++;
+  if(k.ai){k.ai.bloodlust=0;k.ai.chaseTime=0;}
+  s.killerCollisionIgnoreUntil=game.time+0.65;
   game.audio.hit();
   game.spawnBurst(s.x, s.y, "#ef4444", 8);
   if ((k.mods?.resetGenOnHit || k.mods?.genHitPenalty > 0) && s.repairTargetId) {
