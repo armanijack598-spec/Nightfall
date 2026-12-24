@@ -74,24 +74,6 @@ export default function TouchControls({ input, snapshot }) {
   const pointerId = useRef(null);
   const origin = useRef({ x: 0, y: 0 });
   const [knob, setKnob] = useState({ x: 0, y: 0 });
-  const lookPointer = useRef(null);
-  const lookLast = useRef({ x: 0, y: 0 });
-  const onLookDown = (e) => {
-    e.preventDefault();
-    lookPointer.current = e.pointerId;
-    lookLast.current = { x: e.clientX, y: e.clientY };
-    try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {}
-  };
-  const onLookMove = (e) => {
-    if (lookPointer.current !== e.pointerId) return;
-    e.preventDefault();
-    input.lookBy(e.clientX - lookLast.current.x, e.clientY - lookLast.current.y);
-    lookLast.current = { x: e.clientX, y: e.clientY };
-  };
-  const onLookUp = (e) => {
-    if (lookPointer.current === e.pointerId) lookPointer.current = null;
-  };
-
   const updateFromEvent = (e) => {
     const base = baseRef.current;
     if (!base) return;
@@ -139,19 +121,6 @@ export default function TouchControls({ input, snapshot }) {
 
   return (
     <div className="pointer-events-none absolute inset-0 z-30">
-      {/* Independent right-side look pad. */}
-      <div
-        onPointerDown={onLookDown}
-        onPointerMove={onLookMove}
-        onPointerUp={onLookUp}
-        onPointerCancel={onLookUp}
-        onLostPointerCapture={onLookUp}
-        onContextMenu={(e) => e.preventDefault()}
-        className="pointer-events-auto absolute right-0 top-0 h-[56%] w-1/2 touch-none select-none"
-        style={{ touchAction: "none" }}
-      >
-        <span className="pointer-events-none absolute right-5 top-1/2 rounded-full border border-white/10 bg-slate-950/15 px-2 py-1 text-[8px] font-bold uppercase tracking-[0.18em] text-white/25">Drag to look</span>
-      </div>
       {/* Joystick */}
       <div
         onPointerDown={onDown}
