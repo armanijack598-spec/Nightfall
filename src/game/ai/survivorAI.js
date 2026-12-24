@@ -188,12 +188,15 @@ function decide(game, s) {
     return;
   }
 
+  if(game.gensDone>=5&&!ai.endgameRole)ai.endgameRole=Math.random()<0.5?"savior":"survivalist";
+  if(game.gensDone>=5&&ai.endgameRole==="savior"){
+    const hooked=game.survivors.find(o=>o.id!==s.id&&o.status==="hooked");
+    if(hooked){const key=hooked.id+":"+hooked.hookStage;if(ai.endgameRescueKey!==key){const high=(hooked.hookTimer||0)>12;const chance=hooked.hookStage<=1?0.90:(high?0.70:0.40);ai.endgameRescueKey=key;ai.endgameRescue=Math.random()<chance;}if(ai.endgameRescue){ai.action="rescue";ai.targetId=hooked.id;ai.target={type:"survivor",id:hooked.id};return;}}
+  }
   // ---- Endgame: escape through powered gates ----
   if (game.gensDone >= 5) {
-    let gate = game.gates.find((g) => g.open);
-    if (!gate) {
-      gate = game.gates.slice().sort((a, b) => dist(s.x, s.y, a.x, a.y) - dist(s.x, s.y, b.x, b.y))[0];
-    }
+    let gate = game.gates.find(g=>g.open);
+    if(!gate){const sorted=game.gates.slice().sort((a,b)=>dist(s.x,s.y,a.x,a.y)-dist(s.x,s.y,b.x,b.y));gate=sorted[0];const known=freshKnown(game,s);if(ai.endgameRole==="survivalist"&&known&&dist(s.x,s.y,known.x,known.y)<250&&sorted.length>1)gate=sorted.find(g=>g.id!==gate.id)||gate;}
     if (gate) {
       ai.action = "escape";
       ai.targetId = gate.id;
@@ -315,8 +318,8 @@ function decide(game, s) {
       ).length;
       // Spread the team across objectives: one helper is useful, a third
       // survivor is usually better spent progressing another generator.
-      if (others === 1) sc *= 0.68;
-      else if (others >= 2) sc *= 0.32;
+      if (others === 1) sc *= 0.24;
+      else if (others >= 2) sc *= 0.04;
       // Prefer a generator that is close to completion, but don't abandon
       // a nearly-finished objective merely because another is slightly closer.
       sc *= 1 + Math.max(0, Math.min(1, g.progress || 0)) * 0.55;
@@ -585,8 +588,8 @@ function executeFlee(game, s, dt, opts) {
   // Cautious survivors duck into nearby lockers when the killer is closing in
   if (p.hideBonus > 0.4 && kk && !s.inLockerId) {
     const kd = dist(s.x, s.y, kk.x, kk.y);
-    if (kd > 130 && kd < 300) {
-      const locker = game.lockers.find((l) => !l.occupantId && dist(s.x, s.y, l.x, l.y) < 130);
+    if (kd > 300 && !hasLOS(game.map, kk.x, kk.y, s.x, s.y) && time - kk.t < 1.25) {
+      const locker = game.lockers.find((l) => !l.occupantId && dist(s.x, s.y, l.x, l.y) < 100 && dist(kk.x, kk.y, l.x, l.y) > 270);
       if (locker) {
         const arrived = navigate(game, s, locker.x, locker.y, evadeSpeed(), dt, opts);
         if (arrived || dist(s.x, s.y, locker.x, locker.y) < 32) {
