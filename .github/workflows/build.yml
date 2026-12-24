@@ -33,6 +33,11 @@ jobs:
             "https://app.cinevva.com/guides/mixamo-guided/character-motions.glb" \
             -o public/assets/characters/character-motions.glb
           test -s public/assets/characters/character-motions.glb
+          test "$(head -c 4 public/assets/characters/character-motions.glb)" = "glTF"
+          # The current source pack supplies one rig; publish both runtime paths until
+          # separately authored survivor/killer models are integrated.
+          cp public/assets/characters/character-motions.glb public/assets/characters/survivor.glb
+          cp public/assets/characters/character-motions.glb public/assets/characters/killer.glb
       - name: Run perk and AI regression tests
         run: npm test
       - name: Build production website
