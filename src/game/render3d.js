@@ -247,8 +247,10 @@ export class Renderer3D {
       if (!mesh) continue;
       mesh.position.set(entity.x, 0, entity.y);
       mesh.rotation.y = -(entity.facing || 0) - Math.PI / 2;
-      const down = entity.status === "downed" || entity.status === "carried" || entity.status === "hooked";
-      mesh.scale.y = down ? 0.48 : 1;
+      const hooked = entity.status === "hooked";
+      const down = entity.status === "downed" || entity.status === "carried";
+      mesh.scale.y = down ? 0.48 : hooked ? 0.88 : 1;
+      if (hooked) mesh.position.y = 22;
       const parts = mesh.userData.animParts;
       if (parts) {
         const moving = Math.min(1, Math.hypot(entity.vx || 0, entity.vy || 0) / 85);
@@ -258,10 +260,10 @@ export class Renderer3D {
         parts.legs[1].rotation.x = -swing;
         const attacking = entity.attack?.phase === "windup" || entity.attack?.phase === "active";
         const stunned = entity.status === "stunned";
-        parts.arms[0].rotation.x = attacking ? -1.15 : stunned ? -0.3 : -swing * 0.72;
-        parts.arms[1].rotation.x = attacking ? -0.7 : stunned ? 0.3 : swing * 0.72;
-        parts.arms[0].rotation.z = attacking ? -0.28 : 0;
-        parts.arms[1].rotation.z = attacking ? 0.28 : 0;
+        parts.arms[0].rotation.x = hooked ? -2.2 : attacking ? -1.15 : stunned ? -0.3 : -swing * 0.72;
+        parts.arms[1].rotation.x = hooked ? -2.2 : attacking ? -0.7 : stunned ? 0.3 : swing * 0.72;
+        parts.arms[0].rotation.z = hooked ? -0.42 : attacking ? -0.28 : 0;
+        parts.arms[1].rotation.z = hooked ? 0.42 : attacking ? 0.28 : 0;
         parts.torso.rotation.z = Math.sin(phase * 0.5) * moving * 0.045;
         parts.head.rotation.y = Math.sin(phase * 0.22) * 0.08;
         if (entity.vault) {
