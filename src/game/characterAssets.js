@@ -23,13 +23,22 @@ function normalizedBoneName(name) {
 }
 
 function findBone(root, terms) {
-  let match = null;
-  root.traverse((node) => {
-    if (match || !node.isBone) return;
-    const name = normalizedBoneName(node.name);
-    if (terms.some((term) => name === term || name.endsWith(term) || name.includes(term))) match = node;
-  });
-  return match;
+  const bones = [];
+  root.traverse((node) => { if (node.isBone) bones.push(node); });
+  // Prefer exact names before partial matches so spine_01 is not mistaken for
+  // spine_03 merely because both contain the word "spine".
+  for (const term of terms) {
+    const exact = bones.find((node) => normalizedBoneName(node.name) === term);
+    if (exact) return exact;
+  }
+  for (const term of terms) {
+    const partial = bones.find((node) => {
+      const name = normalizedBoneName(node.name);
+      return name.endsWith(term) || name.includes(term);
+    });
+    if (partial) return partial;
+  }
+  return null;
 }
 
 function wardrobeMesh(geometry, material, position, rotation = null) {
