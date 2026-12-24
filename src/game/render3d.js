@@ -3,13 +3,85 @@ import { TILE, MAP_W, MAP_H, WORLD_W, WORLD_H } from "./config";
 import { T_WALL, T_WINDOW, T_CRATE, T_GATE } from "./navigation";
 import { loadCharacterAsset, characterAnimationState, updateCharacterAnimation } from "./characterAssets";
 
-const mat = (color, roughness = 0.88, metalness = 0.04) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+const mat = (color, roughness = 0.88, metalness = 0.04, map = null) =>
+  new THREE.MeshStandardMaterial({ color, roughness, metalness, map });
+
+function proceduralTexture(kind, base, seed = 1) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, 256, 256);
+  let state = seed >>> 0;
+  const random = () => {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+  if (kind === "concrete") {
+    for (let i = 0; i < 1700; i++) {
+      const shade = Math.floor(70 + random() * 85);
+      ctx.fillStyle = `rgba(${shade},${shade + 5},${shade + 12},${0.025 + random() * 0.12})`;
+      const x = random() * 256, y = random() * 256;
+      ctx.fillRect(x, y, 1 + random() * 5, 1 + random() * 4);
+    }
+    for (let i = 0; i < 10; i++) {
+      const x = random() * 256;
+      ctx.fillStyle = "rgba(8,14,24,0.12)";
+      ctx.fillRect(x, 0, 2 + random() * 5, 256);
+    }
+    ctx.strokeStyle = "rgba(9,15,24,0.28)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(8, 8, 240, 240);
+    ctx.strokeStyle = "rgba(180,194,207,0.10)";
+    ctx.lineWidth = 1;
+    for (let y = 48; y < 256; y += 64) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y); ctx.stroke();
+    }
+  } else if (kind === "painted-metal") {
+    for (let i = 0; i < 650; i++) {
+      const alpha = 0.04 + random() * 0.2;
+      ctx.strokeStyle = random() > 0.5 ? `rgba(225,230,233,${alpha})` : `rgba(8,12,18,${alpha})`;
+      ctx.lineWidth = 0.4 + random() * 1.5;
+      const x = random() * 256, y = random() * 256;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + random() * 32, y + random() * 3); ctx.stroke();
+    }
+    ctx.fillStyle = "rgba(12,18,26,0.35)";
+    for (let y = 0; y < 256; y += 32) ctx.fillRect(0, y, 256, 2);
+    ctx.fillStyle = "rgba(230,190,75,0.48)";
+    for (let x = 0; x < 256; x += 64) ctx.fillRect(x, 0, 3, 256);
+  } else if (kind === "rubber") {
+    for (let y = 0; y < 256; y += 8) {
+      ctx.fillStyle = y % 16 ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.035)";
+      ctx.fillRect(0, y, 256, 3);
+    }
+    for (let i = 0; i < 450; i++) {
+      ctx.fillStyle = `rgba(0,0,0,${random() * 0.13})`;
+      ctx.fillRect(random() * 256, random() * 256, 2 + random() * 12, 1 + random() * 3);
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+const concreteMap = proceduralTexture("concrete", "#35404b", 17);
+const steelMap = proceduralTexture("painted-metal", "#303b48", 29);
+const rubberMap = proceduralTexture("rubber", "#171d25", 41);
 const materials = {
-  floor: mat("#111a29"), wall: mat("#34445e"), wallTop: mat("#536783"),
+  floor: mat("#111a29"), wall: mat("#a4aab0", 0.96, 0.02, concreteMap),
+  wallTop: mat("#7c858e", 0.92, 0.04, concreteMap),
   crate: mat("#76502e"), window: mat("#3b91ad", 0.36, 0.25),
   gate: mat("#26394a", 0.55, 0.3), survivor: mat("#39c5a2", 0.62),
-  killer: mat("#d94b50", 0.55), generator: mat("#9b8845", 0.5, 0.42),
-  hook: mat("#8b2634", 0.5, 0.25), locker: mat("#2856a3", 0.62, 0.2),
+  killer: mat("#d94b50", 0.55), generator: mat("#b28b3d", 0.48, 0.58, steelMap),
+  generatorDark: mat("#171d24", 0.78, 0.34, rubberMap),
+  generatorMetal: mat("#87929a", 0.38, 0.78),
+  warning: mat("#e4b94f", 0.62, 0.18),
+  hook: mat("#8b2634", 0.5, 0.25),
+  locker: mat("#9aa2aa", 0.58, 0.52, steelMap),
+  lockerDark: mat("#252e39", 0.76, 0.22, rubberMap),
   pallet: mat("#a66b2d"), green: mat("#55bb77", 0.4),
 };
 
@@ -194,9 +266,37 @@ export class Renderer3D {
     for (const trap of game.traps || []) this._createTrapMesh(trap);
     for (const gen of game.generators || []) {
       const g = new THREE.Group();
-      g.add(box(36, 24, 28, materials.generator, 0, 15, 0));
+      // Industrial repair machine: reinforced skid, engine block, alternator,
+      // belt housing, exhaust, fuel canister, gauges and readable service panels.
+      g.add(box(38, 25, 30, materials.generator, 0, 16, 0));
       g.add(box(6, 14, 6, materials.gate, -13, 29, -8));
       g.add(box(6, 14, 6, materials.gate, 13, 29, 8));
+      g.add(box(42, 4, 34, materials.generatorDark, 0, 2, 0));
+      g.add(box(24, 3, 24, materials.generatorMetal, 0, 29, 0));
+      g.add(box(16, 12, 12, materials.generatorDark, 0, 36, -2));
+      g.add(box(12, 9, 5, materials.generatorMetal, 0, 38, -10));
+      g.add(box(9, 8, 3, materials.warning, 0, 39, -13));
+      const flywheel = new THREE.Mesh(new THREE.TorusGeometry(8, 2, 8, 18), materials.generatorMetal);
+      flywheel.position.set(-20, 18, 0); fly.rotation.y = Math.PI / 2; g.add(flywheel);
+      g.add(box(3, 20, 3, materials.generatorDark, -20, 18, 0));
+      g.add(box(5, 13, 5, materials.generatorMetal, 19, 31, -7));
+      g.add(box(3, 18, 3, materials.generatorDark, 19, 43, -7));
+      g.add(box(11, 4, 8, materials.generatorDark, 17, 20, 11));
+      g.add(box(8, 13, 7, materials.warning, -12, 31, 13));
+      g.add(box(5, 4, 3, materials.generatorMetal, -12, 39, 17));
+      for (const x of [-12, 0, 12]) {
+        const bolt = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 1, 8), materials.generatorMetal);
+        bolt.rotation.x = Math.PI / 2; bolt.position.set(x, 28, 15.5); g.add(bolt);
+      }
+      const gauge = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 3.5, 2, 16), materials.generatorDark);
+      gauge.rotation.x = Math.PI / 2; gauge.position.set(9, 34, -16); g.add(gauge);
+      const gaugeFace = new THREE.Mesh(new THREE.CircleGeometry(2.6, 16), materials.warning);
+      gaugeFace.position.set(9, 34, -17.2); g.add(gaugeFace);
+      for (let i = 0; i < 3; i++) {
+        const cable = new THREE.Mesh(new THREE.TorusGeometry(5 + i * 1.4, 0.7, 5, 16, Math.PI), materials.generatorDark);
+        cable.rotation.set(Math.PI / 2, 0, Math.PI + i * 0.15);
+        cable.position.set(0, 27 + i * 2, 11); g.add(cable);
+      }
       g.position.set(gen.x, 0, gen.y);
       this.dynamic.add(g);
       gen._mesh3d = g;
@@ -211,14 +311,40 @@ export class Renderer3D {
     }
     for (const locker of game.lockers || []) {
       const g = new THREE.Group();
-      g.add(box(28, 62, 22, materials.locker, 0, 31, 0));
+      // Tall, weathered steel hiding cabinet with a recessed frame and split doors.
+      g.add(box(30, 64, 24, materials.lockerDark, 0, 32, 0));
+      g.add(box(26, 59, 19, materials.locker, 0, 32, 1));
+      g.add(box(32, 4, 27, materials.generatorDark, 0, 64, 0));
+      g.add(box(32, 4, 27, materials.generatorDark, 0, 2, 0));
+      g.add(box(3, 58, 3, materials.generatorMetal, -14, 32, -11));
+      g.add(box(3, 58, 3, materials.generatorMetal, 14, 32, -11));
       const doorLeft = new THREE.Group();
-      doorLeft.position.set(-14, 31, -11);
-      doorLeft.add(box(14, 60, 2, materials.gate, 7, 0, 0));
+      doorLeft.position.set(-14, 31, -12);
+      doorLeft.add(box(14, 59, 2.4, materials.locker, 7, 0, 0));
+      doorLeft.add(box(10, 53, 0.8, materials.lockerDark, 7, 0, -1.5));
+      doorLeft.add(box(2, 8, 2, materials.generatorMetal, 11, -1, -2.2));
+      doorLeft.add(box(1.5, 5, 1.5, materials.warning, 11, -1, -3.4));
+      for (const y of [-23, 23]) {
+        const hinge = box(2.5, 7, 3, materials.generatorMetal, 0, y, 0);
+        doorLeft.add(hinge);
+      }
       const doorRight = new THREE.Group();
-      doorRight.position.set(14, 31, -11);
-      doorRight.add(box(14, 60, 2, materials.gate, -7, 0, 0));
+      doorRight.position.set(14, 31, -12);
+      doorRight.add(box(14, 59, 2.4, materials.locker, -7, 0, 0));
+      doorRight.add(box(10, 53, 0.8, materials.lockerDark, -7, 0, -1.5));
+      doorRight.add(box(2, 8, 2, materials.generatorMetal, -11, -1, -2.2));
+      doorRight.add(box(1.5, 5, 1.5, materials.warning, -11, -1, -3.4));
+      for (const y of [-23, 23]) {
+        const hinge = box(2.5, 7, 3, materials.generatorMetal, 0, y, 0);
+        doorRight.add(hinge);
+      }
       g.add(doorLeft, doorRight);
+      // Vent slots and a worn identification plate on the upper front.
+      for (let i = 0; i < 5; i++) {
+        g.add(box(3, 1.2, 1, materials.generatorDark, -7 + i * 3.5, 53, -12.2));
+      }
+      g.add(box(10, 5, 1.2, materials.warning, 0, 43, -12.4));
+      g.add(box(8, 3, 0.8, materials.generatorDark, 0, 43, -13.2));
       g.position.set(locker.x, 0, locker.y);
       this.dynamic.add(g);
       locker._mesh3d = g;
