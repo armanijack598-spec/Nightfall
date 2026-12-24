@@ -23,7 +23,7 @@ async function download(relative, destination) {
   let lastError;
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
-      response = await fetch(rawUrl(relative), { redirect: "follow" });
+      response = await fetch(rawUrl(relative), { redirect: "follow", signal: AbortSignal.timeout(30000) });
       if (response.ok) break;
       lastError = new Error("HTTP " + response.status);
       if (response.status < 500 && response.status !== 429) break;
