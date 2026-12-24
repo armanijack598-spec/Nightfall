@@ -3,7 +3,7 @@
   "killer": "/assets/characters/killer.glb",
   "facing": "+Z",
   "targetHeightWorldUnits": 52,
-  "source": "Shared Quaternius-derived humanoid rig and animation source (CC0 1.0); separate survivor and killer character meshes are not yet integrated.",
+  "source": "Quaternius Universal Base Characters plus Universal Animation Library 1 and 2; all source packs are CC0 1.0.",
   "clipAliases": {
     "idle": [
       "Idle_Loop",
@@ -57,5 +57,11 @@
       "Crouch_Enter",
       "Crouch_Idle_Loop"
     ]
-  }
+  },
+  "models": {
+    "survivor": "Superhero_Female_FullBody (distinct female mesh and rig)",
+    "killer": "Superhero_Male_FullBody (distinct male mesh and rig)"
+  },
+  "animationSource": "Quaternius UAL1 + UAL2 standard in-place clips, merged onto each matching character skeleton at build time.",
+  "verifiedBuild": "scripts/build-character-assets.mjs"
 }
