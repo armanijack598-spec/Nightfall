@@ -219,13 +219,10 @@ function decide(game, s) {
         return dist(s.x,s.y,a.x,a.y)-dist(s.x,s.y,b.x,b.y);
       })[0];
     }
-    if(gate){ai.action="escape";ai.targetId=gate.id;ai.target={type:"gate",id:gate.id};return;}
-    if(ai.endgameRole==="survivalist"&&ai.preferredGateSide&&!knownGates.some(g=>g.side===ai.preferredGateSide)){
-      const point=nextSearchPoint(game,s,ai,"gates",ai.preferredGateSide,game.getPathOpts());
-      ai.action="search_gate";ai.gateSearchPoint=point;return;
-    }
-    const point=nextSearchPoint(game,s,ai,"gates",ai.preferredGateSide||null,game.getPathOpts());
-    ai.action="search_gate";ai.gateSearchPoint=point;return;
+    if(gate){ai.gateSearchPoint=null;ai.gateSearchSide=null;ai.action="escape";ai.targetId=gate.id;ai.target={type:"gate",id:gate.id};return;}
+    const side=ai.preferredGateSide||null;
+    if(!ai.gateSearchPoint||ai.gateSearchSide!==side){ai.gateSearchPoint=nextSearchPoint(game,s,ai,"gates",side,game.getPathOpts());ai.gateSearchSide=side;}
+    ai.action="search_gate";return;
   }
 
   // ---- Rescue hooked allies ----
@@ -328,7 +325,8 @@ function decide(game, s) {
 
   // ---- Repair generators ----
   const gens=game.generators.filter(g=>!g.repaired&&g.blockedUntil<=time&&ai.knownGeneratorIds.includes(g.id));
-  if(gens.length===0){ai.generatorSearchPoint=nextSearchPoint(game,s,ai,"generators",null,game.getPathOpts());ai.action="search_generator";return;}
+  if(gens.length===0){if(!ai.generatorSearchPoint)ai.generatorSearchPoint=nextSearchPoint(game,s,ai,"generators",null,game.getPathOpts());ai.action="search_generator";return;}
+  ai.generatorSearchPoint=null;
   if (gens.length > 0) {
     const safety = (g) => {
       let sc = 1;
@@ -500,8 +498,8 @@ function execute(game, s, dt) {
       break;
     }
     case "search_gate": {
-      const point=ai.gateSearchPoint||nextSearchPoint(game,s,ai,"gates",ai.preferredGateSide||null,opts);
-      if(dist(s.x,s.y,point.x,point.y)<30){markSearchPoint(ai,"gates",point,ai.preferredGateSide||null);ai.gateSearchPoint=null;ai.action="idle";s.vx=0;s.vy=0;}
+      const side=ai.gateSearchSide||null,point=ai.gateSearchPoint||nextSearchPoint(game,s,ai,"gates",side,opts);
+      if(dist(s.x,s.y,point.x,point.y)<30){markSearchPoint(ai,"gates",point,side);ai.gateSearchPoint=null;ai.gateSearchSide=null;ai.action="idle";s.vx=0;s.vy=0;}
       else navigate(game,s,point.x,point.y,SURVIVOR_BASE.runSpeed,dt,opts);
       break;
     }

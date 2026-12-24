@@ -92,7 +92,7 @@ export function updateKillerAI(game, k, dt) {
   ai.knownGeneratorIds=ai.knownGeneratorIds||[];ai.knownGateIds=ai.knownGateIds||[];
   for(const gen of game.generators)if(dist(k.x,k.y,gen.x,gen.y)<185&&hasLOS(game.map,k.x,k.y,gen.x,gen.y)&&!ai.knownGeneratorIds.includes(gen.id)){ai.knownGeneratorIds.push(gen.id);addKnownGeneratorTrapSpots(game,k,gen);}
   for(const gate of game.gates)if(dist(k.x,k.y,gate.x,gate.y)<230&&hasLOS(game.map,k.x,k.y,gate.x,gate.y)&&!ai.knownGateIds.includes(gate.id))ai.knownGateIds.push(gate.id);
-  if(game.hatch?.open&&dist(k.x,k.y,game.hatch.x,game.hatch.y)<210&&hasLOS(game.map,k.x,k.y,game.hatch.x,game.hatch.y))ai.knownHatch={x:game.hatch.x,y:game.hatch.y,t:game.time};
+  if(game.hatch?.open&&dist(k.x,k.y,game.hatch.x,game.hatch.y)<210&&hasLOS(game.map,k.x,k.y,game.hatch.x,game.hatch.y)){ai.knownHatch={x:game.hatch.x,y:game.hatch.y,t:game.time};ai.hatchSearchPoint=null;}
   // ---- perception ----
   let seen = null;
   let bestD = Infinity;
@@ -517,8 +517,8 @@ function act(game, k, dt, seen) {
   // Close an open hatch once no immediate chase or carry takes precedence.
   if(game.hatch?.open&&ai.knownHatch){const hd=dist(k.x,k.y,ai.knownHatch.x,ai.knownHatch.y);if(hd<48){game.startKillerAction(k,"close_hatch",{hatchId:game.hatch.id});return;}moveToward(game,k,ai.knownHatch.x,ai.knownHatch.y,speed,dt,false);return;}
   if(game.hatch?.open&&!ai.knownHatch){
-    const point=nextSearchPoint(game,k,ai,"hatch",null,game.getPathOpts());
-    if(dist(k.x,k.y,point.x,point.y)<30)markSearchPoint(ai,"hatch",point);
+    const point=ai.hatchSearchPoint||(ai.hatchSearchPoint=nextSearchPoint(game,k,ai,"hatch",null,game.getPathOpts()));
+    if(dist(k.x,k.y,point.x,point.y)<30){markSearchPoint(ai,"hatch",point);ai.hatchSearchPoint=null;}
     else moveToward(game,k,point.x,point.y,speed,dt,false);
     return;
   }
@@ -529,8 +529,8 @@ function act(game, k, dt, seen) {
   const d = dist(k.x, k.y, target.x, target.y);
 
   if(target.type==="gen"&&target.id){const gen=game.generators.find(g=>g.id===target.id);if(gen&&gen.progress>50&&d<48&&!gen.repaired&&!gen.kickLocked&&k.attack.phase==="ready"&&!k.action){game.startKillerAction(k,"kick_gen",{genId:gen.id});return;}if(d<40){ai.genPatrolledAt=ai.genPatrolledAt||{};ai.genPatrolledAt[target.id]=time;ai.path=null;ai.pathTimer=0;}}
-  if(target.type==="gate_search"&&d<30){markSearchPoint(ai,"gates",target);k.vx=0;k.vy=0;ai.path=null;ai.pathTimer=0;return;}
-  if(target.type==="scout"&&d<30){markSearchPoint(ai,"generators",target);k.vx=0;k.vy=0;ai.path=null;ai.pathTimer=0;return;}
+  if(target.type==="gate_search"&&d<30){markSearchPoint(ai,"gates",target);ai.gateSearchPoint=null;k.vx=0;k.vy=0;ai.path=null;ai.pathTimer=0;return;}
+  if(target.type==="scout"&&d<30){markSearchPoint(ai,"generators",target);ai.generatorSearchPoint=null;k.vx=0;k.vy=0;ai.path=null;ai.pathTimer=0;return;}
   if(target.type==="gate"&&d<40){
     k.vx=0;k.vy=0;k.facing+=dt*0.65;
     if(!ai.gatePatrolArrived){ai.gatePatrolArrived=true;ai.gatePatrolHoldUntil=time+3;}
@@ -571,8 +571,8 @@ function choosePatrolTarget(game,k){
      if(!gate){gate=known[(ai.gatePatrolIndex||0)%known.length];ai.gatePatrolCurrentId=gate.id;ai.gatePatrolArrived=false;}
      return{type:"gate",gateId:gate.id,x:gate.side==="left"?52:WORLD_W-52,y:gate.y};
    }
-   const point=nextSearchPoint(game,k,ai,"gates",null,game.getPathOpts());
-   return{type:"gate_search",...point};
+   if(!ai.gateSearchPoint)ai.gateSearchPoint=nextSearchPoint(game,k,ai,"gates",null,game.getPathOpts());
+   return{type:"gate_search",...ai.gateSearchPoint};
  }
  if(k.type==="trapper"&&k.trapsLeft>0&&ai.trapSpots){
    const best=ai.trapSpots.filter(sp=>!sp.placed).map(sp=>({sp,score:dist(k.x,k.y,sp.x,sp.y)+sp.priority*105})).sort((a,b)=>a.score-b.score)[0];
@@ -584,9 +584,9 @@ function choosePatrolTarget(game,k){
      return{g,score:dist(k.x,k.y,g.x,g.y)-Math.min(95,(g.progress||0)*85)-workers*42-recent*7};
    }).sort((a,b)=>a.score-b.score);
  const target=candidates[0]?.g;
- if(target)return{type:"gen",id:target.id,x:target.x,y:target.y};
- const point=nextSearchPoint(game,k,ai,"generators",null,game.getPathOpts());
- return{type:"scout",...point};
+ if(target){ai.generatorSearchPoint=null;return{type:"gen",id:target.id,x:target.x,y:target.y};}
+ if(!ai.generatorSearchPoint)ai.generatorSearchPoint=nextSearchPoint(game,k,ai,"generators",null,game.getPathOpts());
+ return{type:"scout",...ai.generatorSearchPoint};
 }
 
 function moveToward(game, k, tx, ty, speed, dt, direct) {
