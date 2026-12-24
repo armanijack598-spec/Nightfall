@@ -284,7 +284,10 @@ export class Renderer3D {
       g.add(box(12, 9, 5, materials.generatorMetal, 0, 38, -10));
       g.add(box(9, 8, 3, materials.warning, 0, 39, -13));
       const flywheel = new THREE.Mesh(new THREE.TorusGeometry(8, 2, 8, 18), materials.generatorMetal);
-      flywheel.position.set(-20, 18, 0); fly.rotation.y = Math.PI / 2; g.add(flywheel);
+      flywheel.position.set(-20, 18, 0);
+      flywheel.rotation.y = Math.PI / 2;
+      g.add(flywheel);
+      gen._flywheel3d = flywheel;
       g.add(box(3, 20, 3, materials.generatorDark, -20, 18, 0));
       g.add(box(5, 13, 5, materials.generatorMetal, 19, 31, -7));
       g.add(box(3, 18, 3, materials.generatorDark, 19, 43, -7));
