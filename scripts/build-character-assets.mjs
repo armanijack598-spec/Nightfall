@@ -19,8 +19,20 @@ function rawUrl(relative) {
   return SOURCE + "/" + relative.split("/").map(encodeURIComponent).join("/");
 }
 async function download(relative, destination) {
-  const response = await fetch(rawUrl(relative), { redirect: "follow" });
-  if (!response.ok) throw new Error("Asset download failed (" + response.status + "): " + relative);
+  let response;
+  let lastError;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      response = await fetch(rawUrl(relative), { redirect: "follow" });
+      if (response.ok) break;
+      lastError = new Error("HTTP " + response.status);
+      if (response.status < 500 && response.status !== 429) break;
+    } catch (error) {
+      lastError = error;
+    }
+    if (attempt < 4) await new Promise((resolve) => setTimeout(resolve, 500 * (2 ** attempt)));
+  }
+  if (!response?.ok) throw new Error("Asset download failed after retries (" + (response?.status || lastError?.message || "network error") + "): " + relative);
   const bytes = new Uint8Array(await response.arrayBuffer());
   if (!bytes.length) throw new Error("Empty asset: " + relative);
   await fs.mkdir(path.dirname(destination), { recursive: true });
