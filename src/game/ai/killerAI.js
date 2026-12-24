@@ -513,7 +513,7 @@ function act(game, k, dt, seen) {
   }
 
   // Close an open hatch once no immediate chase or carry takes precedence.
-  if(game.hatch?.open&&ai.knownHatch&&time-(ai.knownHatch.t||0)<20){const hd=dist(k.x,k.y,ai.knownHatch.x,ai.knownHatch.y);if(hd<48){game.startKillerAction(k,"close_hatch",{hatchId:game.hatch.id});return;}moveToward(game,k,ai.knownHatch.x,ai.knownHatch.y,speed,dt,false);return;}
+  if(game.hatch?.open&&ai.knownHatch){const hd=dist(k.x,k.y,ai.knownHatch.x,ai.knownHatch.y);if(hd<48){game.startKillerAction(k,"close_hatch",{hatchId:game.hatch.id});return;}moveToward(game,k,ai.knownHatch.x,ai.knownHatch.y,speed,dt,false);return;}
   if(game.hatch?.open&&!ai.knownHatch){
     const point=nextSearchPoint(game,k,ai,"hatch",null,game.getPathOpts());
     if(dist(k.x,k.y,point.x,point.y)<30)markSearchPoint(ai,"hatch",point);
@@ -585,4 +585,114 @@ function choosePatrolTarget(game,k){
  if(target)return{type:"gen",id:target.id,x:target.x,y:target.y};
  const point=nextSearchPoint(game,k,ai,"generators",null,game.getPathOpts());
  return{type:"scout",...point};
+}
+
+function moveToward(game, k, tx, ty, speed, dt, direct) {
+  const ai = k.ai;
+  const opts = game.getPathOpts();
+  const d = dist(k.x, k.y, tx, ty);
+  if (d < 4) {
+    k.vx = 0;
+    k.vy = 0;
+    return;
+  }
+  const canDirect = pathClear(game.map, k.x, k.y, tx, ty, opts);
+  if (canDirect) {
+    const ang = Math.atan2(ty - k.y, tx - k.x);
+    k.facing = ang;
+    game.moveEntity(k, Math.cos(ang) * speed, Math.sin(ang) * speed, dt);
+    return;
+  }
+  ai.pathTimer = (ai.pathTimer || 0) - dt;
+  const targetChanged = !k.pathTarget || dist(k.pathTarget.x, k.pathTarget.y, tx, ty) > 26;
+  if (ai.pathTimer <= 0 || targetChanged || !k.path) {
+    setPath(k, game.map, tx, ty, opts);
+    ai.pathTimer = 0.55 + Math.random() * 0.2;
+  }
+  const v = followPath(k, speed, dt);
+  if (v.stuck) {
+    k.vx = 0;
+    k.vy = 0;
+    ai.pathTimer = 0.1;
+    k.path = null;
+    return;
+  }
+  if (v.arrived) {
+    k.vx = 0;
+    k.vy = 0;
+    if (k.pathFailed) { ai.pathTimer = 0.15; k.path = null; }
+    return;
+  }
+  if (v.x !== 0 || v.y !== 0) {
+    if (v.dirX !== undefined) k.facing = Math.atan2(v.dirY, v.dirX);
+    game.moveEntity(k, v.x, v.y, dt);
+  } else {
+    // A failed route is not permission to walk through an obstacle. Stop and replan.
+    k.vx = 0;
+    k.vy = 0;
+    if (k.pathFailed) { ai.pathTimer = 0.15; k.path = null; }
+  }
+}
+
+function checkPalletBlock(game, k, target) {
+  for (const p of game.pallets) {
+    if (p.state !== "down") continue;
+    if (dist(k.x, k.y, p.x, p.y) > 46) continue;
+    if (dist(k.x, k.y, target.x, target.y) > 190) continue;
+    let opposite;
+    if (p.dir === "h") opposite = (k.y - p.y) * (target.y - p.y) < 0;
+    else opposite = (k.x - p.x) * (target.x - p.x) < 0;
+    if (!opposite) continue;
+    if (k.attack.phase !== "ready" || k.abilityState) return false;
+    game.startKillerAction(k, "break_pallet", { palletId: p.id });
+    return true;
+  }
+  return false;
+}
+
+function checkWindowVault(game, k, target, dt) {
+  if (k.attack.phase !== "ready" || k.carryingId || k.vault || k.action) return false;
+  for (const w of game.windows) {
+    const axis = w.axis === "v" ? "y" : "x";
+    const killerSide = k[axis] - w[axis];
+    const targetSide = target[axis] - w[axis];
+    if (killerSide * targetSide >= 0) continue;
+    if (dist(target.x, target.y, w.x, w.y) > 175) continue;
+    const d = dist(k.x, k.y, w.x, w.y);
+    if (d > 210) continue;
+    if (d <= 44) {
+      if (startVault(game, k, "window", w)) return true;
+      continue;
+    }
+    const approach = { x: w.x, y: w.y };
+    if (axis === "y") approach.y += Math.sign(killerSide || 1) * 28;
+    else approach.x += Math.sign(killerSide || 1) * 28;
+    if (!pathClear(game.map, k.x, k.y, approach.x, approach.y, game.getPathOpts())) continue;
+    moveToward(game, k, approach.x, approach.y, k.speed, dt, true);
+    return true;
+  }
+  return false;
+}
+
+function nearUnplacedSpot(k, x, y, r) {
+  if (!k.ai.trapSpots) return false;
+  for (const sp of k.ai.trapSpots) {
+    if (!sp.placed && dist(x, y, sp.x, sp.y) <= r) return sp;
+  }
+  return false;
+}
+
+function findBestHook(game, k) {
+  let best = null;
+  let bestD = Infinity;
+  for (const h of game.hooks) {
+    if (h.survivorId) continue;
+    if (game.time < h.cooldownUntil) continue;
+    const d = dist(k.x, k.y, h.x, h.y);
+    if (d < bestD) {
+      bestD = d;
+      best = h;
+    }
+  }
+  return best;
 }
