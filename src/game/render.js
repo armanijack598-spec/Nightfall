@@ -113,7 +113,7 @@ export class Renderer {
     const cemetery = game.layout.mapId === "nightfall-hollow-grounds";
     for (const item of game.layout.decorations || []) {
       const x = (item.x + 0.5) * TILE, y = (item.y + 0.5) * TILE;
-      g.save(); g.translate(x, y);
+      g.save(); g.globalAlpha = industrial ? 0.86 : 1; g.translate(x, y);
       g.fillStyle = "rgba(0,0,0,0.28)"; g.beginPath(); g.ellipse(2, 8, 15, 6, 0, 0, Math.PI * 2); g.fill();
       if (item.type === "tree") {
         g.fillStyle = "#352f27"; g.fillRect(-3, -2, 6, 17);
@@ -138,7 +138,6 @@ export class Renderer {
         for (let n = 0; n < 5; n++) { g.beginPath(); g.moveTo(0, 7); g.lineTo((n - 2) * 4, -3 - (n % 2) * 4); g.stroke(); }
         if (item.type === "shrub") { g.fillStyle = "#1f3b32"; g.beginPath(); g.ellipse(0, 0, 10, 6, 0, 0, Math.PI * 2); g.fill(); }
       }
-      if (industrial) g.globalAlpha = 0.86;
       g.restore();
     }
 

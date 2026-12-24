@@ -14,6 +14,7 @@ const [perks, game, interactions, ai, render, killerAI, gameApp, recorder] = awa
 ]);
 const menu = await read("../src/components/game/MenuScreen.jsx");
 const authoredMaps = await read("../src/game/authoredMaps.js");
+const objectiveSearch = await read("../src/game/ai/objectiveSearch.js");
 const runtime = [game, interactions, ai, render].join("\n");
 const checks = [];
 
@@ -81,6 +82,7 @@ assert.match(authoredMaps, /function validPallet/, "Pallet placement must valida
 assert.match(authoredMaps, /function validWindow/, "Window placement must validate a single supported wall opening");
 assert.match(authoredMaps, /decorations:\(base\.decorations\|\|\[\]\)/, "Handcrafted maps must carry fixed scenery anchors");
 assert.match(render, /Authored, non-colliding scenery/, "Map scenery must remain visual-only and not alter collision geometry");
+assert.match(objectiveSearch, /const indices=ys\.length>=3\?\[0,Math\.floor\(\(ys\.length-1\)\/2\),ys\.length-1\]/, "Gate discovery must sweep three spaced sockets per side instead of every candidate");
 assert.match(gameApp, /mode: "survivor", killerType: "trapper", simulationBalance: "survivor_favored"[\s\S]{0,300}mode: "survivor", killerType: "stalker", simulationBalance: "killer_favored"[\s\S]{0,200}mode: "killer", killerType: "stalker"[\s\S]{0,100}mode: "killer", killerType: "trapper"[\s\S]{0,100}mode: "killer", killerType: "infector"/, "Recorder plan must include a survivor win/loss attempt followed by each Killer once");
 assert.match(recorder, /expectedOutcomes = \{ 1: "escaped", 2: "sacrificed" \}/, "Recorder must retry until it has both a survivor win and loss");
 assert.ok(game.includes("isSurvivorInvincible(s)") && game.includes("!!this.cheats?.godMode || !!this.recorderInvincibilityActive"), "Recorder and god mode must share a central invincibility rule");

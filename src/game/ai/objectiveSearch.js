@@ -18,8 +18,9 @@ function getPoints(game,channel,sideFilter,opts){
     for(const side of ["left","right"]){
       if(sideFilter&&side!==sideFilter)continue;
       const authored=game.layout?.gateSpawnSockets?.[side]||[];
-      const ty=authored.length?Math.round(authored.reduce((sum,v)=>sum+v,0)/authored.length):Math.floor(height/2);
-      points.push({id:`${side}:sweep`,side,x:side==="left"?52:worldW-52,y:(ty+1)*TILE});
+      const ys=authored.length?authored:[Math.floor(height/2)];
+      const indices=ys.length>=3?[0,Math.floor((ys.length-1)/2),ys.length-1]:ys.map((_,i)=>i);
+      for(const i of indices){const ty=ys[i];points.push({id:`${side}:${i}`,side,x:side==="left"?52:worldW-52,y:(ty+1)*TILE});}
     }
     return points;
   }
