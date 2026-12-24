@@ -92,6 +92,7 @@ async function mergeCharacter(characterFile, animationFiles, outputFile) {
   const clips = check.getRoot().listAnimations().length;
   if (clips < 70) throw new Error("Generated character failed clip verification: " + clips);
   console.log(path.basename(outputFile) + ": " + characterNodes.size + " rig nodes, " + clips + " clips, " + (binary.byteLength / 1048576).toFixed(1) + " MiB");
+  console.log(path.basename(outputFile) + " animation clips: " + check.getRoot().listAnimations().map((clip) => clip.getName()).sort().join(" | "));
 }
 async function main() {
   const temp = await fs.mkdtemp(path.join(os.tmpdir(), "nightfall-character-assets-"));
