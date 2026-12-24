@@ -110,6 +110,10 @@ export class Game {
     // AI decisions run at 30 Hz; movement, collisions and rendering remain on the 60 Hz loop.
     this.aiAccumulator = 0;
     this.cheats = { godMode: false, speedBoost: false, superSpeed: false, oneHitDown: false, instantActions: false, instantGens: false, fastGens: false, noSkillChecks: false, revealAll: false, revealSurvivors: false, noCooldowns: false, noHookTimer: false, longReach: false };
+    this.recorderEnabled = config.recorderTesting === true;
+    this.recorderTuning = { pace: 1, generator: 1, gate: 1, hatch: 1, recharge: 1, cooldown: 1, perk: 1 };
+    this.recorderInvincibilityActive = false;
+    this.recorderInvincibilityStatus = "healthy";
 
     this._setupEntities();
 
@@ -261,8 +265,6 @@ export class Game {
     this.last = now;
     if (dt > 0.12) dt = 0.12;
     if (dt < 0) dt = 0;
-    // CI browser captures render the real game at an accelerated simulation rate.
-    dt *= Math.max(1, Math.min(10, Number(this.config.simulationSpeed) || 1));
     const frameMs = dt * 1000;
     this.debug.frameMs = this.debug.frameMs * 0.9 + frameMs * 0.1;
     this.debug.fps = Math.min(240, 1000 / Math.max(1, this.debug.frameMs));
@@ -271,7 +273,7 @@ export class Game {
       this.acc += dt;
       let steps = 0;
       const updateStart = performance.now();
-      const maxSteps = this.config.simulationSpeed ? 60 : 5;
+      const maxSteps = 5;
       while (this.acc >= FIXED_STEP && steps < maxSteps) {
         this.update(FIXED_STEP);
         this.acc -= FIXED_STEP;
@@ -487,6 +489,53 @@ export class Game {
     this.spawnBurst(k.x, k.y, "#fbbf24", 10);
   }
 
+  getRecorderActor() {
+    return this.mode === "killer" ? this.killer : this.playerSurvivor;
+  }
+
+  isRecorderActor(entity) {
+    return !!this.recorderEnabled && !!entity && entity === this.getRecorderActor();
+  }
+
+  recorderScale(entity, channel) {
+    if (!this.isRecorderActor(entity)) return 1;
+    const value = Number(this.recorderTuning?.[channel]);
+    return Number.isFinite(value) ? Math.max(channel === "pace" ? 0.5 : 0, Math.min(channel === "pace" ? 4 : 5, value)) : 1;
+  }
+
+  applyRecorderCommand(packet) {
+    if (!this.recorderEnabled || !packet || packet.v !== 7 || !this.getRecorderActor()) return { ok: false, reason: "recorder-only actor unavailable" };
+    const clamp = (value, min, max) => { const n = Number(value); return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : 1; };
+    const channels = { PACE: ["pace", 0.5, 4], GEN: ["generator", 0.25, 5], GATE: ["gate", 0.25, 5], HATCH: ["hatch", 0.25, 5], RECHARGE: ["recharge", 0.25, 5], COOLDOWN: ["cooldown", 0.25, 5], PERK: ["perk", 0, 4] };
+    const entry = channels[packet.op];
+    if (entry) {
+      if (["GEN", "GATE", "HATCH"].includes(packet.op) && this.mode !== "survivor") return { ok: false, reason: "survivor-only action channel" };
+      if (["RECHARGE", "COOLDOWN"].includes(packet.op) && this.mode !== "killer") return { ok: false, reason: "killer-only cooldown channel" };
+      this.recorderTuning[entry[0]] = clamp(packet.q, entry[1], entry[2]);
+      if (packet.op === "PERK") this.refreshRecorderPerkMods();
+      return { ok: true, channel: entry[0], value: this.recorderTuning[entry[0]] };
+    }
+    if (packet.op === "WARD") {
+      if (this.mode !== "survivor") return { ok: false, reason: "protection is survivor-only" };
+      this.recorderInvincibilityActive = !!packet.e;
+      if (packet.e) this.recorderInvincibilityStatus = this.playerSurvivor?.status || "healthy";
+      return { ok: true, channel: "protection", value: !!packet.e };
+    }
+    return { ok: false, reason: "opcode not allow-listed" };
+  }
+
+  refreshRecorderPerkMods() {
+    if (!this.recorderEnabled) return;
+    const actor = this.getRecorderActor();
+    const base = this.mode === "killer"
+      ? computeModifiers(this.config.perks || [], this.config.killerAddons || [])
+      : computeModifiers(this.config.perks || [], this.config.addons || []);
+    const scale = this.recorderTuning.perk;
+    const tuned = Object.fromEntries(Object.entries(base).map(([key, value]) => [key, typeof value === "number" ? value * scale : value]));
+    if (this.mode === "killer") actor.mods = tuned;
+    else { this.playerMods = tuned; actor.mods = tuned; }
+  }
+
   setCheat(name, value) {
     if (!(name in this.cheats)) return;
     this.cheats[name] = !!value;
@@ -679,6 +728,8 @@ export class Game {
       duration = 0.7 * (mods.trapPlaceTimeMult || 1);
     } else if (type === "open_locker") duration = 0.5;
     if (this.cheats.instantActions) duration = 0.12;
+    duration /= this.recorderScale(k, "pace");
+    if (type === "close_hatch") duration /= this.recorderScale(k, "hatch");
     k.action = { type, timer: 0, duration, ...data };
     k.vx = 0;
     k.vy = 0;
@@ -741,6 +792,7 @@ export class Game {
     if (this.time < (s.hasteUntil || 0)) speed *= s.hasteMult || 1;
     if (this.cheats.speedBoost) speed *= 1.45;
     if (this.cheats.superSpeed) speed *= 2.25;
+    speed *= this.recorderScale(s, "pace");
     return speed;
   }
 
@@ -891,8 +943,8 @@ export class Game {
 
     // player input
     if (!this.config.simulationAI) {
-      if (this.mode === "survivor") this.updatePlayerSurvivor(dt);
-      else this.updatePlayerKiller(dt);
+      if (this.mode === "survivor") this.updatePlayerSurvivor(dt * this.recorderScale(this.playerSurvivor, "pace"));
+      else this.updatePlayerKiller(dt * this.recorderScale(this.killer, "pace"));
     }
 
     // AI decisions at 30 Hz reduce pathfinding and perception work on mobile.
@@ -903,9 +955,9 @@ export class Game {
       this.aiAccumulator = 0;
       const t0 = performance.now();
       for (const s of this.survivors) {
-        if (s.archetype) updateSurvivorAI(this, s, aiDt);
+        if (s.archetype) updateSurvivorAI(this, s, aiDt * this.recorderScale(s, "pace"));
       }
-      updateKillerAI(this, this.killer, aiDt);
+      updateKillerAI(this, this.killer, aiDt * this.recorderScale(this.killer, "pace"));
       const aiCost = performance.now() - t0;
       this.debug.aiMs = this.debug.aiMs * 0.9 + aiCost * 0.1;
       this.debug.aiMax = Math.max(this.debug.aiMax * 0.97, aiCost);
@@ -1487,7 +1539,7 @@ export class Game {
           s.bleedoutTimer = 90 * (downedMods.bleedoutDurationMult || 1);
           s.bleedoutStarted = true;
         }
-        s.bleedoutTimer = Math.max(0, (s.bleedoutTimer ?? 90) - dt);
+        s.bleedoutTimer = Math.max(0, (s.bleedoutTimer ?? 90) - dt * this.recorderScale(s, "pace"));
         if (s.bleedoutTimer <= 0) {
           this.sacrificeSurvivor(s, this.killer);
           continue;
@@ -1525,7 +1577,7 @@ export class Game {
         } else { s.implantSearchProgress = 0; s.removeProgress = 0; }
       } else if (s.hasImplant) { s.implantSearchProgress = 0; s.removeProgress = 0; }
       if (s.hatchInteracting && this.hatch?.open && I.dist(s.x, s.y, this.hatch.x, this.hatch.y) < 54) {
-        s.hatchProgress = (s.hatchProgress || 0) + dt / 2.5;
+        s.hatchProgress = (s.hatchProgress || 0) + (dt * this.recorderScale(s, "pace") * (this.isRecorderActor(s) ? this.recorderScale(s, "hatch") : 1)) / 2.5;
         if (s.hatchProgress >= 1) {
           s.status = "escaped"; s.escapedAt = this.time; s.hatchProgress = 0; s.hatchInteracting = false;
           this.audio.escape(); this.spawnBurst(s.x, s.y, "#86efac", 14); this.pushMessage(`${s.isPlayer ? "You escaped through" : s.name + " escaped through"} the hatch!`);
@@ -1632,7 +1684,7 @@ export class Game {
       if (s.openingGateId && this.powerOn) {
         const g = this.gates.find((gg) => gg.id === s.openingGateId);
         if (g && !g.open && I.dist(s.x, s.y, g.x, g.y) < 68 && (s.status === "healthy" || s.status === "injured")) {
-          g.progress += dt / (SURVIVOR_BASE.gateOpenTime * (this.killer.mods?.gateSlow || 1)) * (mods.gateSpeed || 1) * (mods.allActionSpeed || 1) * resilienceMultiplier * (s.hasImplant ? 0.5 * (this.killer.mods?.implantActionMult || 1) : 1);
+          g.progress += (dt * this.recorderScale(s, "pace") * (this.isRecorderActor(s) ? this.recorderScale(s, "gate") : 1)) / (SURVIVOR_BASE.gateOpenTime * (this.killer.mods?.gateSlow || 1)) * (mods.gateSpeed || 1) * (mods.allActionSpeed || 1) * resilienceMultiplier * (s.hasImplant ? 0.5 * (this.killer.mods?.implantActionMult || 1) : 1);
           g.opening = true;
           if (!g.nextNoiseAt || this.time >= g.nextNoiseAt) {
             g.nextNoiseAt = this.time + 2.4;
@@ -1691,7 +1743,7 @@ export class Game {
           const perkIds = sv?.isPlayer ? (this.config.perks || []) : (sv?.perkIds || []);
           const resilienceFactor = mods.resilience && sv?.status === "injured" ? 1.09 : 1;
           const implantAction = sv?.hasImplant ? ((this.killerDef.implant?.actionSpeedMult || 0.5) * (this.killer.mods?.implantActionMult || 1)) : 1;
-          rate += SURVIVOR_BASE.repairRate * mult * mods.repairSpeed * resilienceFactor * (mods.allActionSpeed || 1) * implantAction;
+          rate += SURVIVOR_BASE.repairRate * mult * mods.repairSpeed * resilienceFactor * (mods.allActionSpeed || 1) * implantAction * this.recorderScale(sv, "pace") * (this.isRecorderActor(sv) ? this.recorderScale(sv, "generator") : 1);
         }
         if (this.cheats.fastGens && this.mode === "survivor") rate *= 4;
         gen.progress = Math.min(100, gen.progress + rate * dt);
@@ -1806,7 +1858,8 @@ export class Game {
 
   updateKiller(dt) {
     const k = this.killer;
-    if (k.status === "dormant") { k.vx = 0; k.vy = 0; return; }
+    if (this.isRecorderActor(k)) dt *= this.recorderScale(k, "pace");
+    if (k.status === "dormant") { k.vx = 0; k.vy = 0; return;
     const atk = k.attack;
     const mods = k.mods || this.emptyMods;
 
@@ -1821,9 +1874,9 @@ export class Game {
       }
     }
 
-    if (atk.cooldown > 0) atk.cooldown = this.cheats.noCooldowns ? 0 : Math.max(0, atk.cooldown - dt);
+    if (atk.cooldown > 0) atk.cooldown = this.cheats.noCooldowns ? 0 : Math.max(0, atk.cooldown - dt * this.recorderScale(k, "cooldown"));
 
-    if (k.abilityCooldown > 0) k.abilityCooldown = this.cheats.noCooldowns ? 0 : Math.max(0, k.abilityCooldown - dt);
+    if (k.abilityCooldown > 0) k.abilityCooldown = this.cheats.noCooldowns ? 0 : Math.max(0, k.abilityCooldown - dt * this.recorderScale(k, "cooldown") * this.recorderScale(k, "recharge"));
 
     // attack windup / recover
     if (atk.phase === "windup") {
