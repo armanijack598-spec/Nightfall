@@ -201,22 +201,24 @@ export class Renderer3D {
     // Dead by Daylight-style viewpoints: survivors use a trailing third-person
     // camera; the Killer uses a first-person camera at eye height.
     const facing = Number.isFinite(entity.facing) ? entity.facing : 0;
-    const forward = new THREE.Vector3(Math.sin(facing), 0, -Math.cos(facing));
+    const cameraYaw = Number.isFinite(game.input?.cameraYaw) ? game.input.cameraYaw : facing;
+    const cameraPitch = Number.isFinite(game.input?.cameraPitch) ? game.input.cameraPitch : 0;
+    const forward = new THREE.Vector3(Math.cos(cameraYaw), 0, Math.sin(cameraYaw));
     const right = new THREE.Vector3(-forward.z, 0, forward.x);
     const firstPerson = mode === "killer" && entity === game.killer;
     const target = new THREE.Vector3(
-      entity.x + (firstPerson ? forward.x * 10 : forward.x * 42),
-      firstPerson ? 39 : 39,
-      entity.y + (firstPerson ? forward.z * 10 : forward.z * 42)
+      entity.x + (firstPerson ? forward.x * 10 : forward.x * 34),
+      (firstPerson ? 43 : 31) + cameraPitch * 90,
+      entity.y + (firstPerson ? forward.z * 10 : forward.z * 34)
     );
     let desiredPosition;
     if (firstPerson) {
-      desiredPosition = new THREE.Vector3(entity.x, 39, entity.y).addScaledVector(forward, 5);
+      desiredPosition = new THREE.Vector3(entity.x, 43, entity.y).addScaledVector(forward, 5);
     } else {
       desiredPosition = new THREE.Vector3(entity.x, 0, entity.y)
-        .addScaledVector(forward, -112)
-        .addScaledVector(right, 24);
-      desiredPosition.y = 91;
+        .addScaledVector(forward, -88)
+        .addScaledVector(right, 18);
+      desiredPosition.y = 68 + cameraPitch * 90;
       // Keep the shoulder camera from passing through nearby walls.
       const rayDirection = desiredPosition.clone().sub(target);
       const cameraDistance = rayDirection.length();
@@ -241,9 +243,21 @@ export class Renderer3D {
       const mesh = this.actors.get(entity.id);
       if (!mesh) continue;
       mesh.position.set(entity.x, 0, entity.y);
-      mesh.rotation.y = -(entity.facing || 0);
+      mesh.rotation.y = -(entity.facing || 0) - Math.PI / 2;
       const down = entity.status === "downed" || entity.status === "carried" || entity.status === "hooked";
       mesh.scale.y = down ? 0.48 : 1;
+      const parts = mesh.userData.animParts;
+      if (parts) {
+        const moving = Math.min(1, Math.hypot(entity.vx || 0, entity.vy || 0) / 85);
+        const phase = (gameTime || 0) * (moving > 0.15 ? 11 : 2.2) + entity.id.length;
+        const swing = Math.sin(phase) * moving * (entity.status === "downed" ? 0.12 : 0.62);
+        parts.legs[0].rotation.x = swing;
+        parts.legs[1].rotation.x = -swing;
+        parts.arms[0].rotation.x = -swing * 0.72;
+        parts.arms[1].rotation.x = swing * 0.72;
+        parts.torso.rotation.z = Math.sin(phase * 0.5) * moving * 0.045;
+        parts.head.rotation.y = Math.sin(phase * 0.22) * 0.08;
+      }
       mesh.visible = entity.status !== "sacrificed" && entity.status !== "escaped" && !(mode === "killer" && entity === game.killer);
       if (entity.vault) {
         const progress = Math.max(0, Math.min(1, entity.vault.t ?? 0));
