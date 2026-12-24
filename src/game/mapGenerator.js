@@ -718,19 +718,49 @@ function randomizeObjects(base, mapRecord, seed) {
       }
     }
     const windowKeys = new Set(layout.windows.map((point) => key(point.x, point.y)));
-    const fallbackWindows = shuffle([...(base.windowSpots || []), ...(base.windows || [])], rng);
-    for (const point of fallbackWindows) {
-      if (layout.windows.length >= 4) break;
+    const fallbackWindows = [...(base.windowSpots || []), ...(base.windows || [])];
+    const columns = Math.ceil(MAP_W / MODULE);
+    // Expand the fallback pool from the actual map geometry. This avoids
+    // dropping below four windows when every pre-authored socket conflicts
+    // with a randomized pallet support wall.
+    for (let y = 2; y < MAP_H - 2; y++) {
+      for (let x = 2; x < MAP_W - 2; x++) {
+        if (structuralMap.tileAt(x, y) !== 1) continue;
+        const horizontal = structuralMap.tileAt(x - 1, y) === 0 && structuralMap.tileAt(x + 1, y) === 0 &&
+          reachable.has(key(x - 1, y)) && reachable.has(key(x + 1, y));
+        const vertical = structuralMap.tileAt(x, y - 1) === 0 && structuralMap.tileAt(x, y + 1) === 0 &&
+          reachable.has(key(x, y - 1)) && reachable.has(key(x, y + 1));
+        if (!horizontal && !vertical) continue;
+        fallbackWindows.push({
+          x, y, axis: horizontal ? "h" : "v",
+          moduleId: Math.floor(y / MODULE) * columns + Math.floor(x / MODULE)
+        });
+      }
+    }
+    const tryAddWindow = (point, minGap) => {
       const pointKey = key(point.x, point.y);
       if (windowKeys.has(pointKey) || palletSupportWalls.has(pointKey) ||
-          structuralMap.tileAt(point.x, point.y) !== 1) continue;
+          structuralMap.tileAt(point.x, point.y) !== 1) return false;
       const crossing = point.axis === "h"
         ? [[point.x - 1, point.y], [point.x + 1, point.y]]
         : [[point.x, point.y - 1], [point.x, point.y + 1]];
-      if (!crossing.every(([x, y]) => structuralMap.tileAt(x, y) === 0 && reachable.has(key(x, y)))) continue;
-      if (!farFrom(point, layout.windows, 2.5)) continue;
+      if (!crossing.every(([x, y]) => structuralMap.tileAt(x, y) === 0 && reachable.has(key(x, y)))) return false;
+      if (!farFrom(point, layout.windows, minGap)) return false;
       layout.windows.push({ ...point });
       windowKeys.add(pointKey);
+      return true;
+    };
+    for (const point of shuffle(fallbackWindows, rng)) {
+      if (layout.windows.length >= 4) break;
+      tryAddWindow(point, 2.5);
+    }
+    // Last-resort valid placements relax spacing only; wall support, floor
+    // crossings, reachability, and pallet clearance remain hard requirements.
+    if (layout.windows.length < 4) {
+      for (const point of shuffle(fallbackWindows, rng)) {
+        if (layout.windows.length >= 4) break;
+        tryAddWindow(point, 1.1);
+      }
     }
   }
 
