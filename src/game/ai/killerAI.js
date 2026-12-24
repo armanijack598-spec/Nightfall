@@ -1,6 +1,6 @@
 // AI killer state machines for The Stalker and The Trapper
 import { KILLERS, MAP_DEF, TILE, WORLD_W } from "../config";
-import { findPath, followPath, setPath, hasLOS, pathClear, tileCenter } from "../navigation";
+import { findPath, followPath, setPath, hasLOS, pathClear, tileCenter, randomFloorNear } from "../navigation";
 import { createMemorySystem, rememberEntity, recallEntity, scoreKillerTarget } from "./yukaTactics";
 import {
   dist,
@@ -83,7 +83,8 @@ export function updateKillerAI(game, k, dt) {
   if (k.abilityState) return; // lunge is driven by Game
   if (k.carryingId) ai.state = "carry";
 
-  if (ai.state === "chase") ai.chaseTime = (ai.chaseTime || 0) + dt;
+  if(ai.state==="chase"){ai.chaseTime=(ai.chaseTime||0)+dt;if(ai.chaseTime>=60)ai.bloodlust=Math.min(3,1+Math.floor((ai.chaseTime-60)/30));}
+  else {ai.chaseTime=0;ai.bloodlust=0;ai.bloodlustTargetId=null;}
 
   // ---- perception ----
   let seen = null;
@@ -107,6 +108,7 @@ export function updateKillerAI(game, k, dt) {
     }
   }
   if (seen) {
+    if(ai.state!=="chase"||ai.targetId!==seen.id){ai.chaseTime=0;ai.bloodlust=0;ai.bloodlustTargetId=seen.id;}
     ai.lastKnown = { x: seen.x, y: seen.y, t: game.time };
     ai.lastSeenAt = game.time;
     ai.seenTargetId = seen.id;
@@ -175,6 +177,8 @@ function think(game, k, seen) {
     }
   }
   ai.noiseSeenT = time;
+  const alert=(game.alerts||[]).filter(a=>a.t>(ai.lastAlertT||0)).sort((a,b)=>b.t-a.t)[0];
+  if(alert&&ai.state!=="chase"&&ai.state!=="carry"&&ai.state!=="pickup"){ai.lastAlertT=alert.t;ai.investigatePos={x:alert.x,y:alert.y};ai.investigateUntil=time+6;ai.state="investigate";ai.path=null;ai.pathTimer=0;}
   if (newestNoise && ai.state !== "chase" && ai.state !== "carry" && ai.state !== "pickup") {
     ai.investigatePos = { x: newestNoise.x, y: newestNoise.y };
     ai.investigateUntil = time + (k.type === "stalker" ? 8 : 6);
@@ -219,7 +223,7 @@ function think(game, k, seen) {
     // If a recently rescued target is still protected, switch to another visible survivor.
     if (time < (target.recentlyUnhookedUntil || 0) && seen && seen.id !== target.id && time >= (seen.recentlyUnhookedUntil || 0)) {
       ai.targetId = seen.id;
-      ai.chaseTime = 0;
+      ai.chaseTime = 0; ai.bloodlust = 0; ai.bloodlustTargetId = seen.id;
       ai.lastSeenAt = time;
       ai.targetSeenAt = time;
       ai.targetLastLOSTAt = time;
@@ -319,6 +323,8 @@ function think(game, k, seen) {
     return;
   }
 
+  if(time<45){ai.state="wander";if(!ai.wanderPos||time>=(ai.wanderRefreshAt||0)||dist(k.x,k.y,ai.wanderPos.x,ai.wanderPos.y)<34){ai.wanderPos=randomFloorNear(game.map,k.x/TILE,k.y/TILE,9,game.getPathOpts());ai.wanderRefreshAt=time+3.5+Math.random()*2.5;ai.path=null;ai.pathTimer=0;}return;}
+  if(ai.state==="wander"){ai.state="patrol";ai.wanderPos=null;}
   // ---- Patrol ----
   ai.state = "patrol";
 }
@@ -330,6 +336,7 @@ function act(game, k, dt, seen) {
   const mods = k.mods || game.emptyMods;
   const speed = k.speed * (ai.state === "chase" ? (mods.chaseSpeed || 1) : 1);
 
+  if(ai.state==="wander"){const p=ai.wanderPos||randomFloorNear(game.map,k.x/TILE,k.y/TILE,8,game.getPathOpts());if(dist(k.x,k.y,p.x,p.y)<34){k.vx=0;k.vy=0;if(time>=(ai.wanderRefreshAt||0)){ai.wanderPos=randomFloorNear(game.map,k.x/TILE,k.y/TILE,9,game.getPathOpts());ai.wanderRefreshAt=time+3.5+Math.random()*2.5;ai.path=null;ai.pathTimer=0;}}else moveToward(game,k,p.x,p.y,speed,dt,false);return;}
   if (ai.state === "chase" || ai.state === "pickup") {
     const target = game.survivors.find((s) => s.id === ai.targetId);
     if (!target) {
@@ -513,6 +520,8 @@ function act(game, k, dt, seen) {
   if (!target) return;
   const d = dist(k.x, k.y, target.x, target.y);
 
+  if(target.type==="gen"&&target.id){const gen=game.generators.find(g=>g.id===target.id);if(gen&&gen.progress>0.5&&d<48&&!gen.repaired&&k.attack.phase==="ready"&&!k.action){game.startKillerAction(k,"kick_gen",{generatorId:gen.id});return;}}
+  if(target.type==="gate"&&d<40){k.vx=0;k.vy=0;ai.gatePatrolIndex=((ai.gatePatrolIndex||0)+1)%Math.max(1,game.gates.length);ai.path=null;ai.pathTimer=0;return;}
   if (target.type === "trapspot") {
     if (d < 30) {
       if (k.trapsLeft > 0 && k.abilityCooldown <= 0 && k.attack.phase === "ready") {
@@ -538,32 +547,14 @@ function act(game, k, dt, seen) {
   moveToward(game, k, target.x, target.y, speed, dt, false);
 }
 
-function choosePatrolTarget(game, k) {
-  const ai = k.ai;
-  // Prepare useful choke points, but do not let setup work eclipse urgent objectives.
-  if (k.type === "trapper" && k.trapsLeft > 0 && ai.trapSpots) {
-    const best = ai.trapSpots.filter(sp => !sp.placed)
-      .map(sp => ({ sp, score: dist(k.x,k.y,sp.x,sp.y) + sp.priority * 105 }))
-      .sort((x,y) => x.score-y.score)[0];
-    if (best && best.score < 260) return { type:"trapspot", x:best.sp.x, y:best.sp.y };
-  }
-  if (game.gensDone >= 5) {
-    const gate = game.gates.map(g => {
-      const x = g.side === "left" ? 70 : WORLD_W - 70;
-      const active = g.open ? 260 : g.powered ? 120 : 0;
-      return { g, x, score: dist(k.x,k.y,x,g.y) - active - (g.progress || 0) * 0.9 };
-    }).sort((x,y)=>x.score-y.score)[0];
-    if (gate) return { type:"gate", x:gate.x, y:gate.g.y };
-  }
-  const incomplete = game.generators.filter(g => !g.repaired);
-  const candidates = (incomplete.length ? incomplete : game.generators).map(g => {
-    const workers = game.survivors.filter(s => s.repairTargetId === g.id && s.status !== "hooked" && s.status !== "downed" && s.status !== "carried").length;
-    const recent = (game.noiseEvents || []).reduce((v,n)=>Math.max(v,n.type === "repair" && dist(n.x,n.y,g.x,g.y)<90 ? Math.max(0,8-(game.time-n.t)) : 0),0);
-    const score = dist(k.x,k.y,g.x,g.y) - Math.min(95,(g.progress || 0)*85) - workers*42 - recent*7;
-    return { g, score };
-  }).sort((x,y)=>x.score-y.score);
-  const target = candidates[0]?.g;
-  return target ? { type:"gen", x:target.x, y:target.y } : null;
+function choosePatrolTarget(game,k){
+ const ai=k.ai;
+ if(k.type==="trapper"&&k.trapsLeft>0&&ai.trapSpots){const best=ai.trapSpots.filter(s=>!s.placed).map(sp=>({sp,score:dist(k.x,k.y,sp.x,sp.y)+sp.priority*105})).sort((a,b)=>a.score-b.score)[0];if(best&&best.score<260)return{type:"trapspot",x:best.sp.x,y:best.sp.y};}
+ if(game.gensDone>=5&&game.gates.length){const g=game.gates[(ai.gatePatrolIndex||0)%game.gates.length];return{type:"gate",gateId:g.id,x:g.side==="left"?70:WORLD_W-70,y:g.y};}
+ const candidates=game.generators.filter(g=>!g.repaired&&(g.progress||0)>0.001).map(g=>{const workers=game.survivors.filter(s=>s.repairTargetId===g.id&&!["hooked","downed","carried","escaped","sacrificed"].includes(s.status)).length;const recent=(game.noiseEvents||[]).reduce((v,n)=>Math.max(v,n.type==="repair"&&dist(n.x,n.y,g.x,g.y)<90?Math.max(0,8-(game.time-n.t)):0),0);return{g,score:dist(k.x,k.y,g.x,g.y)-Math.min(95,(g.progress||0)*85)-workers*42-recent*7};}).sort((a,b)=>a.score-b.score);
+ const target=candidates[0]?.g;if(target)return{type:"gen",id:target.id,x:target.x,y:target.y};
+ if(!ai.wanderPos||dist(k.x,k.y,ai.wanderPos.x,ai.wanderPos.y)<40||game.time>=(ai.wanderRefreshAt||0)){ai.wanderPos=randomFloorNear(game.map,k.x/TILE,k.y/TILE,11,game.getPathOpts());ai.wanderRefreshAt=game.time+4+Math.random()*3;}
+ return ai.wanderPos?{type:"wander",...ai.wanderPos}:null;
 }
 
 function moveToward(game, k, tx, ty, speed, dt, direct) {
