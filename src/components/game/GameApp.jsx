@@ -218,7 +218,7 @@ export default function GameApp() {
     const plan = matchPlan[(index - 1) % matchPlan.length];
     // Only the first, expected-escape recording receives temporary protection.
     window.__NIGHTFALL_RECORDER_INVINCIBILITY_REQUESTED__ = index === 1;
-    startMatch({ ...plan, perks: [], addons: [], killerAddons: [], simulationAI: true, simulationSpeed: 3 });
+    startMatch({ ...plan, perks: [], addons: [], killerAddons: [], simulationAI: true, recorderTesting: true });
   }, [ready, startMatch]);
 
   const quitToMenu = useCallback(() => {
