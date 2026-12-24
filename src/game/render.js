@@ -2,7 +2,6 @@
 import { TILE, MAP_W, MAP_H, WORLD_W, WORLD_H, COLORS, SURVIVOR_BASE } from "./config";
 import { T_FLOOR, T_WALL, T_WINDOW, T_CRATE, T_GATE, hasLOS } from "./navigation";
 import { dist, killerSight } from "./interactions";
-import { Renderer3D } from "./render3d";
 
 export class Renderer {
   constructor(canvas, game) {
@@ -15,18 +14,7 @@ export class Renderer {
     this.cam = { x: WORLD_W / 2, y: WORLD_H / 2, scale: 1, init: false };
     this.fogGrad = null;
     this.heartGrad = null;
-    this.renderer3dError = null;
-    try {
-      this.renderer3d = new Renderer3D(game);
-      window.__nightfallRendererStatus = { mode: "3d", error: null };
-    } catch (error) {
-      this.renderer3d = null;
-      this.renderer3dError = error;
-      const detail = error?.stack || error?.message || String(error);
-      window.__nightfallRendererStatus = { mode: "2d-fallback", error: detail };
-      console.error("Nightfall 3D renderer initialization failed; using 2D fallback.", error);
-    }
-    this.bg = this.renderer3d ? null : this._buildBackground();
+    this.bg = this._buildBackground();
     this._onResize = () => this.resize();
     this.resize();
     if (typeof ResizeObserver !== "undefined") {
@@ -39,7 +27,6 @@ export class Renderer {
 
   destroy() {
     if (this.ro) this.ro.disconnect();
-    if (this.renderer3d) this.renderer3d.dispose();
     window.removeEventListener("resize", this._onResize);
     window.removeEventListener("orientationchange", this._onResize);
   }
@@ -267,10 +254,7 @@ export class Renderer {
     }
     const cam = this.cam;
 
-    if (this.renderer3d) {
-      this.renderer3d.render(w, h, focus, game.mode, game.time);
-      ctx.drawImage(this.renderer3d.webgl.domElement, 0, 0, w, h);
-    } else {
+    {
           ctx.save();
           ctx.translate(w / 2, h / 2);
           ctx.scale(cam.scale, cam.scale);
@@ -331,26 +315,6 @@ export class Renderer {
     // skill check UI
     if (game.mode === "survivor" && ps && ps.skillCheck) {
       this._drawSkillCheck(ctx, ps.skillCheck, w, h);
-    }
-
-    // Make renderer fallback visible on-device; Android users often cannot inspect
-    // the browser console, so show the actual WebGL initialization failure in-game.
-    if (this.renderer3dError) {
-      const detail = String(this.renderer3dError?.message || this.renderer3dError || "Unknown WebGL error").replace(/\\s+/g, " ").slice(0, 150);
-      const panelW = Math.min(w - 24, 520);
-      ctx.save();
-      ctx.fillStyle = "rgba(35, 12, 18, 0.92)";
-      ctx.fillRect(12, h - 54, panelW, 42);
-      ctx.strokeStyle = "#f87171";
-      ctx.lineWidth = 1;
-      ctx.strokeRect(12.5, h - 53.5, panelW - 1, 41);
-      ctx.fillStyle = "#fecaca";
-      ctx.font = "bold 10px ui-monospace, monospace";
-      ctx.textAlign = "left";
-      ctx.fillText("3D RENDERER FAILED — 2D FALLBACK", 20, h - 37);
-      ctx.font = "10px ui-monospace, monospace";
-      ctx.fillText(detail, 20, h - 20, panelW - 16);
-      ctx.restore();
     }
 
     // trap pin / struggle prompts handled by HUD; draw "!" for killer nearby
