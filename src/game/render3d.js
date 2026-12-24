@@ -265,12 +265,28 @@ export class Renderer3D {
       const down = entity.status === "downed";
       const carried = entity.status === "carried";
       const carrier = carried ? game.killer : null;
+      const visualAction = entity.visualAction;
+      let visualProgress = 1;
+      if (visualAction) {
+        visualProgress = Math.max(0, Math.min(1, ((gameTime || 0) - visualAction.startedAt) / visualAction.duration));
+        if (visualAction.type === "locker_enter" || visualAction.type === "locker_exit") {
+          const eased = visualProgress * visualProgress * (3 - 2 * visualProgress);
+          mesh.position.set(
+            visualAction.fromX + (visualAction.toX - visualAction.fromX) * eased,
+            hooked ? 22 : 0,
+            visualAction.fromY + (visualAction.toY - visualAction.fromY) * eased
+          );
+        }
+        if (visualProgress >= 1) entity.visualAction = null;
+      }
       const inLocker = !!entity.inLockerId;
-      if (carrier) {
-        const angle = carrier.facing || 0;
-        mesh.position.set(carrier.x - Math.cos(angle) * 12, 27, carrier.y - Math.sin(angle) * 12);
-      } else {
-        mesh.position.set(entity.x, hooked ? 22 : 0, entity.y);
+      if (!visualAction || visualProgress >= 1) {
+        if (carrier) {
+          const angle = carrier.facing || 0;
+          mesh.position.set(carrier.x - Math.cos(angle) * 12, 27, carrier.y - Math.sin(angle) * 12);
+        } else {
+          mesh.position.set(entity.x, hooked ? 22 : 0, entity.y);
+        }
       }
       mesh.rotation.y = -(entity.facing || 0) - Math.PI / 2;
       mesh.scale.y = down || carried ? 0.72 : hooked ? 0.9 : 1;
@@ -309,7 +325,8 @@ export class Renderer3D {
           mesh.rotation.x = down ? -0.85 : stunned ? 0.12 : Math.sin(phase) * moving * 0.025;
         }
       }
-      mesh.visible = !inLocker && entity.status !== "sacrificed" && entity.status !== "escaped" && !(mode === "killer" && entity === game.killer);
+      const lockerEntering = visualAction?.type === "locker_enter" && visualProgress < 1;
+      mesh.visible = (!inLocker || lockerEntering) && entity.status !== "sacrificed" && entity.status !== "escaped" && !(mode === "killer" && entity === game.killer);
       if (entity.vault) {
         const progress = Math.max(0, Math.min(1, entity.vault.t ?? 0));
         mesh.position.y = 8 + Math.sin(progress * Math.PI) * 22;
@@ -318,9 +335,11 @@ export class Renderer3D {
     for (const locker of game.lockers || []) {
       if (!locker._doorPivots) continue;
       const killerSearch = game.killer?.action?.type === "open_locker" && game.killer.action.targetId === locker.id;
-      const transition = locker.animState && (gameTime || 0) < locker.animState.until;
+      const anim = locker.animState;
+      const transition = anim && (gameTime || 0) - anim.startedAt < anim.duration;
       const open = killerSearch || transition;
-      const amount = open ? (killerSearch ? 1 : Math.max(0, Math.min(1, (locker.animState.until - gameTime) / (locker.animState.duration || 0.4)))) : 0;
+      const phase = transition ? Math.max(0, Math.min(1, ((gameTime || 0) - anim.startedAt) / anim.duration)) : 0;
+      const amount = killerSearch ? 1 : transition ? Math.sin(phase * Math.PI) : 0;
       locker._doorPivots[0].rotation.y = amount * 1.18;
       locker._doorPivots[1].rotation.y = -amount * 1.18;
     }
