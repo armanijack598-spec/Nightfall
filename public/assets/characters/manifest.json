@@ -1,9 +1,9 @@
 {
-  "survivor": "/assets/characters/character-motions.glb",
-  "killer": "/assets/characters/character-motions.glb",
+  "survivor": "/assets/characters/survivor.glb",
+  "killer": "/assets/characters/killer.glb",
   "facing": "+Z",
   "targetHeightWorldUnits": 52,
-  "source": "Quaternius Universal Base Characters and Universal Animation Libraries 1+2 (CC0 1.0); merged humanoid asset source documented in ASSET_BRIEF.md",
+  "source": "Shared Quaternius-derived humanoid rig and animation source (CC0 1.0); separate survivor and killer character meshes are not yet integrated.",
   "clipAliases": {
     "idle": [
       "Idle_Loop",
