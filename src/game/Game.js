@@ -740,7 +740,6 @@ export class Game {
       duration = 0.7 * (mods.trapPlaceTimeMult || 1);
     } else if (type === "open_locker") duration = 0.5;
     if (this.cheats.instantActions) duration = 0.12;
-    duration /= this.recorderScale(k, "pace");
     if (type === "close_hatch") duration /= this.recorderScale(k, "hatch");
     k.action = { type, timer: 0, duration, ...data };
     k.vx = 0;
