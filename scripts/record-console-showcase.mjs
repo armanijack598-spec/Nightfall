@@ -186,10 +186,10 @@ try {
     await context.close();
   }
 
-  const list = OUT + "/concat.txt";
-  await writeFile(list, segmentFiles.map(file => "file '" + file.split("/").pop() + "'").join("\n") + "\n");
+  const list = "concat.txt";
+  await writeFile(OUT + "/" + list, segmentFiles.map(file => "file '" + file.split("/").pop() + "'").join("\n") + "\n");
   const finalVideo = OUT + "/console-showcase.mp4";
-  const concat = spawnSync("ffmpeg", ["-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", list, "-c", "copy", "-movflags", "+faststart", finalVideo], { encoding: "utf8", cwd: OUT });
+  const concat = spawnSync("ffmpeg", ["-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", list, "-c", "copy", "-movflags", "+faststart", "console-showcase.mp4"], { encoding: "utf8", cwd: OUT });
   if (concat.status !== 0) throw new Error("Could not join showcase segments: " + (concat.stderr || "FFmpeg error"));
   const probe = spawnSync("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type,codec_name", "-of", "json", finalVideo], { encoding: "utf8" });
   const streams = JSON.parse(probe.stdout || "{}").streams || [];
