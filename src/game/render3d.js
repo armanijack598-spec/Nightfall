@@ -60,7 +60,7 @@ export class Renderer3D {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color("#070b14");
     this.scene.fog = new THREE.Fog("#070b14", 900, 2500);
-    this.camera = new THREE.PerspectiveCamera(72, 16 / 9, 0.1, 3200);
+    this.camera = new THREE.PerspectiveCamera(72, 16 / 9, 0.1, 6000);
     this.camera.position.set(WORLD_W / 2, 90, WORLD_H / 2 + 120);
     this.cameraTarget = new THREE.Vector3(WORLD_W / 2, 36, WORLD_H / 2);
     this.cameraPosition = this.camera.position.clone();
@@ -253,10 +253,20 @@ export class Renderer3D {
         const swing = Math.sin(phase) * moving * (entity.status === "downed" ? 0.12 : 0.62);
         parts.legs[0].rotation.x = swing;
         parts.legs[1].rotation.x = -swing;
-        parts.arms[0].rotation.x = -swing * 0.72;
-        parts.arms[1].rotation.x = swing * 0.72;
+        const attacking = entity.attack?.phase === "windup" || entity.attack?.phase === "active";
+        const stunned = entity.status === "stunned";
+        parts.arms[0].rotation.x = attacking ? -1.15 : stunned ? -0.3 : -swing * 0.72;
+        parts.arms[1].rotation.x = attacking ? -0.7 : stunned ? 0.3 : swing * 0.72;
+        parts.arms[0].rotation.z = attacking ? -0.28 : 0;
+        parts.arms[1].rotation.z = attacking ? 0.28 : 0;
         parts.torso.rotation.z = Math.sin(phase * 0.5) * moving * 0.045;
         parts.head.rotation.y = Math.sin(phase * 0.22) * 0.08;
+        if (entity.vault) {
+          const vaultPhase = Math.max(0, Math.min(1, entity.vault.t || 0));
+          mesh.rotation.x = -Math.sin(vaultPhase * Math.PI) * 0.34;
+        } else {
+          mesh.rotation.x = down ? -0.85 : stunned ? 0.12 : Math.sin(phase) * moving * 0.025;
+        }
       }
       mesh.visible = entity.status !== "sacrificed" && entity.status !== "escaped" && !(mode === "killer" && entity === game.killer);
       if (entity.vault) {
