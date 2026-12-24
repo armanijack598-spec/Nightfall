@@ -44,6 +44,8 @@ jobs:
         run: npm run build
       - name: Run five-match simulation audit
         run: node scripts/test-matches.mjs
+      - name: Run isolated loop viability laboratory
+        run: npm run test:loops
       - name: Record five actual gameplay matches as WebM
         if: github.event_name == 'workflow_dispatch' && inputs.record_gameplay == true
         run: node scripts/record-gameplay.mjs
@@ -53,6 +55,7 @@ jobs:
         with:
           name: nightfall-match-metrics-${{ github.run_number }}
           path: |
+            reports/loop-lab/**
             reports/nightfall-match-*.*
             reports/replays/*.json
             reports/gameplay/*.webm

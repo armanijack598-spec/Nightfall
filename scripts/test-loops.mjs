@@ -1,0 +1,169 @@
+import assert from "node:assert/strict";
+import { mkdir, writeFile } from "node:fs/promises";
+import { createServer } from "vite";
+
+globalThis.navigator ||= { userAgent: "Nightfall loop laboratory" };
+const vite = await createServer({ configFile: "./vite.config.js", server: { middlewareMode: true }, appType: "custom" });
+const [{ getLoopTestCatalog }, config] = await Promise.all([
+  vite.ssrLoadModule("/src/game/authoredMaps.js"),
+  vite.ssrLoadModule("/src/game/config.js"),
+]);
+const catalog = getLoopTestCatalog();
+const { TILE, SURVIVOR_BASE, KILLERS } = config;
+const STANDARD_KILLER_SPEED = (KILLERS.stalker.speed + KILLERS.trapper.speed + KILLERS.infector.speed) / 3;
+const STANDARD_ATTACK_RANGE = Math.max(...Object.values(KILLERS).map(k => k.attackRange));
+const PAD = 6, DT = 0.1, MAX_CHASE_SECONDS = 60;
+const dirs = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+const key=(x,y)=>`${x},${y}`;
+const rating = seconds => seconds <= 4 ? 1 : seconds <= 8 ? 2 : seconds <= 14 ? 3 : seconds <= 22 ? 4 : 5;
+const escapeScore = seconds => 6-rating(seconds);
+function bounds(loop) {
+ const xs=loop.wallRects.flatMap(r=>[r.x1,r.x2]),ys=loop.wallRects.flatMap(r=>[r.y1,r.y2]);
+ return {minX:Math.min(...xs),maxX:Math.max(...xs),minY:Math.min(...ys),maxY:Math.max(...ys)};
+}
+function rotateCells(loop,turns) {
+ const b=bounds(loop),width=b.maxX-b.minX+1,height=b.maxY-b.minY+1;
+ let cells=[];
+ for(const r of loop.wallRects)for(let y=r.y1;y<=r.y2;y++)for(let x=r.x1;x<=r.x2;x++)cells.push([x-b.minX,y-b.minY]);
+ let w=width,h=height;
+ for(let t=0;t<turns;t++){cells=cells.map(([x,y])=>[h-1-y,x]);[w,h]=[h,w];}
+ const ox=PAD,oy=PAD;
+ const wall=new Set(cells.map(([x,y])=>key(x+ox,y+oy)));
+ const points={
+  north:{x:ox+Math.floor(w/2),y:oy-2,label:"N"},
+  east:{x:ox+w+1,y:oy+Math.floor(h/2),label:"E"},
+  south:{x:ox+Math.floor(w/2),y:oy+h+1,label:"S"},
+  west:{x:ox-2,y:oy+Math.floor(h/2),label:"W"},
+ };
+ const pallet=loop.pallet?transformResource(loop.pallet,b,turns,w,h):null;
+ const window=loop.window?transformResource(loop.window,b,turns,w,h):null;
+ return {wall,w,h,width:w+PAD*2,height:h+PAD*2,points,pallet,window};
+}
+function transformResource(p,b,turns,w,h){
+ let x=p.x-b.minX,y=p.y-b.minY,ww=b.maxX-b.minX+1,hh=b.maxY-b.minY+1;
+ for(let t=0;t<turns;t++){[x,y]=[hh-1-y,x];[ww,hh]=[hh,ww];}
+ return {...p,x:x+PAD,y:y+PAD,...(p.dir?{dir:turns%2?p.dir==="v"?"h":"v":p.dir}:{}),...(p.axis?{axis:turns%2?p.axis==="h"?"v":"h":p.axis}:{})};
+}
+function neighbors(grid,x,y){
+ const out=[];
+ for(const [dx,dy] of dirs){const nx=x+dx,ny=y+dy;if(nx<1||ny<1||nx>=grid.w-1||ny>=grid.h-1||grid.wall.has(key(nx,ny)))continue;
+  if(dx&&dy&&(grid.wall.has(key(x+dx,y))||grid.wall.has(key(x,y+dy))))continue;
+  out.push({x:nx,y:ny});
+ }
+ return out;
+}
+function shortest(grid,start,goal,withPath=false){
+ const q=[start],seen=new Map([[key(start.x,start.y),null]]);let found=false;
+ for(let i=0;i<q.length;i++){const p=q[i];if(p.x===goal.x&&p.y===goal.y){found=true;break;}
+  for(const n of neighbors(grid,p.x,p.y)){const k=key(n.x,n.y);if(seen.has(k))continue;seen.set(k,key(p.x,p.y));q.push(n);}
+ }
+ const end=key(goal.x,goal.y);if(!found&&!seen.has(end))return {distance:Infinity,path:[]};
+ const path=[];let cur=end;while(cur){const [x,y]=cur.split(",").map(Number);path.push({x,y});cur=seen.get(cur);}path.reverse();
+ return {distance:path.length-1,path:withPath?path:[]};
+}
+function shortestPathCount(grid,start,goal){
+ const q=[start],dist=new Map([[key(start.x,start.y),0]]),ways=new Map([[key(start.x,start.y),1]]);
+ for(let i=0;i<q.length;i++){const p=q[i],pk=key(p.x,p.y),d=dist.get(pk);
+  for(const n of neighbors(grid,p.x,p.y)){const nk=key(n.x,n.y);if(!dist.has(nk)){dist.set(nk,d+1);ways.set(nk,ways.get(pk));q.push(n);}else if(dist.get(nk)===d+1)ways.set(nk,Math.min(99,ways.get(nk)+ways.get(pk)));}
+ }
+ return ways.get(key(goal.x,goal.y))||0;
+}
+function routeCycle(grid){
+ const left=PAD-2,right=PAD+grid.w-1+2,top=PAD-2,bottom=PAD+grid.h-1+2,route=[];
+ for(let x=left;x<=right;x++)route.push({x,y:top});
+ for(let y=top+1;y<=bottom;y++)route.push({x:right,y});
+ for(let x=right-1;x>=left;x--)route.push({x,y:bottom});
+ for(let y=bottom-1;y>top;y--)route.push({x:left,y});
+ return route.filter(p=>!grid.wall.has(key(p.x,p.y)));
+}
+function simulatePerfectChase(grid,route){
+ if(route.length<12)return 0;
+ let survivorDistance=0,killer={x:route[(route.length-3)%route.length].x,y:route[(route.length-3)%route.length].y};
+ let survivor={...route[0]},elapsed=0;
+ const routeLength=route.length*TILE;
+ while(elapsed<MAX_CHASE_SECONDS){
+  survivorDistance=(survivorDistance+SURVIVOR_BASE.runSpeed*DT)%routeLength;
+  const step=survivorDistance/TILE,index=Math.floor(step),fraction=step-index,a=route[index%route.length],b=route[(index+1)%route.length];
+  survivor={x:(a.x+(b.x-a.x)*fraction)*TILE+TILE/2,y:(a.y+(b.y-a.y)*fraction)*TILE+TILE/2};
+  const kt={x:Math.max(1,Math.min(grid.w-2,Math.floor(killer.x/TILE))),y:Math.max(1,Math.min(grid.h-2,Math.floor(killer.y/TILE)))};
+  const st={x:Math.max(1,Math.min(grid.w-2,Math.floor(survivor.x/TILE))),y:Math.max(1,Math.min(grid.h-2,Math.floor(survivor.y/TILE)))};
+  const path=shortest(grid,kt,st,true).path;
+  if(!path.length)break;
+  const target=path.length>1?{x:(path[1].x+.5)*TILE,y:(path[1].y+.5)*TILE}:survivor;
+  const dx=target.x-killer.x,dy=target.y-killer.y,d=Math.hypot(dx,dy),move=STANDARD_KILLER_SPEED*DT;
+  if(d<=move){killer={x:target.x,y:target.y};}else{killer.x+=dx/d*move;killer.y+=dy/d*move;}
+  if(Math.hypot(killer.x-survivor.x,killer.y-survivor.y)<=STANDARD_ATTACK_RANGE)return elapsed+DT;
+  elapsed+=DT;
+ }
+ return MAX_CHASE_SECONDS;
+}
+function orientationMetrics(loop,turns){
+ const shape=rotateCells(loop,turns),grid={...shape};
+ const entries=Object.values(shape.points),pairs=[];
+ for(let i=0;i<entries.length;i++)for(let j=i+1;j<entries.length;j++){
+  const a=entries[i],b=entries[j],route=shortest(grid,a,b),count=shortestPathCount(grid,a,b);
+  pairs.push({from:a.label,to:b.label,distanceTiles:route.distance,shortestRoutes:count,connected:Number.isFinite(route.distance)});
+ }
+ const connected=pairs.every(p=>p.connected),multiRoute=pairs.every(p=>p.shortestRoutes>=2);
+ const route=routeCycle(grid),rawLifetime=simulatePerfectChase(grid,route);
+ const resourceBonus=(shape.pallet?2.2+2.5:0)+(shape.window?Math.max(0,KILLERS.trapper.vaultTime-SURVIVOR_BASE.vaultTime):0);
+ const lifetime=Math.min(MAX_CHASE_SECONDS,rawLifetime+resourceBonus);
+ const surv=rating(lifetime),killer=escapeScore(lifetime);
+ return {rotation:turns*90,entrances:Object.entries(shape.points).map(([side,p])=>({side,...p})),connectivity:{allPairsConnected:connected,allPairsHaveAlternateShortestRoutes:multiRoute,score:connected?(multiRoute?5:3):1,pairs},
+  resources:{pallet:shape.pallet,window:shape.window},perfectChase:{simulatedSeconds:Number(rawLifetime.toFixed(1)),resourceExtensionSeconds:Number(resourceBonus.toFixed(2)),estimatedLifetimeSeconds:Number(lifetime.toFixed(1)),model:"0.1s grid pursuit; survivor repeats the outer route perfectly; standard killer has no perks/add-ons"},
+  survivorRating:surv,killerRating:killer,redrawRequired:!connected||surv===1||surv===5||killer===1||killer===5};
+}
+function svgFor(loop,results){
+ const cell=14,pad=24,cols=2,rows=2,w=640,h=520;
+ const panels=results.map((r,i)=>{
+  const shape=rotateCells(loop,i),ox=(i%2)*320+pad,oy=Math.floor(i/2)*250+45;
+  const maxW=270,maxH=170,scale=Math.min(maxW/(shape.w+PAD*2),maxH/(shape.h+PAD*2));
+  const sx=ox,sy=oy;
+  let body="";
+  for(const k of shape.wall){const [x,y]=k.split(",").map(Number);body+=`<rect x="${sx+x*scale}" y="${sy+y*scale}" width="${scale}" height="${scale}" fill="#64748b"/>`;}
+  for(const p of Object.values(shape.points)){body+=`<circle cx="${sx+(p.x+.5)*scale}" cy="${sy+(p.y+.5)*scale}" r="${Math.max(3,scale*.35)}" fill="#22c55e"/><text x="${sx+(p.x+.5)*scale}" y="${sy+(p.y+.5)*scale-5}" font-size="8" fill="#fff" text-anchor="middle">${p.label}</text>`;}
+  return `<text x="${sx}" y="${sy-12}" font-size="13" fill="#fff">${r.rotation}° · S ${r.survivorRating}/5 · K ${r.killerRating}/5 · ${r.perfectChase.estimatedLifetimeSeconds}s</text>${body}`;
+ }).join("");
+ return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="100%" height="100%" fill="#0b1220"/><text x="24" y="24" fill="#fff" font-size="17">${loop.id} · ${loop.type}</text>${panels}</svg>`;
+}
+const output=[],redraw=[];
+for(const loop of catalog){
+ assert.ok(loop.wallRects.length>0,`Loop ${loop.id} must retain its authored geometry`);
+ const rotations=[0,1,2,3].map(turn=>orientationMetrics(loop,turn));
+ const lifetimes=rotations.map(r=>r.perfectChase.estimatedLifetimeSeconds),spread=Math.max(...lifetimes)-Math.min(...lifetimes);
+ const rotationStable=spread<=Math.max(2,Math.max(...lifetimes)*.2);
+ const result={...loop,rotations,rotationStable,lifetimeSpreadSeconds:Number(spread.toFixed(1)),redrawRequired:!rotationStable||rotations.some(r=>r.redrawRequired)};
+ output.push(result);if(result.redrawRequired)redraw.push({id:loop.id,type:loop.type,reason:!rotationStable?"rotation changes viability":rotations.flatMap(r=>[r.connectivity.score<3?"connectivity":"",r.survivorRating===1||r.survivorRating===5?"survivor strength":"",r.killerRating===1||r.killerRating===5?"killer strength":""]).filter(Boolean)});
+}
+await mkdir("reports/loop-lab",{recursive:true});
+for(const loop of output)await writeFile(`reports/loop-lab/${loop.id}.svg`,svgFor(loop,loop.rotations));
+await writeFile("reports/loop-lab.json",JSON.stringify({standardKiller:{speed:STANDARD_KILLER_SPEED,attackRange:STANDARD_ATTACK_RANGE,perks:[],addons:[]},survivor:{runSpeed:SURVIVOR_BASE.runSpeed,perks:[],addons:[]},loopCount:output.length,redrawCount:redraw.length,loops:output,redrawQueue:redraw},null,2));
+const rows=output.map(l=>{
+ const best=l.rotations.reduce((a,b)=>a.perfectChase.estimatedLifetimeSeconds>b.perfectChase.estimatedLifetimeSeconds?a:b);
+ const worst=l.rotations.reduce((a,b)=>a.perfectChase.estimatedLifetimeSeconds<b.perfectChase.estimatedLifetimeSeconds?a:b);
+ return `| ${l.mapName} | ${l.type} | ${l.id} | ${best.perfectChase.estimatedLifetimeSeconds}s | ${l.rotations[0].survivorRating}/5 | ${l.rotations[0].killerRating}/5 | ${l.rotationStable?"Yes":"No"} | ${l.redrawRequired?"YES":"No"} |`;
+});
+const markdown=`# Nightfall Loop Testing Lab
+
+- Isolated handcrafted structures: **${output.length}**
+- Standard Killer: **${STANDARD_KILLER_SPEED.toFixed(1)} world units/s**, attack range ${STANDARD_ATTACK_RANGE}, no perks or add-ons.
+- Survivor: **${SURVIVOR_BASE.runSpeed} world units/s**, no perks or add-ons.
+- Every structure is tested at 0°, 90°, 180° and 270°.
+- Entrances/exits: north, east, south and west test points; all 6 pairwise routes are checked.
+- Perfect-play lifetime is a deterministic grid-pursuit estimate, not a substitute for in-engine human playtests. Resource extensions model one perfect pallet stun/break and one vault-time advantage where an associated resource exists.
+- Rating scale: 1 = weak for that side, 5 = strong for that side. Scores are derived from estimated chase lifetime; 2–4 is the desired balance band.
+- Redraw queue: **${redraw.length}** structures.
+
+| Map | Structure | Test ID | Longest orientation lifetime | Survivor | Killer | Rotation stable | Redraw |
+|---|---|---|---:|---:|---:|---|---|
+${rows.join("\n")}
+
+## Redraw queue
+${redraw.length?redraw.map(x=>`- **${x.id}** (${x.type}): ${[...new Set(x.reason)].join(", ")}`).join("\n"):"No automatic redraw flags. Review all four orientation maps before approving."}
+
+Each SVG in `reports/loop-lab/` shows all four rotations with the marked entry/exit test points. Full connectivity, route counts and per-orientation scores are in `reports/loop-lab.json`.
+`;
+await writeFile("reports/loop-lab.md",markdown);
+console.log(`Loop Lab tested ${output.length} structures × 4 rotations. ${redraw.length} flagged for redraw.`);
+console.log(redraw.slice(0,20));
+await vite.close();

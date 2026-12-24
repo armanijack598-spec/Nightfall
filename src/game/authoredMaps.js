@@ -7,11 +7,18 @@ const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const sector=p=>Math.min(2,Math.floor(p.x/MAP_W*3))+3*Math.min(2,Math.floor(p.y/MAP_H*3));
 const rect=(w,x,y,ww,h=1)=>w.push({x1:x,y1:y,x2:x+ww-1,y2:y+h-1});
 function loop(w,l,x,y,type,n){
- if(type==="long_wall"){rect(w,x,y,11);rect(w,x+2,y+4,1,4);}
+ const wallStart=w.length;
+ let width=9,height=9;
+ if(type==="long_wall"){rect(w,x,y,11);rect(w,x+2,y+4,1,4);width=11;}
  else if(type==="L"){rect(w,x,y,1,9);rect(w,x,y+8,9);}
  else if(type==="U"){rect(w,x,y,1,9);rect(w,x+8,y,1,9);rect(w,x,y+8,9);}
- else {rect(w,x,y,7);rect(w,x,y+6,7);rect(w,x,y,1,2);rect(w,x+6,y+4,1,3);rect(w,x+3,y+2,1,2);}
- l.push({type,x,y,w:type==="long_wall"?11:type==="jungle_gym"?7:9,h:9,id:n});
+ else if(type==="T"){rect(w,x+3,y,1,7);rect(w,x,y+3,7);width=7;height=7;}
+ else if(type==="offset_u"){rect(w,x,y,1,7);rect(w,x+6,y+2,1,5);rect(w,x,y+6,5);width=7;height=7;}
+ else if(type==="short_wall"){rect(w,x,y,7);rect(w,x+1,y+1,1,3);width=7;height=4;}
+ else if(type==="corner"){rect(w,x,y,1,6);rect(w,x,y+5,6);rect(w,x+5,y+3,1,3);width=6;height=6;}
+ else if(type==="double_wall"){rect(w,x,y,7);rect(w,x,y+4,7);rect(w,x+2,y+1,1,2);rect(w,x+5,y+1,1,2);width=7;height=5;}
+ else {rect(w,x,y,7);rect(w,x,y+6,7);rect(w,x,y,1,2);rect(w,x+6,y+4,1,3);rect(w,x+3,y+2,1,2);width=7;height=7;}
+ l.push({type,x,y,w:width,h:height,id:n,wallRects:w.slice(wallStart).map(r=>({...r}))});
 }
 function pallet(w,s,x,y,dir){if(dir==="v"){rect(w,x,y-1,1);rect(w,x,y+1,1);}else{rect(w,x-1,y,1);rect(w,x+1,y,1);}s.push({x,y,dir});}
 function windowSpot(w,s,x,y,axis){rect(w,x,y,1);if(axis==="h"){rect(w,x,y-1,1);rect(w,x,y+1,1);}else{rect(w,x-1,y,1);rect(w,x+1,y,1);}s.push({x,y,axis});}
@@ -25,7 +32,7 @@ function define(id,name,theme,description,loopSpecs,pallets,windows,spawns,kille
 }
 const MAPS=[
  define("nightfall-overgrowth","The Overgrowth","Abandoned chapel and reclaimed gardens","A broken chapel anchors a ring of garden courts, orchard lanes and offset stone paths.",
- [[17,15,"long_wall"],[46,14,"L"],[78,15,"U"],[17,48,"jungle_gym"],[46,48,"long_wall"],[78,47,"L"],[32,31,"U"],[64,31,"jungle_gym"],[7,30,"L"],[94,30,"U"],[8,55,"long_wall"],[94,55,"jungle_gym"]],
+ [[17,15,"long_wall"],[46,14,"L"],[78,15,"U"],[17,48,"jungle_gym"],[46,48,"long_wall"],[78,47,"L"],[32,31,"U"],[64,31,"jungle_gym"],[7,30,"L"],[94,30,"U"],[8,55,"long_wall"],[94,55,"jungle_gym"],[32,22,"T"],[64,22,"offset_u"],[32,41,"short_wall"],[64,41,"corner"],[8,41,"double_wall"],[94,41,"T"]],
  [[30,25,"v"],[59,25,"v"],[91,25,"v"],[30,62,"v"],[59,62,"v"],[91,62,"v"],[40,43,"h"],[73,43,"h"]],
  [[38,27,"h"],[69,27,"h"],[101,27,"h"],[38,66,"h"],[69,66,"h"],[101,66,"h"]],
  [{x:8,y:8},{x:11,y:8},{x:8,y:11},{x:11,y:11}],
@@ -33,7 +40,7 @@ const MAPS=[
  [[50,31,12,1],[50,31,1,9],[61,31,1,9],[50,39,4,1],[56,39,5,1],[54,35,1,2],[58,34,1,3],
  [22,8,7,1],[22,8,1,5],[84,8,8,1],[91,8,1,6],[22,72,8,1],[22,68,1,4],[82,72,8,1],[89,67,1,5],[54,7,1,7],[54,69,1,7],[34,10,1,5],[75,10,1,5],[35,69,1,5],[75,69,1,5]]),
  define("nightfall-broken-circuit","The Broken Circuit","Derelict power station","A transformer hall divides the site into machine yards, cable trenches and staggered service lanes.",
- [[15,13,"L"],[45,13,"long_wall"],[76,13,"jungle_gym"],[15,48,"U"],[46,48,"L"],[78,47,"long_wall"],[31,30,"jungle_gym"],[64,31,"U"],[8,30,"U"],[94,30,"long_wall"],[8,55,"jungle_gym"],[94,55,"L"]],
+ [[15,13,"L"],[45,13,"long_wall"],[76,13,"jungle_gym"],[15,48,"U"],[46,48,"L"],[78,47,"long_wall"],[31,30,"jungle_gym"],[64,31,"U"],[8,30,"U"],[94,30,"long_wall"],[8,55,"jungle_gym"],[94,55,"L"],[32,22,"T"],[64,22,"offset_u"],[32,41,"short_wall"],[64,41,"corner"],[8,41,"double_wall"],[94,41,"T"]],
  [[28,24,"v"],[58,24,"v"],[91,24,"v"],[28,63,"v"],[59,63,"v"],[92,63,"v"],[39,44,"h"],[74,44,"h"]],
  [[36,27,"h"],[68,27,"h"],[101,27,"h"],[36,67,"h"],[69,67,"h"],[101,67,"h"]],
  [{x:9,y:72},{x:12,y:72},{x:9,y:75},{x:12,y:75}],
@@ -41,7 +48,7 @@ const MAPS=[
  [[45,29,18,1],[45,29,1,12],[62,29,1,12],[45,40,7,1],[56,40,7,1],[51,33,1,3],[58,34,1,3],[8,27,12,1],[92,27,12,1],
  [22,8,10,1],[22,8,1,5],[78,8,12,1],[89,8,1,5],[21,70,10,1],[30,66,1,5],[78,71,10,1],[87,66,1,5],[55,7,1,8],[55,68,1,8],[36,10,1,5],[72,10,1,5],[36,69,1,5],[72,69,1,5]]),
  define("nightfall-hollow-grounds","The Hollow Grounds","Overgrown cemetery","A sunken central hollow is ringed by mausoleum courts, offset grave rows and broken stone corridors.",
- [[16,14,"U"],[47,14,"jungle_gym"],[78,14,"L"],[16,49,"long_wall"],[47,49,"U"],[78,48,"jungle_gym"],[31,31,"L"],[64,31,"long_wall"],[8,30,"long_wall"],[94,30,"L"],[8,55,"U"],[94,55,"jungle_gym"]],
+ [[16,14,"U"],[47,14,"jungle_gym"],[78,14,"L"],[16,49,"long_wall"],[47,49,"U"],[78,48,"jungle_gym"],[31,31,"L"],[64,31,"long_wall"],[8,30,"long_wall"],[94,30,"L"],[8,55,"U"],[94,55,"jungle_gym"],[32,22,"T"],[64,22,"offset_u"],[32,41,"short_wall"],[64,41,"corner"],[8,41,"double_wall"],[94,41,"T"]],
  [[29,25,"v"],[60,25,"v"],[92,25,"v"],[29,64,"v"],[60,64,"v"],[92,64,"v"],[40,44,"h"],[75,44,"h"]],
  [[37,27,"h"],[70,27,"h"],[101,27,"h"],[37,68,"h"],[70,68,"h"],[101,68,"h"]],
  [{x:9,y:8},{x:12,y:8},{x:9,y:11},{x:12,y:11}],
@@ -69,7 +76,8 @@ for (const map of MAPS) {
  });
  map.loops = map.loops.map(p => {
   const x=scaleX(p.x), y=scaleY(p.y);
-  return {...p,x,y,w:Math.max(1,scaleX(p.x+p.w-1)-x+1),h:Math.max(1,scaleY(p.y+p.h-1)-y+1)};
+  return {...p,x,y,w:Math.max(1,scaleX(p.x+p.w-1)-x+1),h:Math.max(1,scaleY(p.y+p.h-1)-y+1),
+   wallRects:p.wallRects.map(r=>({x1:scaleX(r.x1),y1:scaleY(r.y1),x2:scaleX(r.x2),y2:scaleY(r.y2)}))};
  });
  map.survivorSpawns = map.survivorSpawns.map(p => ({...p,x:scaleX(p.x),y:scaleY(p.y)}));
  map.killerSpawns = Object.fromEntries(Object.entries(map.killerSpawns).map(([key,p])=>[key,{...p,x:scaleX(p.x),y:scaleY(p.y)}]));
@@ -99,6 +107,21 @@ for (const map of MAPS) {
  if(map.palletSpots.length<6||map.windowSpots.length<4) {
   throw new Error(`Compact map refit lost chase-resource sockets on ${map.name}: ${map.palletSpots.length} pallets, ${map.windowSpots.length} windows`);
  }
+}
+
+
+export function getLoopTestCatalog(){
+ const usedPallets=new Set(),usedWindows=new Set();
+ return MAPS.flatMap(map=>map.loops.map((loop,index)=>{
+  const center={x:loop.x+loop.w/2,y:loop.y+loop.h/2};
+  const nearest=(items,used)=>items.map((item,i)=>({item,i,d:Math.hypot(item.x-center.x,item.y-center.y)}))
+   .filter(v=>!used.has(v.i)).sort((a,b)=>a.d-b.d)[0];
+  const p=nearest(map.palletSpots,usedPallets),w=nearest(map.windowSpots,usedWindows);
+  const pallet=p&&p.d<=12? (usedPallets.add(p.i),{...p.item}):null;
+  const window=w&&w.d<=12? (usedWindows.add(w.i),{...w.item}):null;
+  return {id:`${map.id}-loop-${String(index+1).padStart(2,"0")}`,mapId:map.id,mapName:map.name,
+   type:loop.type,x:loop.x,y:loop.y,w:loop.w,h:loop.h,wallRects:loop.wallRects.map(r=>({...r})),pallet,window};
+ }));
 }
 
 function rngFor(seed){let s=seed>>>0;return()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296);}
