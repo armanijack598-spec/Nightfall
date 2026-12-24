@@ -726,47 +726,52 @@ function randomizeObjects(base, mapRecord, seed) {
     }
   }
 
-  // Restore one-tile crossing lanes through the expanded two-tile wall
-  // thickness at authored window sockets. Never cut a pallet support wall.
+  // Prepare possible openings in a temporary map first. Only the gaps
+  // belonging to windows actually selected are committed to the live layout.
   structuralMap = buildMap({ ...layout, gates: [], windows: [] });
   reachable = getSpawnReachableTiles(structuralMap, layout);
   floor = (base.generatorSpots || []).filter((point) =>
     reachable.has(key(point.x, point.y)) && farFrom(point, protectedPoints, 2)
   );
   const preparedWindowSpots = [];
+  const windowGapByPoint = new Map();
+  const candidateWindowGaps = [];
   for (const point of shuffle(base.windowSpots || [], rng)) {
     if (structuralMap.tileAt(point.x, point.y) !== 1) continue;
     const crossing = point.axis === "h"
       ? [[point.x - 1, point.y], [point.x + 1, point.y]]
       : [[point.x, point.y - 1], [point.x, point.y + 1]];
     const blockers = crossing.filter(([x, y]) => structuralMap.tileAt(x, y) === 1);
-    if (blockers.some(([x, y]) => palletSupportWallKeys.has(key(x, y)))) continue;
-    if (blockers.length > 1) continue;
-    if (blockers.length === 1) {
-      const [x, y] = blockers[0];
-      layout.gaps.push({ x1: x, y1: y, x2: x, y2: y });
-      structuralMap = buildMap({ ...layout, gates: [], windows: [] });
-      reachable = getSpawnReachableTiles(structuralMap, layout);
-      floor = (base.generatorSpots || []).filter((candidate) =>
-        reachable.has(key(candidate.x, candidate.y)) && farFrom(candidate, protectedPoints, 2)
-      );
+    if (blockers.length > 1 || blockers.some(([x, y]) => palletSupportWallKeys.has(key(x, y)))) continue;
+    const gap = blockers.length ? { x1: blockers[0][0], y1: blockers[0][1], x2: blockers[0][0], y2: blockers[0][1] } : null;
+    if (gap) {
+      candidateWindowGaps.push(gap);
+      windowGapByPoint.set(key(point.x, point.y), gap);
     }
-    const openCrossing = point.axis === "h"
-      ? [[point.x - 1, point.y], [point.x + 1, point.y]]
-      : [[point.x, point.y - 1], [point.x, point.y + 1]];
-    if (!openCrossing.every(([x, y]) => structuralMap.tileAt(x, y) === 0 && reachable.has(key(x, y)))) continue;
     preparedWindowSpots.push({ ...point });
     if (preparedWindowSpots.length >= 16) break;
   }
-  // Window sockets occupy wall tiles, not reachable floor tiles. The crossing
-  // lanes above are what must be reachable.
+  const selectionLayout = { ...layout, gaps: [...layout.gaps, ...candidateWindowGaps] };
+  const selectionMap = buildMap({ ...selectionLayout, gates: [], windows: [] });
+  const selectionReachable = getSpawnReachableTiles(selectionMap, layout);
   layout.windows = selectWindows(
     preparedWindowSpots,
-    structuralMap,
-    reachable,
+    selectionMap,
+    selectionReachable,
     layout.pallets,
     rng,
     layout.loopTiles
+  );
+  const committedWindowGaps = new Map();
+  for (const point of layout.windows) {
+    const gap = windowGapByPoint.get(key(point.x, point.y));
+    if (gap) committedWindowGaps.set(key(gap.x1, gap.y1), gap);
+  }
+  layout.gaps.push(...committedWindowGaps.values());
+  structuralMap = buildMap({ ...layout, gates: [], windows: [] });
+  reachable = getSpawnReachableTiles(structuralMap, layout);
+  floor = (base.generatorSpots || []).filter((point) =>
+    reachable.has(key(point.x, point.y)) && farFrom(point, protectedPoints, 2)
   );
   if (layout.windows.length < 4) {
     // Never restore the base-map window list blindly: randomized pallets may
