@@ -587,6 +587,7 @@ function choosePatrolTarget(game,k){
    }).sort((a,b)=>a.score-b.score);
  const target=candidates[0]?.g;
  if(target){ai.generatorSearchPoint=null;return{type:"gen",id:target.id,x:target.x,y:target.y};}
+ if((ai.knownGeneratorIds||[]).length>=game.generators.length)return null;
  if(!ai.generatorSearchPoint)ai.generatorSearchPoint=nextSearchPoint(game,k,ai,"generators",null,game.getPathOpts());
  return{type:"scout",...ai.generatorSearchPoint};
 }

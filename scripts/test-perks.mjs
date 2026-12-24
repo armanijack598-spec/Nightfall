@@ -63,7 +63,7 @@ assert.match(menu, /<div className="space-y-2">[\s\S]{0,300}lines\.map/, "All ef
 assert.match(game, /d > effectiveReach \|\| !hasLOS\(this\.map, k\.x, k\.y, s\.x, s\.y\)/, "Basic attacks must not hit through walls");
 assert.match(game, /I\.dist\(k\.x, k\.y, s\.x, s\.y\)[\s\S]{0,150}hasLOS\(this\.map, k\.x, k\.y, s\.x, s\.y\)/, "Special attacks must also respect walls");
 assert.match(game, /removalStations \|\| \[\]\)\.slice\(0, 4\)/, "Infector must use no more than four fixed removal stations");
-assert.match(killerAI, /const canDirect = pathClear\(game\.map, k\.x, k\.y, tx, ty, opts\)/, "Killer AI must use a valid path rather than direct steering through walls");
+assert.match(killerAI, /const canDirect = ai\.directRouteClear/, "Killer AI must cache short-lived direct-route visibility checks");
 assert.match(perks, /item\.similarPerksOrAddons =/, "Exact/near duplicate effect groups must be surfaced for review");
 assert.match(perks, /gauze: \{ selfHealSpeed: 1\.25 \}/, "Gauze must be distinct from Clean Cloth");
 assert.match(perks, /lucky_coin: \{ avoidHitChance: 0\.2 \}/, "Lucky Coin must be distinct from Styptic");
@@ -105,6 +105,7 @@ assert.ok(killerAI.slice(killerAI.indexOf("function moveToward"), killerAI.index
 const survivorNavigator = ai.slice(ai.indexOf("function navigate"), ai.indexOf("function avoidTraps"));
 assert.ok(!survivorNavigator.includes("fallback: steer directly") && !survivorNavigator.includes("const dx = tx - s.x") && survivorNavigator.includes("if (s.pathFailed)"), "Survivor AI must not substitute direct steering for a failed path and must not treat failure as arrival");
 assert.ok(navigation.includes("pathStuck") && navigation.includes("watch.elapsed >= 0.65"), "Path followers must detect stalls and allow both AIs to replan");
+assert.ok(navigation.includes("const walkabilityCache = new WeakMap()") && navigation.includes("byOptions.get(cacheKey)"), "A* walkability grids must be cached per map and collision state");
 console.log("PASS: " + checks.length + " perk/gameplay regression checks");
 for (const check of checks) console.log("  ✓ " + check);
 
