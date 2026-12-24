@@ -43,23 +43,24 @@ function wardrobeMesh(geometry, material, position, rotation = null) {
 
 // Original, lightweight clothing overlays are attached to animated bones so
 // jackets, straps, pads and boots follow the existing animation rig.
-function addOriginalWardrobe(root, role, modelScale) {
+function addOriginalWardrobe(root, role, modelScale, variant = "") {
   const killer = role === "killer";
-  const fabric = new THREE.MeshStandardMaterial({
-    color: killer ? "#24232a" : "#35484a",
-    roughness: 0.94,
-    metalness: 0.02
-  });
-  const secondary = new THREE.MeshStandardMaterial({
-    color: killer ? "#493039" : "#26343a",
-    roughness: 0.88,
-    metalness: 0.06
-  });
-  const trim = new THREE.MeshStandardMaterial({
-    color: killer ? "#9a5550" : "#bd9560",
-    roughness: 0.72,
-    metalness: 0.18
-  });
+  const palettes = killer ? {
+    stalker: ["#24232a", "#493039", "#9a5550"],
+    trapper: ["#37302a", "#5b4933", "#c18b45"],
+    infector: ["#263a2b", "#314c30", "#a4c76a"]
+  } : {
+    mara: ["#344b50", "#26343b", "#d1a36a"],
+    vex: ["#50333a", "#2b252d", "#d78b78"],
+    iris: ["#35483a", "#222f2a", "#a9ad75"],
+    sable: ["#3f3551", "#252437", "#aa8dc6"]
+  };
+  const paletteKey = normalizedBoneName(variant);
+  const palette = palettes[paletteKey] || (killer ? ["#24232a", "#493039", "#9a5550"] : ["#35484a", "#26343a", "#bd9560"]);
+  const [fabricColor, secondaryColor, trimColor] = palette;
+  const fabric = new THREE.MeshStandardMaterial({ color: fabricColor, roughness: 0.94, metalness: 0.02 });
+  const secondary = new THREE.MeshStandardMaterial({ color: secondaryColor, roughness: 0.88, metalness: 0.06 });
+  const trim = new THREE.MeshStandardMaterial({ color: trimColor, roughness: 0.72, metalness: 0.18 });
   const rubber = new THREE.MeshStandardMaterial({
     color: "#171a20",
     roughness: 0.98,
@@ -191,7 +192,7 @@ function addOriginalWardrobe(root, role, modelScale) {
   return { count: attached.length, materials: [fabric, secondary, trim, rubber] };
 }
 
-export function loadCharacterAsset(url, parent, role = "survivor") {
+export function loadCharacterAsset(url, parent, role = "survivor", variant = "") {
   return new Promise((resolve, reject) => {
     loader.load(url, (gltf) => {
       const root = cloneSkinned(gltf.scene);
@@ -216,7 +217,7 @@ export function loadCharacterAsset(url, parent, role = "survivor") {
       const scale = TARGET_HEIGHT / height;
       root.scale.setScalar(scale);
       root.position.y = -bounds.min.y * scale;
-      const wardrobe = addOriginalWardrobe(root, role, scale);
+      const wardrobe = addOriginalWardrobe(root, role, scale, variant);
       parent.add(root);
 
       const mixer = new THREE.AnimationMixer(root);
