@@ -69,13 +69,19 @@ function shortestPathCount(grid,start,goal){
  }
  return ways.get(key(goal.x,goal.y))||0;
 }
-function routeCycle(grid){
- const left=PAD-2,right=PAD+grid.shapeW-1+2,top=PAD-2,bottom=PAD+grid.shapeH-1+2,route=[];
- for(let x=left;x<=right;x++)route.push({x,y:top});
- for(let y=top+1;y<=bottom;y++)route.push({x:right,y});
- for(let x=right-1;x>=left;x--)route.push({x,y:bottom});
- for(let y=bottom-1;y>top;y--)route.push({x:left,y});
- return route.filter(p=>!grid.wall.has(key(p.x,p.y)));
+function routeCycle(grid,points){
+ // Build the survivor's circuit from real walkable paths between the four
+ // authored approach points. Never invent a rectangular path outside the loop.
+ const sides=["north","east","south","west","north"],route=[];
+ for(let i=0;i<sides.length-1;i++){
+  const leg=shortest(grid,points[sides[i]],points[sides[i+1]],true).path;
+  if(!leg.length)return [];
+  route.push(...(i?leg.slice(1):leg));
+ }
+ if(route.length>1&&route.at(-1).x===route[0].x&&route.at(-1).y===route[0].y)route.pop();
+ // A usable chase circuit must be a closed walk with enough distinct floor.
+ const unique=new Set(route.map(p=>key(p.x,p.y)));
+ return unique.size>=12?route:[];
 }
 function hasLineOfSight(grid,a,b){
  let x0=Math.floor(a.x/TILE),y0=Math.floor(a.y/TILE),x1=Math.floor(b.x/TILE),y1=Math.floor(b.y/TILE);
@@ -130,6 +136,10 @@ function simulatePerfectChase(grid,route){
  const sorted=[...samples].sort((a,b)=>a-b);
  return {average:samples.reduce((a,b)=>a+b,0)/samples.length,min:sorted[0],max:sorted.at(-1),samples:samples.length};
 }
+function resourceTouchesRoute(resource,route){
+ if(!resource||!route.length)return false;
+ return route.some(p=>Math.abs(p.x-resource.x)+Math.abs(p.y-resource.y)<=2);
+}
 function orientationMetrics(loop,turns){
  const shape=rotateCells(loop,turns),grid={...shape};
  const entries=Object.values(shape.points),pairs=[];
@@ -138,12 +148,17 @@ function orientationMetrics(loop,turns){
   pairs.push({from:a.label,to:b.label,distanceTiles:route.distance,shortestRoutes:count,connected:Number.isFinite(route.distance)});
  }
  const connected=pairs.every(p=>p.connected),multiRoute=pairs.every(p=>p.shortestRoutes>=2);
- const route=routeCycle(grid),chase=simulatePerfectChase(grid,route),rawLifetime=chase.average;
- const resourceBonus=(shape.pallet?SURVIVOR_BASE.palletStun+Math.max(...Object.values(KILLERS).map(k=>k.palletBreakTime)):0)+(shape.window?Math.max(0,Math.max(...Object.values(KILLERS).map(k=>k.vaultTime))-SURVIVOR_BASE.vaultTime):0);
+ const route=routeCycle(grid,shape.points),chase=simulatePerfectChase(grid,route),rawLifetime=chase.average;
+ const palletInRoute=resourceTouchesRoute(shape.pallet,route),windowInRoute=resourceTouchesRoute(shape.window,route);
+ // Resource value is counted only when the simulated survivor circuit can
+ // actually reach the authored resource; one pallet and one window maximum.
+ const palletExtension=palletInRoute?SURVIVOR_BASE.palletStun+Math.max(...Object.values(KILLERS).map(k=>k.palletBreakTime)):0;
+ const windowExtension=windowInRoute?Math.max(0,Math.max(...Object.values(KILLERS).map(k=>k.vaultTime))-SURVIVOR_BASE.vaultTime):0;
+ const resourceBonus=palletExtension+windowExtension;
  const lifetime=Math.min(MAX_CHASE_SECONDS,rawLifetime+resourceBonus);
  const surv=rating(lifetime),killer=escapeScore(lifetime);
  return {rotation:turns*90,entrances:Object.entries(shape.points).map(([side,p])=>({side,...p})),connectivity:{allPairsConnected:connected,allPairsHaveAlternateShortestRoutes:multiRoute,score:connected?(multiRoute?5:3):1,pairs},
-  resources:{pallet:shape.pallet,window:shape.window},perfectChase:{simulatedSeconds:Number(rawLifetime.toFixed(1)),scenarioRangeSeconds:[Number(chase.min.toFixed(1)),Number(chase.max.toFixed(1))],scenarioCount:chase.samples,resourceExtensionSeconds:Number(resourceBonus.toFixed(2)),estimatedLifetimeSeconds:Number(lifetime.toFixed(1)),model:"0.1s grid pursuit averaged across 8 survivor start points, both route directions and 4 killer offsets; attacks require unobstructed line of sight; no perks/add-ons"},
+  resources:{pallet:shape.pallet,window:shape.window,palletOnTestRoute:palletInRoute,windowOnTestRoute:windowInRoute},perfectChase:{simulatedSeconds:Number(rawLifetime.toFixed(1)),scenarioRangeSeconds:[Number(chase.min.toFixed(1)),Number(chase.max.toFixed(1))],scenarioCount:chase.samples,routeTiles:route.length,resourceExtensionSeconds:Number(resourceBonus.toFixed(2)),estimatedLifetimeSeconds:Number(lifetime.toFixed(1)),model:"0.1s grid pursuit on shortest reachable floor paths between N/E/S/W approach points; averaged across 8 survivor starts, both directions and 4 killer offsets; unobstructed attacks; no perks/add-ons"},
   survivorRating:surv,killerRating:killer,redrawRequired:!connected||surv===1||surv===5||killer===1||killer===5};
 }
 function svgFor(loop,results){
@@ -183,7 +198,8 @@ const markdown=`# Nightfall Loop Testing Lab
 - Survivor: **${SURVIVOR_BASE.runSpeed} world units/s**, no perks or add-ons.
 - Every structure is tested at 0°, 90°, 180° and 270°.
 - Entrances/exits: north, east, south and west test points; all 6 pairwise routes are checked.
-- Perfect-play lifetime averages multiple start positions, both survivor route directions and four killer approach offsets. The killer cannot hit through walls; all attack-range checks require line of sight. This remains a deterministic grid-pursuit estimate, not a substitute for in-engine human playtests.
+- Survivor route is built from reachable floor paths connecting the north/east/south/west approaches around the authored walls; it is not a bounding-box perimeter. Pallet/window value is counted only if the route passes within two tiles of that resource.
+- Perfect-play lifetime averages multiple start positions, both survivor route directions and four killer approach offsets. The killer cannot hit through walls; all attack-range checks require line of sight. This remains a deterministic grid-pursuit estimate using the game's movement/attack constants, not a substitute for human playtests.
 - Rating scale: 1 = weak for that side, 5 = strong for that side. Scores are derived from estimated chase lifetime; 2–4 is the desired balance band.
 - Redraw queue: **${redraw.length}** structures.
 
