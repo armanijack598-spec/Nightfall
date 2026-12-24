@@ -696,6 +696,26 @@ function randomizeObjects(base, mapRecord, seed) {
     layout.loopTiles
   );
   if (layout.pallets.length < 6) layout.pallets = clonePoints(base.pallets);
+
+  // The permanent catalogue is stored at half-resolution and expanded to
+  // the live 112x84 grid. Rebuild the one-tile pallet supports lost in that
+  // expansion so every pallet has an actual wall on both sides.
+  const palletSupportWallKeys = new Set();
+  const palletSupportPoints = [];
+  for (const pallet of layout.pallets) {
+    const supports = pallet.dir === "v"
+      ? [[pallet.x, pallet.y - 1], [pallet.x, pallet.y + 1]]
+      : [[pallet.x - 1, pallet.y], [pallet.x + 1, pallet.y]];
+    for (const [x, y] of supports) {
+      const supportKey = key(x, y);
+      palletSupportWallKeys.add(supportKey);
+      if (structuralMap.tileAt(x, y) === 0) {
+        layout.wallRects.push({ x1: x, y1: y, x2: x, y2: y });
+        palletSupportPoints.push({ x, y });
+      }
+    }
+  }
+
   // Window sockets occupy wall tiles, so the socket itself is not in the
   // spawn-reachable floor set. selectWindows validates both crossing lanes.
   layout.windows = selectWindows(
@@ -766,7 +786,7 @@ function randomizeObjects(base, mapRecord, seed) {
     }
   }
 
-  const occupied = [...protectedPoints, ...layout.pallets, ...layout.windows];
+  const occupied = [...protectedPoints, ...layout.pallets, ...layout.windows, ...palletSupportPoints];
   let generators = chooseDistributed(7, floor.filter((point) => farFrom(point, occupied, 2.2)), [], 4.5, rng);
   if (generators.length < 7) {
     for (const point of shuffle(floor, rng)) {
