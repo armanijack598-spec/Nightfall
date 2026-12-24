@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
     "test": "node scripts/test-perks.mjs",
-    "test:loops": "node scripts/test-loops.mjs"
+    "test:loops": "node scripts/test-loops.mjs",
+    "test:rl": "node scripts/test-rl-training.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
