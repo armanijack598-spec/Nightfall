@@ -628,6 +628,7 @@ export class Game {
   }
 
   updateSporeStream(dt) {
+    if (this.isRecorderActor(this.killer)) dt *= this.recorderScale(this.killer, "pace") * this.recorderScale(this.killer, "recharge");
     if (this.killerType !== "infector") { this.sporeStream = null; return; }
     const k = this.killer;
     const ab = this.killerDef.ability;
@@ -803,7 +804,6 @@ export class Game {
     if (this.time < (s.hasteUntil || 0)) speed *= s.hasteMult || 1;
     if (this.cheats.speedBoost) speed *= 1.45;
     if (this.cheats.superSpeed) speed *= 2.25;
-    speed *= this.recorderScale(s, "pace");
     return speed;
   }
 
