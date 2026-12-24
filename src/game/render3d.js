@@ -82,6 +82,8 @@ export class Renderer3D {
     this.dynamic = new THREE.Group();
     this.scene.add(this.dynamic);
     this.actors = new Map();
+    this.trapMeshes = new Map();
+    this.sporeBeam = null;
     this._buildWorld();
     this._buildActors();
     this.resizeObserver = null;
@@ -149,6 +151,7 @@ export class Renderer3D {
       this.actors.set(entity.id, mesh);
       this.dynamic.add(mesh);
     }
+    for (const trap of game.traps || []) this._createTrapMesh(trap);
     for (const gen of game.generators || []) {
       const g = new THREE.Group();
       g.add(box(36, 24, 28, materials.generator, 0, 15, 0));
@@ -274,8 +277,56 @@ export class Renderer3D {
         mesh.position.y = 8 + Math.sin(progress * Math.PI) * 22;
       }
     }
+    for (const pallet of game.pallets || []) {
+      const mesh = pallet._mesh3d;
+      if (!mesh) continue;
+      const down = pallet.state === "down";
+      mesh.scale.y = down ? 0.22 : 1;
+      mesh.position.y = down ? 4 : 25;
+    }
     for (const gen of game.generators || []) {
-      if (gen._mesh3d) gen._mesh3d.children[0].material = gen.repaired ? materials.green : materials.generator;
+      if (gen._mesh3d) {
+        gen._mesh3d.children[0].material = gen.repaired ? materials.green : materials.generator;
+        if (gen._mesh3d.children[1]) gen._mesh3d.children[1].rotation.y = Math.sin((gameTime || 0) * 5) * 0.22;
+        if (gen._mesh3d.children[2]) gen._mesh3d.children[2].rotation.y = -Math.sin((gameTime || 0) * 5) * 0.22;
+      }
+    }
+    const activeTrapIds = new Set();
+    for (const trap of game.traps || []) {
+      activeTrapIds.add(trap.id);
+      let mesh = this.trapMeshes.get(trap.id);
+      if (!mesh) mesh = this._createTrapMesh(trap);
+      mesh.position.set(trap.x, 0.5, trap.y);
+      const pulse = trap.triggered ? 1 + Math.sin((gameTime || 0) * 18) * 0.12 : 1;
+      mesh.scale.setScalar(pulse);
+      mesh.visible = !trap.consumed;
+    }
+    for (const [id, mesh] of this.trapMeshes) {
+      if (!activeTrapIds.has(id)) {
+        this.dynamic.remove(mesh);
+        this.trapMeshes.delete(id);
+      }
+    }
+    if (game.sporeStream) {
+      const stream = game.sporeStream;
+      const start = new THREE.Vector3(stream.x1, 14, stream.y1);
+      const end = new THREE.Vector3(stream.x2, 14, stream.y2);
+      const direction = end.clone().sub(start);
+      const length = Math.max(1, direction.length());
+      if (!this.sporeBeam) {
+        this.sporeBeam = new THREE.Mesh(
+          new THREE.CylinderGeometry(1, 1, 1, 10, 1, true),
+          new THREE.MeshBasicMaterial({ color: "#a3e635", transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide })
+        );
+        this.dynamic.add(this.sporeBeam);
+      }
+      this.sporeBeam.visible = true;
+      this.sporeBeam.position.copy(start).add(end).multiplyScalar(0.5);
+      this.sporeBeam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
+      this.sporeBeam.scale.set(Math.max(2, stream.width * 0.48), length, Math.max(2, stream.width * 0.48));
+      this.sporeBeam.material.opacity = 0.22 + (Math.sin((gameTime || 0) * 20) + 1) * 0.08;
+    } else if (this.sporeBeam) {
+      this.sporeBeam.visible = false;
     }
     if (!this.particlePool) this._buildParticlePool();
     const particles = game.particles || [];
@@ -293,6 +344,23 @@ export class Renderer3D {
     this.scene.fog.near = 700;
     this.scene.fog.far = 4200;
     this.webgl.render(this.scene, this.camera);
+  }
+
+  _createTrapMesh(trap) {
+    const group = new THREE.Group();
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(11, 12, 2, 12), materials.hook);
+    base.position.y = 1;
+    group.add(base);
+    const jawMaterial = mat("#b7c0cc", 0.42, 0.72);
+    const left = box(2.5, 5, 20, jawMaterial, -7, 4, 0);
+    const right = box(2.5, 5, 20, jawMaterial, 7, 4, 0);
+    left.rotation.y = 0.12;
+    right.rotation.y = -0.12;
+    group.add(left, right);
+    group.position.set(trap.x, 0.5, trap.y);
+    this.dynamic.add(group);
+    this.trapMeshes.set(trap.id, group);
+    return group;
   }
 
   _buildParticlePool() {
