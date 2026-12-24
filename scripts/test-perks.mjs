@@ -98,7 +98,7 @@ assert.ok(gameApp.includes("recorderTesting: true") && !gameApp.includes("simula
 assert.match(game, /updateKillerAI\(this, this\.killer, aiDt \* this\.recorderScale\(this\.killer, "pace"\)\)/, "Recorder-controlled Killers must run the same shared Killer AI update as normal AI Killers");
 assert.match(killerAI, /if \(!k \|\| \(k\.isPlayer && !game\.config\.simulationAI\)/, "Only recorder simulation mode may hand a player-slot Killer to the shared Killer AI");
 assert.match(killerAI, /function moveToward[\s\S]{0,1200}setPath\(k, game\.map, tx, ty, opts\)[\s\S]{0,500}followPath\(k, speed, dt\)/, "Recorder Killer must inherit the normal A* path follower");
-assert.match(recorder, /constructPaceEnvelope\(\{ factor: index <= 2 \? 2\.5 : 1 \}\)/, "Recorder Killer matches must preserve normal AI timing instead of applying survivor-only pace acceleration");
+assert.doesNotMatch(recorder, /constructPaceEnvelope|PACE:/, "Gameplay-only recorder must not inject actor pace overrides; Killer AI timing remains native");
 assert.ok(game.includes("applyRecorderCommand(packet)") && game.includes("isRecorderActor(entity)") && game.includes("recorderScale(entity, channel)"), "Game must enforce per-controlled-actor command ownership");
 assert.ok(game.includes("this.isRecorderActor(sv) ? this.recorderScale(sv, \"generator\") : 1") && game.includes("this.recorderScale(s, \"gate\")") && game.includes("this.recorderScale(s, \"hatch\")"), "Generator, gate and hatch boosts must apply only to the controlled survivor contribution");
 assert.doesNotMatch(game, /config\.simulationSpeed/, "Recorder controls must not speed up the shared match clock");
