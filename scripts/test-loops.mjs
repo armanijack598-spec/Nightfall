@@ -76,15 +76,31 @@ function routeCycle(grid){
  for(let y=bottom-1;y>top;y--)route.push({x:left,y});
  return route.filter(p=>!grid.wall.has(key(p.x,p.y)));
 }
-function simulatePerfectChase(grid,route){
+function hasLineOfSight(grid,a,b){
+ let x0=Math.floor(a.x/TILE),y0=Math.floor(a.y/TILE),x1=Math.floor(b.x/TILE),y1=Math.floor(b.y/TILE);
+ const dx=Math.abs(x1-x0),dy=Math.abs(y1-y0),sx=x0<x1?1:-1,sy=y0<y1?1:-1;
+ let err=dx-dy;
+ while(x0!==x1||y0!==y1){
+  const e2=2*err;
+  if(e2>-dy){err-=dy;x0+=sx;}
+  if(e2<dx){err+=dx;y0+=sy;}
+  if((x0!==x1||y0!==y1)&&grid.wall.has(key(x0,y0)))return false;
+ }
+ return true;
+}
+function simulateOneChase(grid,route,startIndex,direction,killerOffset){
  if(route.length<12)return 0;
- let survivorDistance=0,killer={x:route[(route.length-3)%route.length].x,y:route[(route.length-3)%route.length].y};
- let survivor={...route[0]},elapsed=0;
+ let survivorDistance=0;
+ const survivorStart=route[startIndex%route.length];
+ const killerStart=route[(startIndex+killerOffset)%route.length];
+ let killer={x:(killerStart.x+.5)*TILE,y:(killerStart.y+.5)*TILE},survivor={x:(survivorStart.x+.5)*TILE,y:(survivorStart.y+.5)*TILE},elapsed=0;
  const routeLength=route.length*TILE;
  while(elapsed<MAX_CHASE_SECONDS){
   survivorDistance=(survivorDistance+SURVIVOR_BASE.runSpeed*DT)%routeLength;
-  const step=survivorDistance/TILE,index=Math.floor(step),fraction=step-index,a=route[index%route.length],b=route[(index+1)%route.length];
-  survivor={x:(a.x+(b.x-a.x)*fraction)*TILE+TILE/2,y:(a.y+(b.y-a.y)*fraction)*TILE+TILE/2};
+  const signed=direction===1?survivorDistance/TILE:-survivorDistance/TILE;
+  const step=((startIndex+signed)%route.length+route.length)%route.length,index=Math.floor(step),fraction=step-index;
+  const a=route[index],b=route[(index+(direction===1?1:-1)+route.length)%route.length];
+  survivor={x:(a.x+(b.x-a.x)*fraction+.5)*TILE,y:(a.y+(b.y-a.y)*fraction+.5)*TILE};
   const kt={x:Math.max(1,Math.min(grid.w-2,Math.floor(killer.x/TILE))),y:Math.max(1,Math.min(grid.h-2,Math.floor(killer.y/TILE)))};
   const st={x:Math.max(1,Math.min(grid.w-2,Math.floor(survivor.x/TILE))),y:Math.max(1,Math.min(grid.h-2,Math.floor(survivor.y/TILE)))};
   const path=shortest(grid,kt,st,true).path;
@@ -92,10 +108,23 @@ function simulatePerfectChase(grid,route){
   const target=path.length>1?{x:(path[1].x+.5)*TILE,y:(path[1].y+.5)*TILE}:survivor;
   const dx=target.x-killer.x,dy=target.y-killer.y,d=Math.hypot(dx,dy),move=STANDARD_KILLER_SPEED*DT;
   if(d<=move){killer={x:target.x,y:target.y};}else{killer.x+=dx/d*move;killer.y+=dy/d*move;}
-  if(Math.hypot(killer.x-survivor.x,killer.y-survivor.y)<=STANDARD_ATTACK_RANGE)return elapsed+DT;
+  const gap=Math.hypot(killer.x-survivor.x,killer.y-survivor.y);
+  if(gap<=STANDARD_ATTACK_RANGE&&hasLineOfSight(grid,killer,survivor))return elapsed+DT;
   elapsed+=DT;
  }
  return MAX_CHASE_SECONDS;
+}
+function simulatePerfectChase(grid,route){
+ if(route.length<12)return {average:0,min:0,max:0,samples:[]};
+ const offsets=[Math.max(2,Math.floor(route.length*.12)),Math.max(2,Math.floor(route.length*.25)),Math.max(2,Math.floor(route.length*.38)),Math.max(2,Math.floor(route.length*.5))];
+ const samples=[];
+ for(let start=0;start<route.length;start+=Math.max(1,Math.floor(route.length/8))){
+  for(const direction of [1,-1])for(const offset of offsets){
+   samples.push(simulateOneChase(grid,route,start,direction,offset));
+  }
+ }
+ const sorted=[...samples].sort((a,b)=>a-b);
+ return {average:samples.reduce((a,b)=>a+b,0)/samples.length,min:sorted[0],max:sorted.at(-1),samples:samples.length};
 }
 function orientationMetrics(loop,turns){
  const shape=rotateCells(loop,turns),grid={...shape};
@@ -105,12 +134,12 @@ function orientationMetrics(loop,turns){
   pairs.push({from:a.label,to:b.label,distanceTiles:route.distance,shortestRoutes:count,connected:Number.isFinite(route.distance)});
  }
  const connected=pairs.every(p=>p.connected),multiRoute=pairs.every(p=>p.shortestRoutes>=2);
- const route=routeCycle(grid),rawLifetime=simulatePerfectChase(grid,route);
- const resourceBonus=(shape.pallet?2.2+2.5:0)+(shape.window?Math.max(0,KILLERS.trapper.vaultTime-SURVIVOR_BASE.vaultTime):0);
+ const route=routeCycle(grid),chase=simulatePerfectChase(grid,route),rawLifetime=chase.average;
+ const resourceBonus=(shape.pallet?SURVIVOR_BASE.palletStun+Math.max(...Object.values(KILLERS).map(k=>k.palletBreakTime)):0)+(shape.window?Math.max(0,Math.max(...Object.values(KILLERS).map(k=>k.vaultTime))-SURVIVOR_BASE.vaultTime):0);
  const lifetime=Math.min(MAX_CHASE_SECONDS,rawLifetime+resourceBonus);
  const surv=rating(lifetime),killer=escapeScore(lifetime);
  return {rotation:turns*90,entrances:Object.entries(shape.points).map(([side,p])=>({side,...p})),connectivity:{allPairsConnected:connected,allPairsHaveAlternateShortestRoutes:multiRoute,score:connected?(multiRoute?5:3):1,pairs},
-  resources:{pallet:shape.pallet,window:shape.window},perfectChase:{simulatedSeconds:Number(rawLifetime.toFixed(1)),resourceExtensionSeconds:Number(resourceBonus.toFixed(2)),estimatedLifetimeSeconds:Number(lifetime.toFixed(1)),model:"0.1s grid pursuit; survivor repeats the outer route perfectly; standard killer has no perks/add-ons"},
+  resources:{pallet:shape.pallet,window:shape.window},perfectChase:{simulatedSeconds:Number(rawLifetime.toFixed(1)),scenarioRangeSeconds:[Number(chase.min.toFixed(1)),Number(chase.max.toFixed(1))],scenarioCount:chase.samples,resourceExtensionSeconds:Number(resourceBonus.toFixed(2)),estimatedLifetimeSeconds:Number(lifetime.toFixed(1)),model:"0.1s grid pursuit averaged across 8 survivor start points, both route directions and 4 killer offsets; attacks require unobstructed line of sight; no perks/add-ons"},
   survivorRating:surv,killerRating:killer,redrawRequired:!connected||surv===1||surv===5||killer===1||killer===5};
 }
 function svgFor(loop,results){
@@ -150,7 +179,7 @@ const markdown=`# Nightfall Loop Testing Lab
 - Survivor: **${SURVIVOR_BASE.runSpeed} world units/s**, no perks or add-ons.
 - Every structure is tested at 0°, 90°, 180° and 270°.
 - Entrances/exits: north, east, south and west test points; all 6 pairwise routes are checked.
-- Perfect-play lifetime is a deterministic grid-pursuit estimate, not a substitute for in-engine human playtests. Resource extensions model one perfect pallet stun/break and one vault-time advantage where an associated resource exists.
+- Perfect-play lifetime averages multiple start positions, both survivor route directions and four killer approach offsets. The killer cannot hit through walls; all attack-range checks require line of sight. This remains a deterministic grid-pursuit estimate, not a substitute for in-engine human playtests.
 - Rating scale: 1 = weak for that side, 5 = strong for that side. Scores are derived from estimated chase lifetime; 2–4 is the desired balance band.
 - Redraw queue: **${redraw.length}** structures.
 
