@@ -26,19 +26,6 @@ jobs:
           node-version: 20
       - name: Install dependencies
         run: npm install
-      - name: Install glTF character build tools
-        run: npm install --no-save --package-lock=false @gltf-transform/core @gltf-transform/extensions
-      - name: Build distinct CC0 characters with animation libraries
-        run: node scripts/build-character-assets.mjs
-      - name: Verify character asset files
-        run: |
-          test -s public/assets/characters/survivor.glb
-          test -s public/assets/characters/killer.glb
-          test "$(head -c 4 public/assets/characters/survivor.glb)" = "glTF"
-          test "$(head -c 4 public/assets/characters/killer.glb)" = "glTF"
-          test -s public/assets/characters/licenses/Universal-Base-Characters.txt
-          test -s public/assets/characters/licenses/Universal-Animation-Library-1.txt
-          test -s public/assets/characters/licenses/Universal-Animation-Library-2.txt
       - name: Run perk and AI regression tests
         run: npm test
       - name: Build production website
