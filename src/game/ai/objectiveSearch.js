@@ -40,7 +40,11 @@ export function nextSearchPoint(game,actor,ai,channel,sideFilter=null,opts=game.
   if(!points.length)return tileCenter(Math.floor(actor.x/TILE),Math.floor(actor.y/TILE));
   const visited=ai.searchVisited[key]||(ai.searchVisited[key]={});
   let remaining=points.filter(p=>!visited[p.id]);
-  if(!remaining.length){ai.searchVisited[key]={};remaining=points;}
+  if(!remaining.length){
+    ai.searchVisited[key]={};
+    remaining=points.filter(p=>Math.hypot(actor.x-p.x,actor.y-p.y)>80);
+    if(!remaining.length)remaining=points;
+  }
   if(channel==="generators"&&actor.kind==="survivor"){
     const claimed=new Set((game.survivors||[]).filter(other=>other!==actor&&other.ai?.action==="search_generator"&&other.ai.generatorSearchPoint).map(other=>other.ai.generatorSearchPoint.id));
     const unclaimed=remaining.filter(p=>!claimed.has(p.id));if(unclaimed.length)remaining=unclaimed;
@@ -48,13 +52,6 @@ export function nextSearchPoint(game,actor,ai,channel,sideFilter=null,opts=game.
   return remaining.sort((a,b)=>Math.hypot(actor.x-a.x,actor.y-a.y)-Math.hypot(actor.x-b.x,actor.y-b.y))[0];
 }
 
-export function markSearchPoint(ai,channel,point,sideFilter=null){
-  if(!point)return;
-  ai.searchVisited=ai.searchVisited||{};
-  const key=channel+":"+(sideFilter||"all");
-  ai.searchVisited[key]=ai.searchVisited[key]||{};
-  ai.searchVisited[key][point.id]=true;
-}
 export function markSearchPoint(ai,channel,point,sideFilter=null){
   if(!point)return;
   ai.searchVisited=ai.searchVisited||{};
