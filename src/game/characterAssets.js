@@ -71,15 +71,15 @@ function addOriginalWardrobe(root, role, modelScale, variant = "") {
   const attached = [];
 
   const hips = findBone(root, ["mixamorighips", "hips", "pelvis"]);
-  const spine = findBone(root, ["mixamorigspine", "spine"]);
-  const leftArm = findBone(root, ["mixamorigleftarm", "leftupperarm", "leftarm"]);
-  const rightArm = findBone(root, ["mixamorigrightarm", "rightupperarm", "rightarm"]);
-  const leftForearm = findBone(root, ["mixamorigleftforearm", "leftlowerarm", "leftforearm"]);
-  const rightForearm = findBone(root, ["mixamorigrightforearm", "rightlowerarm", "rightforearm"]);
-  const leftLeg = findBone(root, ["mixamorigleftupleg", "leftthigh", "leftupleg"]);
-  const rightLeg = findBone(root, ["mixamorigrightupleg", "rightthigh", "rightupleg"]);
-  const leftFoot = findBone(root, ["mixamorigleftfoot", "leftfoot"]);
-  const rightFoot = findBone(root, ["mixamorigrightfoot", "rightfoot"]);
+  const spine = findBone(root, ["spine01", "mixamorigspine", "spine"]);
+  const leftArm = findBone(root, ["upperarml", "mixamorigleftarm", "leftupperarm", "leftarm"]);
+  const rightArm = findBone(root, ["upperarmr", "mixamorigrightarm", "rightupperarm", "rightarm"]);
+  const leftForearm = findBone(root, ["lowerarml", "mixamorigleftforearm", "leftlowerarm", "leftforearm"]);
+  const rightForearm = findBone(root, ["lowerarmr", "mixamorigrightforearm", "rightlowerarm", "rightforearm"]);
+  const leftLeg = findBone(root, ["thighl", "mixamorigleftupleg", "leftthigh", "leftupleg"]);
+  const rightLeg = findBone(root, ["thighr", "mixamorigrightupleg", "rightthigh", "rightupleg"]);
+  const leftFoot = findBone(root, ["footl", "mixamorigleftfoot", "leftfoot"]);
+  const rightFoot = findBone(root, ["footr", "mixamorigrightfoot", "rightfoot"]);
 
   if (spine) {
     const jacket = wardrobeMesh(
@@ -87,6 +87,20 @@ function addOriginalWardrobe(root, role, modelScale, variant = "") {
       fabric, [0, scaled(7), 0]
     );
     spine.add(jacket); attached.push(jacket);
+
+    // Survivor field pack / Killer back-mounted coat reinforcement.
+    const backPack = wardrobeMesh(
+      new THREE.BoxGeometry(scaled(killer ? 12 : 10), scaled(killer ? 15 : 13), scaled(5)),
+      secondary, [0, scaled(6), scaled(8)]
+    );
+    spine.add(backPack); attached.push(backPack);
+    for (const side of [-1, 1]) {
+      const packStrap = wardrobeMesh(
+        new THREE.BoxGeometry(scaled(2), scaled(16), scaled(1.4)),
+        trim, [scaled(side * 4.2), scaled(7), scaled(5.8)]
+      );
+      spine.add(packStrap); attached.push(packStrap);
+    }
 
     const frontPanel = wardrobeMesh(
       new THREE.BoxGeometry(scaled(8.5), scaled(15), scaled(1.1)),
@@ -189,7 +203,11 @@ function addOriginalWardrobe(root, role, modelScale, variant = "") {
 
   // If a source rig uses unfamiliar bone names, avoid placing detached props
   // in world space. The stock model remains fully usable without the overlays.
-  return { count: attached.length, materials: [fabric, secondary, trim, rubber] };
+  return {
+    count: attached.length,
+    anchors: { hips: hips?.name || null, spine: spine?.name || null, leftArm: leftArm?.name || null, rightArm: rightArm?.name || null, leftForearm: leftForearm?.name || null, rightForearm: rightForearm?.name || null, leftLeg: leftLeg?.name || null, rightLeg: rightLeg?.name || null, leftFoot: leftFoot?.name || null, rightFoot: rightFoot?.name || null },
+    materials: [fabric, secondary, trim, rubber]
+  };
 }
 
 export function loadCharacterAsset(url, parent, role = "survivor", variant = "") {
