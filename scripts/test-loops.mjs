@@ -208,15 +208,21 @@ for(const loop of catalog){
  const lifetimes=rotations.map(r=>r.perfectChase.estimatedLifetimeSeconds),spread=Math.max(...lifetimes)-Math.min(...lifetimes);
  const rotationStable=spread<=Math.max(2,Math.max(...lifetimes)*.2);
  const result={...loop,rotations,rotationStable,lifetimeSpreadSeconds:Number(spread.toFixed(1)),redrawRequired:!rotationStable||rotations.some(r=>r.redrawRequired)};
- output.push(result);if(result.redrawRequired)redraw.push({id:loop.id,type:loop.type,reason:!rotationStable?"rotation changes viability":rotations.flatMap(r=>[r.connectivity.score<3?"connectivity":"",r.survivorRating===1||r.survivorRating===5?"survivor strength":"",r.killerRating===1||r.killerRating===5?"killer strength":""]).filter(Boolean)});
+ output.push(result);if(result.redrawRequired)redraw.push({id:loop.id,type:loop.type,reason:[...new Set([!rotationStable?"rotation-dependent strength":"",...rotations.flatMap(r=>[r.connectivity.score<3?"disconnected approach pair(s)":"",r.survivorRating===1?"survivor too weak (1/5)":r.survivorRating===5?"survivor too strong / killer too weak (5/5)":""])])].filter(Boolean)});
 }
 await mkdir("reports/loop-lab",{recursive:true});
 for(const loop of output)await writeFile(`reports/loop-lab/${loop.id}.svg`,svgFor(loop,loop.rotations));
 await writeFile("reports/loop-lab.json",JSON.stringify({standardKiller:{speed:STANDARD_KILLER_SPEED,attackRange:STANDARD_ATTACK_RANGE,attackReach:STANDARD_ATTACK_REACH,attackArc:STANDARD_ATTACK_ARC,attackWindup:STANDARD_ATTACK_WINDUP,perks:[],addons:[]},calibration:{referenceLeadTiles:8,referenceOpenChaseSeconds:Number(REFERENCE_OPEN_CHASE_SECONDS.toFixed(2)),ratingThresholdsSeconds:RATING_THRESHOLDS.map(v=>Number(v.toFixed(2)))},survivor:{runSpeed:SURVIVOR_BASE.runSpeed,perks:[],addons:[]},loopCount:output.length,redrawCount:redraw.length,loops:output,redrawQueue:redraw},null,2));
 const rows=output.map(l=>{
- const best=l.rotations.reduce((a,b)=>a.perfectChase.estimatedLifetimeSeconds>b.perfectChase.estimatedLifetimeSeconds?a:b);
- const worst=l.rotations.reduce((a,b)=>a.perfectChase.estimatedLifetimeSeconds<b.perfectChase.estimatedLifetimeSeconds?a:b);
- return `| ${l.mapName} | ${l.type} | ${l.id} | ${best.perfectChase.estimatedLifetimeSeconds}s | ${l.rotations[0].survivorRating}/5 | ${l.rotations[0].killerRating}/5 | ${l.rotationStable?"Yes":"No"} | ${l.redrawRequired?"YES":"No"} |`;
+ const values=l.rotations.map(r=>r.perfectChase.estimatedLifetimeSeconds);
+ const scores=l.rotations.map(r=>r.survivorRating).join("/");
+ return `| ${l.mapName} | ${l.type} | ${l.id} | ${Math.min(...values).toFixed(1)}–${Math.max(...values).toFixed(1)}s | ${scores} | ${l.rotationStable?"Yes":"No"} | ${l.redrawRequired?"REVIEW":"Keep"} |`;
+});
+const individualReviews=output.map(l=>{
+ const orientations=l.rotations.map(r=>`${r.rotation}° ${r.perfectChase.estimatedLifetimeSeconds.toFixed(1)}s (S${r.survivorRating}/K${r.killerRating}, ${r.perfectChase.routeTiles} route tiles)`).join("; ");
+ const resources=l.rotations.map(r=>`${r.rotation}° pallet ${r.resources.palletOnTestRoute?"usable":"not on route"}, window ${r.resources.windowOnTestRoute?"usable":"not on route"}`).join("; ");
+ const reasons=l.redrawRequired?redraw.find(x=>x.id===l.id)?.reason.join(", "):"within target band";
+ return `- **${l.id} — ${l.mapName}, ${l.type}:** ${reasons}. ${orientations}. Resources: ${resources}. Connectivity: ${l.rotations.map(r=>r.connectivity.score).join("/")}/5.`;
 });
 const markdown=`# Nightfall Loop Testing Lab
 
@@ -231,14 +237,17 @@ const markdown=`# Nightfall Loop Testing Lab
 - Rating scale: 1 = weak for that side, 5 = strong for that side. Scores are derived from estimated chase lifetime; 2–4 is the desired balance band.
 - Redraw queue: **${redraw.length}** structures.
 
-| Map | Structure | Test ID | Longest orientation lifetime | Survivor | Killer | Rotation stable | Redraw |
+| Map | Structure | Test ID | Lifetime range | Survivor scores (0/90/180/270°) | Rotation stable | Review |
 |---|---|---|---:|---:|---:|---|---|
 ${rows.join("\n")}
 
-## Redraw queue
-${redraw.length?redraw.map(x=>`- **${x.id}** (${x.type}): ${[...new Set(x.reason)].join(", ")}`).join("\n"):"No automatic redraw flags. Review all four orientation maps before approving."}
+## Individual structure review
+${individualReviews.join("\n")}
 
-Each SVG in reports/loop-lab/ shows all four rotations with the marked entry/exit test points. Full connectivity, route counts and per-orientation scores are in reports/loop-lab.json.
+## Review queue
+${redraw.length?redraw.map(x=>`- **${x.id}** (${x.type}): ${x.reason.join(", ")}`).join("\n"):"No structures flagged. Review all four orientation maps before approval."}
+
+Each SVG in reports/loop-lab/ shows all four rotations with marked entry/exit test points. Full connectivity, route counts, scenario ranges, resource contacts, and per-orientation scores are in reports/loop-lab.json. Flags are review recommendations only; no authored walls or loop geometry are changed automatically.
 `;
 await writeFile("reports/loop-lab.md",markdown);
 console.log(`Loop Lab tested ${output.length} structures × 4 rotations. ${redraw.length} flagged for redraw.`);
