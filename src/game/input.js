@@ -7,6 +7,8 @@ export class Input {
     this.runToggled = false;
     this.autoHit = false;
     this.aimDirection = null;
+    this.cameraYaw = 0;
+    this.cameraPitch = 0;
     this.pressed = { primary: false, secondary: false, ability: false, run: false, drop: false };
     this.attached = false;
     this._onKeyDown = (e) => this.handleKeyDown(e);
@@ -42,6 +44,8 @@ export class Input {
     this.held.drop = false;
     this.runToggled = false;
     this.aimDirection = null;
+    this.cameraYaw = 0;
+    this.cameraPitch = 0;
     this.pressed.primary = false;
     this.pressed.secondary = false;
     this.pressed.ability = false;
@@ -119,6 +123,11 @@ export class Input {
     this.pressed.drop = false;
   }
 
+  lookBy(dx, dy) {
+    this.cameraYaw -= dx * 0.0045;
+    this.cameraPitch = Math.max(-0.42, Math.min(0.32, this.cameraPitch + dy * 0.003));
+  }
+
   setAimDirection(x, y) {
     const length = Math.hypot(x, y);
     if (length > 8) this.aimDirection = { x: x / length, y: y / length };
@@ -151,6 +160,8 @@ export class Input {
       x /= l;
       y /= l;
     }
-    return { x, y };
+    const yaw = this.cameraYaw || 0;
+    const cos = Math.cos(yaw), sin = Math.sin(yaw);
+    return { x: x * cos - y * sin, y: x * sin + y * cos };
   }
 }
