@@ -14,6 +14,7 @@ export class AudioEngine {
     if (typeof window === "undefined") return;
     if (this.ctx) {
       if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+      this.ensureRecordingStream();
       return;
     }
     try {
@@ -23,15 +24,17 @@ export class AudioEngine {
       this.master = this.ctx.createGain();
       this.master.gain.value = this.enabled ? 0.5 : 0;
       this.master.connect(this.ctx.destination);
-      // CI recorder captures the synthesized game mix without muting playback.
-      if (window.__NIGHTFALL_CI__ && this.ctx.createMediaStreamDestination) {
-        this.recordingDestination = this.ctx.createMediaStreamDestination();
-        this.master.connect(this.recordingDestination);
-        window.__NIGHTFALL_AUDIO_STREAM__ = this.recordingDestination.stream;
-      }
+      this.ensureRecordingStream();
     } catch (e) {
       this.ctx = null;
     }
+  }
+
+  ensureRecordingStream() {
+    if (typeof window === "undefined" || !window.__NIGHTFALL_CI__ || !this.ctx || !this.master || this.recordingDestination || !this.ctx.createMediaStreamDestination) return;
+    this.recordingDestination = this.ctx.createMediaStreamDestination();
+    this.master.connect(this.recordingDestination);
+    window.__NIGHTFALL_AUDIO_STREAM__ = this.recordingDestination.stream;
   }
 
   setListenerPosition(x, y) {
