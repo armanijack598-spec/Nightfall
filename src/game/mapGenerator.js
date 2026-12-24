@@ -325,7 +325,23 @@ const CANDIDATE_SEEDS = [
   0x5f801a31, 0x60912b43, 0x71a23c55, 0x82b34d67,
 ];
 const REQUIRED_LOOPS = ["long_wall", "L", "U", "jungle_gym"];
-const permanentMapCache = permanentMapData.maps;
+const MAP_SCALE = 2;
+function scalePermanentValue(value) {
+  if (Array.isArray(value)) return value.map(scalePermanentValue);
+  if (!value || typeof value !== "object") return value;
+  const next = {};
+  for (const [key, child] of Object.entries(value)) {
+    if (["x", "y", "x1", "y1", "w", "h", "columns", "rows"].includes(key)) {
+      next[key] = typeof child === "number" ? child * MAP_SCALE : scalePermanentValue(child);
+    } else if (key === "x2" || key === "y2") {
+      next[key] = typeof child === "number" ? child * MAP_SCALE + MAP_SCALE - 1 : scalePermanentValue(child);
+    } else {
+      next[key] = scalePermanentValue(child);
+    }
+  }
+  return next;
+}
+const permanentMapCache = permanentMapData.maps.map((record) => scalePermanentValue(record));
 
 function analyzeWalkableGraph(map, reachable) {
   const nodes = [...reachable].map((id) => {
