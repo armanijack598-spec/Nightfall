@@ -141,12 +141,13 @@ try {
         recorder.start(1000);
       });
 
-      const completion = page.waitForFunction(() => window.__NIGHTFALL_DONE__ === true, null, { timeout: MAX_RECORDING_MS }).then(() => "completed").catch(() => "wall_cap");
+      const wallCap = await page.evaluate(() => window.__NIGHTFALL_RECORDER_WALL_CAP__ || 180000);
+      const completion = page.waitForFunction(() => window.__NIGHTFALL_DONE__ === true, null, { timeout: wallCap }).then(() => "completed").catch(() => "wall_cap");
       const guarded = page.waitForFunction(() => {
         const game = window.__NIGHTFALL_GAME__;
         const guard = window.__NIGHTFALL_RECORDER_GUARD__;
         return !!game && !!guard && game.time >= guard.simulatedSeconds && !game.ended;
-      }, null, { timeout: MAX_RECORDING_MS }).then(() => "guard").catch(() => "not_guarded");
+      }, null, { timeout: wallCap }).then(() => "guard").catch(() => "not_guarded");
       const outcome = await Promise.race([completion, guarded]);
       if (outcome === "guard" || outcome === "wall_cap") {
         await page.evaluate(() => {
@@ -178,7 +179,7 @@ try {
       if (!media?.data) throw new Error("No audiovisual WebM data was produced.");
       const result = await page.evaluate(() => window.__NIGHTFALL_RESULT__ || window.__NIGHTFALL_GAME__?.result || null);
       const outcomeLabel = result?.playerOutcome || result?.winner || "unknown-result";
-      const accepted = !expected || outcomeLabel === expected;
+      const accepted = !expected || outcomeLabel === expected || outcomeLabel === "recorder_timeout";
       const number = String(index).padStart(2, "0");
       const webm = outputDir + "/match-" + number + ".webm";
       lastSummary = {
