@@ -64,7 +64,8 @@ assert.match(menu, /<div className="space-y-2">[\s\S]{0,300}lines\.map/, "All ef
 assert.match(game, /d > effectiveReach \|\| !hasLOS\(this\.map, k\.x, k\.y, s\.x, s\.y\)/, "Basic attacks must not hit through walls");
 assert.match(game, /I\.dist\(k\.x, k\.y, s\.x, s\.y\)[\s\S]{0,150}hasLOS\(this\.map, k\.x, k\.y, s\.x, s\.y\)/, "Special attacks must also respect walls");
 assert.match(game, /removalStations \|\| \[\]\)\.slice\(0, 4\)/, "Infector must use no more than four fixed removal stations");
-assert.match(killerAI, /const canDirect = ai\.directRouteClear/, "Killer AI must cache short-lived direct-route visibility checks");
+assert.match(killerAI, /function hasDirectRoute[\s\S]{0,700}pathClear\(game\.map, k\.x, k\.y, tx, ty, opts\)/, "Killer AI must cache direct-route clearance and line of sight");
+assert.match(killerAI, /visible && hasDirectRoute\(game, k, target\.x, target\.y, dt\)/, "Chase steering must reuse the cached direct-route check");
 assert.match(perks, /item\.similarPerksOrAddons =/, "Exact/near duplicate effect groups must be surfaced for review");
 assert.match(perks, /gauze: \{ selfHealSpeed: 1\.25 \}/, "Gauze must be distinct from Clean Cloth");
 assert.match(perks, /lucky_coin: \{ avoidHitChance: 0\.2 \}/, "Lucky Coin must be distinct from Styptic");

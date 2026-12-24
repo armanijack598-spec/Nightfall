@@ -432,7 +432,7 @@ function act(game, k, dt, seen) {
     if (checkWindowVault(game, k, target, dt)) return;
 
     // Movement with route prediction when the target is visible
-    if (visible && hasLOS(game.map, k.x, k.y, target.x, target.y) && pathClear(game.map, k.x, k.y, target.x, target.y, game.getPathOpts())) {
+    if (visible && hasDirectRoute(game, k, target.x, target.y, dt)) {
       const px = target.x + (target.vx || 0) * 0.26;
       const py = target.y + (target.vy || 0) * 0.26;
       const ang = Math.atan2(py - k.y, px - k.x);
@@ -592,6 +592,21 @@ function choosePatrolTarget(game,k){
  return{type:"scout",...ai.generatorSearchPoint};
 }
 
+function hasDirectRoute(game, k, tx, ty, dt) {
+  const ai = k.ai, opts = game.getPathOpts();
+  const targetCellX = Math.floor(tx / TILE), targetCellY = Math.floor(ty / TILE);
+  if (ai.directRouteCheckedAt !== game.time) {
+    ai.directRouteTimer = (ai.directRouteTimer || 0) - dt;
+    ai.directRouteCheckedAt = game.time;
+  }
+  if (ai.directRouteTimer <= 0 || ai.directRouteOpts !== opts || ai.directRouteCellX !== targetCellX || ai.directRouteCellY !== targetCellY) {
+    ai.directRouteClear = pathClear(game.map, k.x, k.y, tx, ty, opts) && hasLOS(game.map, k.x, k.y, tx, ty);
+    ai.directRouteOpts = opts; ai.directRouteTimer = 0.12;
+    ai.directRouteCellX = targetCellX; ai.directRouteCellY = targetCellY;
+  }
+  return !!ai.directRouteClear;
+}
+
 function moveToward(game, k, tx, ty, speed, dt, direct) {
   const ai = k.ai;
   const opts = game.getPathOpts();
@@ -601,16 +616,7 @@ function moveToward(game, k, tx, ty, speed, dt, direct) {
     k.vy = 0;
     return;
   }
-  const targetCellX = Math.floor(tx / TILE), targetCellY = Math.floor(ty / TILE);
-  ai.directRouteTimer = (ai.directRouteTimer || 0) - dt;
-  if (ai.directRouteTimer <= 0 || ai.directRouteOpts !== opts || ai.directRouteCellX !== targetCellX || ai.directRouteCellY !== targetCellY) {
-    ai.directRouteClear = pathClear(game.map, k.x, k.y, tx, ty, opts);
-    ai.directRouteOpts = opts;
-    ai.directRouteTimer = 0.12;
-    ai.directRouteCellX = targetCellX; ai.directRouteCellY = targetCellY;
-  }
-  const canDirect = ai.directRouteClear;
-  if (canDirect) {
+  if (hasDirectRoute(game, k, tx, ty, dt)) {
     const ang = Math.atan2(ty - k.y, tx - k.x);
     k.facing = ang;
     game.moveEntity(k, Math.cos(ang) * speed, Math.sin(ang) * speed, dt);
