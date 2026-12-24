@@ -524,6 +524,17 @@ export class Game {
     return { ok: false, reason: "opcode not allow-listed" };
   }
 
+  advanceRecorderCooldowns(dt) {
+    const actor = this.getRecorderActor();
+    if (!this.recorderEnabled || this.mode !== "survivor" || !actor) return;
+    const scale = this.recorderScale(actor, "cooldown");
+    if (scale === 1) return;
+    for (const key of ["deadHardReadyAt", "chasePerkReadyAt", "postVaultReadyAt"]) {
+      const readyAt = Number(actor[key]) || 0;
+      if (readyAt > this.time) actor[key] = Math.max(this.time, readyAt - dt * (scale - 1));
+    }
+  }
+
   refreshRecorderPerkMods() {
     if (!this.recorderEnabled) return;
     const actor = this.getRecorderActor();
@@ -908,6 +919,7 @@ export class Game {
   // ---------- update ----------
   update(dt) {
     this.time += dt;
+    this.advanceRecorderCooldowns(dt);
     if (this.endgameCollapse && !this.ended) {
       this.endgameCollapse.remaining = Math.max(0, this.endgameCollapse.remaining - dt);
       if (this.endgameCollapse.remaining <= 0) {
@@ -1052,7 +1064,7 @@ export class Game {
     const abilityPressed = input.consumePressed("ability");
     if (abilityPressed && (this.config.perks || []).includes("dead_hard") && input.isHeld("run") && this.time >= (s.deadHardReadyAt || 0) && (s.status === "healthy" || s.status === "injured")) {
       s.hitProtectionUntil = this.time + 0.5;
-      s.deadHardReadyAt = this.time + 30;
+      s.deadHardReadyAt = this.time + 30 / this.recorderScale(s, "cooldown");
       this.pushMessage("Dead Hard — dodge!");
     }
 
@@ -1128,7 +1140,7 @@ export class Game {
         this.applyStatusEffect(s, "haste", this.playerMods.chaseHasteTime);
         this.applyStatusEffect(s, "exhausted", 40);
         s.hasteMult = this.playerMods.chaseHaste;
-        s.chasePerkReadyAt = this.time + this.playerMods.chaseCooldown;
+        s.chasePerkReadyAt = this.time + this.playerMods.chaseCooldown / this.recorderScale(s, "cooldown");
         s.chasePerkTriggered = true;
         this.pushMessage("Sprint Burst activated!");
       }
@@ -1533,6 +1545,7 @@ export class Game {
       if (this.isSurvivorInvincible(s) && ["downed", "carried", "hooked", "sacrificed"].includes(s.status)) {
         this.enforceRecorderInvincibility();
       }
+      const actionDt = dt * this.recorderScale(s, "pace");
       if (s.status === "downed") {
         if (!s.bleedoutStarted) {
           const downedMods = s.isPlayer ? this.playerMods : (s.mods || this.emptyMods);
@@ -1558,7 +1571,7 @@ export class Game {
       if (s.hasImplant && s.removingImplant) {
         const station = this.removalBoxes.find((b) => I.dist(s.x, s.y, b.x, b.y) < 56);
         if (station && !s.implantSearched.includes(station.id)) {
-          s.implantSearchProgress = (s.implantSearchProgress || 0) + dt / (5.2 * (this.killer.mods?.implantRemovalTimeMult || 1));
+          s.implantSearchProgress = (s.implantSearchProgress || 0) + actionDt / (5.2 * (this.killer.mods?.implantRemovalTimeMult || 1));
           s.removeProgress = s.implantSearchProgress;
           if (s.implantSearchProgress >= 1) {
             if (station.id === s.implantKeyBoxId) {
@@ -1577,7 +1590,7 @@ export class Game {
         } else { s.implantSearchProgress = 0; s.removeProgress = 0; }
       } else if (s.hasImplant) { s.implantSearchProgress = 0; s.removeProgress = 0; }
       if (s.hatchInteracting && this.hatch?.open && I.dist(s.x, s.y, this.hatch.x, this.hatch.y) < 54) {
-        s.hatchProgress = (s.hatchProgress || 0) + (dt * this.recorderScale(s, "pace") * (this.isRecorderActor(s) ? this.recorderScale(s, "hatch") : 1)) / 2.5;
+        s.hatchProgress = (s.hatchProgress || 0) + (actionDt * (this.isRecorderActor(s) ? this.recorderScale(s, "hatch") : 1)) / 2.5;
         if (s.hatchProgress >= 1) {
           s.status = "escaped"; s.escapedAt = this.time; s.hatchProgress = 0; s.hatchInteracting = false;
           this.audio.escape(); this.spawnBurst(s.x, s.y, "#86efac", 14); this.pushMessage(`${s.isPlayer ? "You escaped through" : s.name + " escaped through"} the hatch!`);
@@ -1606,7 +1619,7 @@ export class Game {
       if (s.rescueTargetId) {
         const t = this.survivors.find((o) => o.id === s.rescueTargetId);
         if (t && t.status === "hooked" && I.dist(s.x, s.y, t.x, t.y) < 54) {
-          t.rescueProgress += (dt / SURVIVOR_BASE.rescueTime) * (mods.rescueSpeed || 1) * (mods.allActionSpeed || 1) * resilienceMultiplier * (s.hasImplant ? 0.5 * (this.killer.mods?.implantActionMult || 1) : 1);
+          t.rescueProgress += (actionDt / SURVIVOR_BASE.rescueTime) * (mods.rescueSpeed || 1) * (mods.allActionSpeed || 1) * resilienceMultiplier * (s.hasImplant ? 0.5 * (this.killer.mods?.implantActionMult || 1) : 1);
           if (t.rescueProgress >= 1) {
             t.rescueProgress = 0;
             I.rescueSurvivor(this, s, t);
@@ -1618,7 +1631,7 @@ export class Game {
       if (s.reviveTargetId) {
         const t = this.survivors.find((o) => o.id === s.reviveTargetId);
         if (t && t.status === "downed" && I.dist(s.x, s.y, t.x, t.y) < 48) {
-          t.reviveProgress += (dt / SURVIVOR_BASE.reviveTime) * (mods.reviveSpeed || 1) * (mods.allActionSpeed || 1) * resilienceMultiplier * (s.hasImplant ? 0.5 * (this.killer.mods?.implantActionMult || 1) : 1);
+          t.reviveProgress += (actionDt / SURVIVOR_BASE.reviveTime) * (mods.reviveSpeed || 1) * (mods.allActionSpeed || 1) * resilienceMultiplier * (s.hasImplant ? 0.5 * (this.killer.mods?.implantActionMult || 1) : 1);
           if (t.reviveProgress >= 1) {
             t.reviveProgress = 0;
             t.status = "injured";
@@ -1638,7 +1651,7 @@ export class Game {
       if (s.healingTargetId) {
         const t = this.survivors.find((o) => o.id === s.healingTargetId);
         if (t && t.status === "injured" && !this.hasStatusEffect(t, "broken") && I.dist(s.x, s.y, t.x, t.y) < 46) {
-          t.healProgress += (dt / SURVIVOR_BASE.healTime) * (mods.healSpeed || 1) * (mods.allActionSpeed || 1) * resilienceMultiplier * wellMakeItMultiplier * (s.hasImplant ? 0.5 * (this.killer.mods?.implantActionMult || 1) : 1) * (this.hasStatusEffect(t, "mangled") ? 0.75 : 1);
+          t.healProgress += (actionDt / SURVIVOR_BASE.healTime) * (mods.healSpeed || 1) * (mods.allActionSpeed || 1) * resilienceMultiplier * wellMakeItMultiplier * (s.hasImplant ? 0.5 * (this.killer.mods?.implantActionMult || 1) : 1) * (this.hasStatusEffect(t, "mangled") ? 0.75 : 1);
           if (t.healProgress >= 1) {
             t.healProgress = 0;
             t.status = "healthy";
@@ -1653,7 +1666,7 @@ export class Game {
 
       // SELF HEAL
       if (s.selfHealing && s.status === "injured" && !this.hasStatusEffect(s, "broken")) {
-        s.healProgress += (dt / SURVIVOR_BASE.selfHealTime) * (mods.selfHealSpeed || 1) * (mods.allActionSpeed || 1) * resilienceMultiplier * (this.hasStatusEffect(s, "mangled") ? 0.75 : 1);
+        s.healProgress += (actionDt / SURVIVOR_BASE.selfHealTime) * (mods.selfHealSpeed || 1) * (mods.allActionSpeed || 1) * resilienceMultiplier * (this.hasStatusEffect(s, "mangled") ? 0.75 : 1);
         if (s.healProgress >= 1) {
           s.healProgress = 0;
           s.status = "healthy";
@@ -1668,7 +1681,7 @@ export class Game {
       // SELF RECOVER
       if (s.recovering && s.status === "downed") {
         const canUnbreakable = !!mods.unbreakable && !s.unbreakableUsed && (!mods.selfUnhookGuaranteed || !s.lastResortUsed);
-        s.recoverProgress = Math.min(canUnbreakable ? 1 : 0.95, s.recoverProgress + (dt / SURVIVOR_BASE.selfRecoverTime) * (mods.selfRecoverSpeed || 1) * (mods.allActionSpeed || 1));
+        s.recoverProgress = Math.min(canUnbreakable ? 1 : 0.95, s.recoverProgress + (actionDt / SURVIVOR_BASE.selfRecoverTime) * (mods.selfRecoverSpeed || 1) * (mods.allActionSpeed || 1));
         if (canUnbreakable && s.recoverProgress >= 1) {
           s.status = "injured";
           s.recoverProgress = 0;
@@ -1684,7 +1697,7 @@ export class Game {
       if (s.openingGateId && this.powerOn) {
         const g = this.gates.find((gg) => gg.id === s.openingGateId);
         if (g && !g.open && I.dist(s.x, s.y, g.x, g.y) < 68 && (s.status === "healthy" || s.status === "injured")) {
-          g.progress += (dt * this.recorderScale(s, "pace") * (this.isRecorderActor(s) ? this.recorderScale(s, "gate") : 1)) / (SURVIVOR_BASE.gateOpenTime * (this.killer.mods?.gateSlow || 1)) * (mods.gateSpeed || 1) * (mods.allActionSpeed || 1) * resilienceMultiplier * (s.hasImplant ? 0.5 * (this.killer.mods?.implantActionMult || 1) : 1);
+          g.progress += (actionDt * (this.isRecorderActor(s) ? this.recorderScale(s, "gate") : 1)) / (SURVIVOR_BASE.gateOpenTime * (this.killer.mods?.gateSlow || 1)) * (mods.gateSpeed || 1) * (mods.allActionSpeed || 1) * resilienceMultiplier * (s.hasImplant ? 0.5 * (this.killer.mods?.implantActionMult || 1) : 1);
           g.opening = true;
           if (!g.nextNoiseAt || this.time >= g.nextNoiseAt) {
             g.nextNoiseAt = this.time + 2.4;
