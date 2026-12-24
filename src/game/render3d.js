@@ -256,7 +256,11 @@ export class Renderer3D {
       this.actors.set(entity.id, mesh);
       this.dynamic.add(mesh);
       const assetUrl = entity === game.killer ? "/assets/characters/killer.glb" : "/assets/characters/survivor.glb";
-      loadCharacterAsset(assetUrl, mesh, entity === game.killer ? "killer" : "survivor").then((asset) => {
+      const role = entity === game.killer ? "killer" : "survivor";
+      const wardrobeVariant = entity === game.killer
+        ? (game.killerType || game.killerDef?.id || "stalker")
+        : (entity.archetype?.name || entity.name || "survivor");
+      loadCharacterAsset(assetUrl, mesh, role, wardrobeVariant).then((asset) => {
         this.characterAssets.set(entity.id, asset);
         // Keep the lightweight procedural rig visible until the external GLB is ready.
         for (const child of mesh.children) {
