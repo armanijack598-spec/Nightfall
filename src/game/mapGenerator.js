@@ -331,7 +331,7 @@ function scalePermanentValue(value) {
   if (!value || typeof value !== "object") return value;
   const next = {};
   for (const [key, child] of Object.entries(value)) {
-    if (["x", "y", "x1", "y1", "w", "h", "columns", "rows"].includes(key)) {
+    if (["x", "y", "x1", "y1", "w", "h"].includes(key)) {
       next[key] = typeof child === "number" ? child * MAP_SCALE : scalePermanentValue(child);
     } else if (key === "x2" || key === "y2") {
       next[key] = typeof child === "number" ? child * MAP_SCALE + MAP_SCALE - 1 : scalePermanentValue(child);
