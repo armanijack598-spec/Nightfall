@@ -67,6 +67,7 @@ export class Renderer3D {
     this.scene.background = new THREE.Color("#070b14");
     this.scene.fog = new THREE.Fog("#070b14", 900, 2500);
     this.camera = new THREE.PerspectiveCamera(72, 16 / 9, 0.1, 6000);
+    this.scene.add(this.camera);
     this.camera.position.set(WORLD_W / 2, 90, WORLD_H / 2 + 120);
     this.cameraTarget = new THREE.Vector3(WORLD_W / 2, 36, WORLD_H / 2);
     this.cameraPosition = this.camera.position.clone();
