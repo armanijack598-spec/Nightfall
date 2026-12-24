@@ -255,7 +255,8 @@ export class Renderer3D {
       const mesh = actor(entity === game.killer ? materials.killer : materials.survivor);
       this.actors.set(entity.id, mesh);
       this.dynamic.add(mesh);
-      const assetUrl = entity === game.killer ? "/assets/characters/killer.glb" : "/assets/characters/survivor.glb";
+      const assetBase = `${import.meta.env.BASE_URL}assets/characters/`;
+      const assetUrl = entity === game.killer ? `${assetBase}killer.glb` : `${assetBase}survivor.glb`;
       const role = entity === game.killer ? "killer" : "survivor";
       const wardrobeVariant = entity === game.killer
         ? (game.killerType || game.killerDef?.id || "stalker")
