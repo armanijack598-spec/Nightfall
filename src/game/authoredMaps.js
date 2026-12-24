@@ -50,7 +50,7 @@ function rngFor(seed){let s=seed>>>0;return()=>((s=Math.imul(s,1664525)+10139042
 function shuffle(a,rng){const out=[...a];for(let i=out.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[out[i],out[j]]=[out[j],out[i]];}return out;}
 function far(p,others,gap){return others.every(q=>dist(p,q)>=gap);}
 function clear(map,x,y){if(x<2||y<2||x>=MAP_W-2||y>=MAP_H-2)return false;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if(map.tileAt(x+dx,y+dy)!==0)return false;return true;}
-export function getSpawnReachableTiles(map,layout,radius=1){
+export function getSpawnReachableTiles(map,layout,radius=0){
  const start=layout.survivorSpawns?.[0];if(!start||!clear(map,start.x,start.y))return new Set();
  const ok=(x,y)=>{if(x<1||y<1||x>=MAP_W-1||y>=MAP_H-1)return false;for(let dy=-radius;dy<=radius;dy++)for(let dx=-radius;dx<=radius;dx++)if(map.tileAt(x+dx,y+dy)!==0)return false;return true;};
  const seen=new Set([id(start.x,start.y)]),q=[start],dirs=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
