@@ -107,7 +107,7 @@ try {
       });
 
       const commands = [
-        constructPaceEnvelope({ factor: 2.5 }),
+        constructPaceEnvelope({ factor: index <= 2 ? 2.5 : 1 }),
         constructPerkEnvelope({ strength: 1.25 }),
         ...(index <= 2 ? [
           constructGeneratorEnvelope({ repair: 1.8 }),
