@@ -59,7 +59,7 @@ jobs:
         run: node scripts/test-matches.mjs
       - name: Run isolated loop viability laboratory
         run: npm run test:loops
-      - name: Record five actual gameplay matches as WebM
+      - name: Record five gameplay videos and validate playable MP4 output
         if: github.event_name == 'workflow_dispatch' && inputs.record_gameplay == true
         env:
           NIGHTFALL_RECORDING_MODE: ${{ inputs.recording_mode || 'efficient' }}
