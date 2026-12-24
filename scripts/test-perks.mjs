@@ -88,6 +88,7 @@ assert.match(objectiveSearch, /const indices=ys\.length>=3\?\[0,Math\.floor\(\(y
 assert.match(gameApp, /mode: "survivor", killerType: "trapper", simulationBalance: "survivor_favored"[\s\S]{0,300}mode: "survivor", killerType: "stalker", simulationBalance: "killer_favored"[\s\S]{0,200}mode: "killer", killerType: "stalker"[\s\S]{0,100}mode: "killer", killerType: "trapper"[\s\S]{0,100}mode: "killer", killerType: "infector"/, "Recorder plan must include a survivor win/loss attempt followed by each Killer once");
 assert.doesNotMatch(recorder, /expectedOutcomes|MAX_ATTEMPTS|retrying for|honest_terminal|recorder_timeout/, "Gameplay recording must not impose outcome requirements, retries, or forced match endings");
 assert.match(recorder, /MODE_ARG[\s\S]*efficient[\s\S]*quality/, "Recorder must expose efficient and quality capture modes");
+assert.ok(recorder.includes('"pad=ceil(iw/2)*2:ceil(ih/2)*2"'), "H.264 recording must pad odd source dimensions to even dimensions for yuv420p");
 assert.doesNotMatch(recorder, /RECORDER CONSOLE|nf-rec-input|applyRecorderCommand|constructResolutionEnvelope/, "Gameplay-only recordings must not add the testing console or tuning overlays");
 const consoleShowcase = await read("./record-console-showcase.mjs");
 assert.match(consoleShowcase, /NF \/\/ RECORDER CONSOLE/);
