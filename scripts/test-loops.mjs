@@ -105,7 +105,7 @@ function simulateOneChase(grid,route,startIndex,direction,killerOffset){
  let survivorDistance=0;
  const survivorStart=route[startIndex%route.length];
  const killerStart=route[(startIndex+killerOffset)%route.length];
- let killer={x:(killerStart.x+.5)*TILE,y:(killerStart.y+.5)*TILE},survivor={x:(survivorStart.x+.5)*TILE,y:(survivorStart.y+.5)*TILE},elapsed=0,attackProgress=0,attackFacing=0,recoveryRemaining=0;
+ let killer={x:(killerStart.x+.5)*TILE,y:(killerStart.y+.5)*TILE},survivor={x:(survivorStart.x+.5)*TILE,y:(survivorStart.y+.5)*TILE},elapsed=0,attackProgress=0,attackFacing=0,recoveryRemaining=0,pathRefresh=0,currentPath=[],pathIndex=0;
  const routeLength=route.length*TILE;
  while(elapsed<MAX_CHASE_SECONDS){
   survivorDistance=(survivorDistance+SURVIVOR_BASE.runSpeed*DT)%routeLength;
@@ -115,9 +115,16 @@ function simulateOneChase(grid,route,startIndex,direction,killerOffset){
   survivor={x:(a.x+(b.x-a.x)*fraction+.5)*TILE,y:(a.y+(b.y-a.y)*fraction+.5)*TILE};
   const kt={x:Math.max(1,Math.min(grid.w-2,Math.floor(killer.x/TILE))),y:Math.max(1,Math.min(grid.h-2,Math.floor(killer.y/TILE)))};
   const st={x:Math.max(1,Math.min(grid.w-2,Math.floor(survivor.x/TILE))),y:Math.max(1,Math.min(grid.h-2,Math.floor(survivor.y/TILE)))};
-  const path=shortest(grid,kt,st,true).path;
-  if(!path.length)break;
-  const target=path.length>1?{x:(path[1].x+.5)*TILE,y:(path[1].y+.5)*TILE}:survivor;
+  // The live killer AI refreshes routes periodically, not every frame. Cache
+  // the path briefly to keep the multi-scenario lab fast and representative.
+  if(pathRefresh<=0||!currentPath.length){
+   currentPath=shortest(grid,kt,st,true).path;pathIndex=0;pathRefresh=0.3;
+  }
+  if(!currentPath.length)break;
+  while(pathIndex+1<currentPath.length&&kt.x===currentPath[pathIndex+1].x&&kt.y===currentPath[pathIndex+1].y)pathIndex++;
+  const next=currentPath[Math.min(pathIndex+1,currentPath.length-1)];
+  const target=next?{x:(next.x+.5)*TILE,y:(next.y+.5)*TILE}:survivor;
+  pathRefresh-=DT;
   const dx=target.x-killer.x,dy=target.y-killer.y,d=Math.hypot(dx,dy);
   const movementScale=attackProgress>0?0.82:(recoveryRemaining>0?0.25:1);
   const move=STANDARD_KILLER_SPEED*movementScale*DT;
