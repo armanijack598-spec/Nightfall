@@ -26,6 +26,13 @@ jobs:
           node-version: 20
       - name: Install dependencies
         run: npm install
+      - name: Fetch CC0 rigged humanoid and locomotion animations
+        run: |
+          mkdir -p public/assets/characters
+          curl --retry 3 --retry-delay 2 -L --fail --silent --show-error \
+            "https://app.cinevva.com/guides/mixamo-guided/character-motions.glb" \
+            -o public/assets/characters/character-motions.glb
+          test -s public/assets/characters/character-motions.glb
       - name: Run perk and AI regression tests
         run: npm test
       - name: Build production website
