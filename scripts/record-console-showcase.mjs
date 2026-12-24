@@ -5,7 +5,7 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 
 const BASE_URL = "http://127.0.0.1:4173/";
-const OUT = "reports/gameplay";
+const OUT = "reports/console-showcase";
 const SETTINGS = { width: 960, height: 540, fps: 24, videoBitsPerSecond: 1_600_000, audioBitsPerSecond: 128_000 };
 const HOLD_MS = 1800;
 await rm(OUT, { recursive: true, force: true });
