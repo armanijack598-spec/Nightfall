@@ -1,6 +1,6 @@
 {
-  "survivor": "/assets/characters/survivor.glb",
-  "killer": "/assets/characters/killer.glb",
+  "survivor": "./survivor.glb",
+  "killer": "./killer.glb",
   "facing": "+Z",
   "targetHeightWorldUnits": 52,
   "source": "Quaternius Universal Base Characters plus Universal Animation Library 1 and 2; all source packs are CC0 1.0.",
