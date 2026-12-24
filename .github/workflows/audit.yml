@@ -33,6 +33,10 @@ jobs:
         run: git diff --check "${{ github.event.before }}" "${{ github.sha }}" || git diff --check
       - name: Run perk and AI regression tests
         run: npm test
+      - name: Generate the same survivor and killer models used by the deployed game
+        run: |
+          npm install --no-save --package-lock=false @gltf-transform/core @gltf-transform/extensions
+          node scripts/build-character-assets.mjs
       - name: Build production website
         run: npm run build
       - name: Run five-match simulation audit
