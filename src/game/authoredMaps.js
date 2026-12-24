@@ -1,0 +1,87 @@
+// Hand-authored NIGHTFALL arenas. Geometry and loop structures are fixed;
+// only gameplay interactables are randomized among validated floor/sockets.
+import { MAP_DEF, MAP_W, MAP_H } from "./config";
+import { buildMap } from "./navigation";
+const id=(x,y)=>`${x},${y}`;
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const sector=p=>Math.min(2,Math.floor(p.x/MAP_W*3))+3*Math.min(2,Math.floor(p.y/MAP_H*3));
+const rect=(w,x,y,ww,h=1)=>w.push({x1:x,y1:y,x2:x+ww-1,y2:y+h-1});
+function loop(w,l,x,y,type,n){
+ if(type==="long_wall"){rect(w,x,y,11);rect(w,x+2,y+4,1,4);}
+ else if(type==="L"){rect(w,x,y,1,9);rect(w,x,y+8,9);}
+ else if(type==="U"){rect(w,x,y,1,9);rect(w,x+8,y,1,9);rect(w,x,y+8,9);}
+ else {rect(w,x,y,7);rect(w,x,y+6,7);rect(w,x,y,1,2);rect(w,x+6,y+4,1,3);rect(w,x+3,y+2,1,2);}
+ l.push({type,x,y,w:type==="long_wall"?11:type==="jungle_gym"?7:9,h:9,id:n});
+}
+function pallet(w,s,x,y,dir){if(dir==="v"){rect(w,x,y-1,1);rect(w,x,y+1,1);}else{rect(w,x-1,y,1);rect(w,x+1,y,1);}s.push({x,y,dir});}
+function windowSpot(w,s,x,y,axis){rect(w,x,y,1);if(axis==="h"){rect(w,x,y-1,1);rect(w,x,y+1,1);}else{rect(w,x-1,y,1);rect(w,x+1,y,1);}s.push({x,y,axis});}
+function define(id,name,theme,description,loopSpecs,pallets,windows,spawns,killerSpawns,gateY,landmark){
+ const walls=[],loops=[],palletSpots=[],windowSpots=[];
+ loopSpecs.forEach(([x,y,t],i)=>loop(walls,loops,x,y,t,i));
+ for(const [x,y,w,h] of landmark)rect(walls,x,y,w,h);
+ pallets.forEach(p=>pallet(walls,palletSpots,...p));
+ windows.forEach(p=>windowSpot(walls,windowSpots,...p));
+ return {id,name,theme,description,walls,loops,palletSpots,windowSpots,survivorSpawns:spawns,killerSpawns,gates:[{x:0,y:gateY,w:1,h:2,side:"left"},{x:MAP_W-1,y:gateY,w:1,h:2,side:"right"}]};
+}
+const MAPS=[
+ define("nightfall-overgrowth","The Overgrowth","Abandoned chapel and reclaimed gardens","A broken chapel anchors the center, with garden walls and open flanking routes.",
+ [[17,15,"long_wall"],[46,14,"L"],[78,15,"U"],[17,48,"jungle_gym"],[46,48,"long_wall"],[78,47,"L"],[32,31,"U"],[64,31,"jungle_gym"]],
+ [[30,25,"v"],[59,25,"v"],[91,25,"v"],[30,62,"v"],[59,62,"v"],[91,62,"v"],[40,43,"h"],[73,43,"h"]],
+ [[38,27,"h"],[69,27,"h"],[101,27,"h"],[38,66,"h"],[69,66,"h"],[101,66,"h"]],
+ [{x:8,y:8},{x:11,y:8},{x:8,y:11},{x:11,y:11}],
+ {stalker:{x:103,y:75},trapper:{x:101,y:72},infector:{x:104,y:69}},39,
+ [[49,31,14,1],[49,31,1,9],[62,31,1,9],[49,39,5,1],[57,39,6,1],[53,35,1,2],[58,34,1,3]]),
+ define("nightfall-broken-circuit","The Broken Circuit","Derelict power station","Long industrial lanes feed into a damaged transformer hall and offset side routes.",
+ [[15,13,"L"],[45,13,"long_wall"],[76,13,"jungle_gym"],[15,48,"U"],[46,48,"L"],[78,47,"long_wall"],[31,30,"jungle_gym"],[64,31,"U"]],
+ [[28,24,"v"],[58,24,"v"],[91,24,"v"],[28,63,"v"],[59,63,"v"],[92,63,"v"],[39,44,"h"],[74,44,"h"]],
+ [[36,27,"h"],[68,27,"h"],[101,27,"h"],[36,67,"h"],[69,67,"h"],[101,67,"h"]],
+ [{x:9,y:72},{x:12,y:72},{x:9,y:75},{x:12,y:75}],
+ {stalker:{x:103,y:9},trapper:{x:100,y:12},infector:{x:104,y:15}},41,
+ [[43,29,22,1],[43,29,1,12],[64,29,1,12],[43,40,8,1],[56,40,9,1],[50,33,1,3],[58,34,1,3],[8,27,12,1],[92,27,12,1]]),
+ define("nightfall-hollow-grounds","The Hollow Grounds","Overgrown cemetery","An open central hollow is ringed by mausoleums, grave rows, and broken stone lanes.",
+ [[16,14,"U"],[47,14,"jungle_gym"],[78,14,"L"],[16,49,"long_wall"],[47,49,"U"],[78,48,"jungle_gym"],[31,31,"L"],[64,31,"long_wall"]],
+ [[29,25,"v"],[60,25,"v"],[92,25,"v"],[29,64,"v"],[60,64,"v"],[92,64,"v"],[40,44,"h"],[75,44,"h"]],
+ [[37,27,"h"],[70,27,"h"],[101,27,"h"],[37,68,"h"],[70,68,"h"],[101,68,"h"]],
+ [{x:9,y:8},{x:12,y:8},{x:9,y:11},{x:12,y:11}],
+ {stalker:{x:102,y:75},trapper:{x:99,y:72},infector:{x:104,y:69}},40,
+ [[47,31,18,1],[47,31,1,10],[64,31,1,10],[47,40,7,1],[59,40,6,1],[53,35,1,2],[59,34,1,3],[8,29,8,1],[96,29,8,1],[8,57,8,1],[96,57,8,1]])
+];
+function rngFor(seed){let s=seed>>>0;return()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296);}
+function shuffle(a,rng){const out=[...a];for(let i=out.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[out[i],out[j]]=[out[j],out[i]];}return out;}
+function far(p,others,gap){return others.every(q=>dist(p,q)>=gap);}
+function clear(map,x,y){if(x<2||y<2||x>=MAP_W-2||y>=MAP_H-2)return false;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if(map.tileAt(x+dx,y+dy)!==0)return false;return true;}
+export function getSpawnReachableTiles(map,layout,radius=1){
+ const start=layout.survivorSpawns?.[0];if(!start||!clear(map,start.x,start.y))return new Set();
+ const ok=(x,y)=>{if(x<1||y<1||x>=MAP_W-1||y>=MAP_H-1)return false;for(let dy=-radius;dy<=radius;dy++)for(let dx=-radius;dx<=radius;dx++)if(map.tileAt(x+dx,y+dy)!==0)return false;return true;};
+ const seen=new Set([id(start.x,start.y)]),q=[start],dirs=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+ for(let i=0;i<q.length;i++){const p=q[i];for(const [dx,dy] of dirs){const x=p.x+dx,y=p.y+dy,k=id(x,y);if(seen.has(k)||!ok(x,y)||(dx&&dy&&(!ok(p.x+dx,p.y)||!ok(p.x,p.y+dy))))continue;seen.add(k);q.push({x,y});}}
+ return seen;
+}
+function spread(candidates,count,occupied,gap,rng){const pool=shuffle(candidates,rng),out=[],counts=Array(9).fill(0);for(const p of pool){const s=sector(p);if(counts[s]>=Math.ceil(count/3)||!far(p,occupied.concat(out),gap))continue;out.push(p);counts[s]++;if(out.length===count)return out;}for(const p of pool){if(out.includes(p)||!far(p,occupied.concat(out),gap))continue;out.push(p);if(out.length===count)break;}return out;}
+function validPallet(map,p){return p.dir==="v"?map.tileAt(p.x,p.y)===0&&map.tileAt(p.x,p.y-1)===1&&map.tileAt(p.x,p.y+1)===1&&map.tileAt(p.x-1,p.y)===0&&map.tileAt(p.x+1,p.y)===0:map.tileAt(p.x,p.y)===0&&map.tileAt(p.x-1,p.y)===1&&map.tileAt(p.x+1,p.y)===1&&map.tileAt(p.x,p.y-1)===0&&map.tileAt(p.x,p.y+1)===0;}
+function validWindow(map,p){return p.axis==="h"?map.tileAt(p.x,p.y)===1&&map.tileAt(p.x,p.y-1)===1&&map.tileAt(p.x,p.y+1)===1&&map.tileAt(p.x-1,p.y)===0&&map.tileAt(p.x+1,p.y)===0:map.tileAt(p.x,p.y)===1&&map.tileAt(p.x-1,p.y)===1&&map.tileAt(p.x+1,p.y)===1&&map.tileAt(p.x,p.y-1)===0&&map.tileAt(p.x,p.y+1)===0;}
+const coverage=points=>new Set(points.map(sector)).size;
+export function getAuthoredMapCatalog(){return MAPS.map(({id,name,theme,description})=>({id,name,theme,description,authored:true}));}
+export function createArenaLayout(){
+ const base=MAPS[Math.floor(Math.random()*MAPS.length)],seed=(Math.random()*0xffffffff)>>>0,rng=rngFor(seed);
+ const layout={...MAP_DEF,mapId:base.id,mapName:base.name,mapTheme:base.theme,mapDescription:base.description,wallRects:base.walls.map(p=>({...p})),gaps:[],windows:[],crates:[],loopTiles:base.loops.map(p=>({...p})),pallets:[],generators:[],hooks:[],lockers:[],removalStations:[],survivorSpawns:base.survivorSpawns.map(p=>({...p})),killerSpawns:Object.fromEntries(Object.entries(base.killerSpawns).map(([k,p])=>[k,{...p}])),gates:base.gates.map(p=>({...p})),mapSeed:seed};
+ const structural=buildMap({...layout,gates:[],windows:[]}),reachable=getSpawnReachableTiles(structural,layout),floor=[];
+ for(let y=2;y<MAP_H-2;y++)for(let x=2;x<MAP_W-2;x++)if(reachable.has(id(x,y))&&clear(structural,x,y))floor.push({x,y});
+ if(reachable.size<4500||floor.length<2500)throw new Error(`Authored map ${base.name} has insufficient connected walkable area.`);
+ const pallets=base.palletSpots.filter(p=>validPallet(structural,p)&&reachable.has(id(p.x,p.y)));
+ const windows=base.windowSpots.filter(p=>validWindow(structural,p)&&(p.axis==="h"?reachable.has(id(p.x-1,p.y))&&reachable.has(id(p.x+1,p.y)):reachable.has(id(p.x,p.y-1))&&reachable.has(id(p.x,p.y+1))));
+ if(pallets.length<6||windows.length<4)throw new Error(`Authored map ${base.name} has invalid pallet/window sockets.`);
+ layout.pallets=shuffle(pallets,rng).slice(0,6).map(p=>({...p}));layout.windows=shuffle(windows,rng).slice(0,4).map(p=>({...p}));
+ const occupied=layout.survivorSpawns.concat(Object.values(layout.killerSpawns),layout.pallets,layout.windows);
+ const generators=spread(floor,7,occupied,7,rng);if(generators.length!==7)throw new Error("Unable to place seven generators.");
+ layout.generators=generators.map(p=>({...p}));
+ const hooks=spread(floor,9,occupied.concat(generators),4.5,rng);if(hooks.length!==9)throw new Error("Unable to place nine hooks.");layout.hooks=hooks.map(p=>({...p}));
+ const lockers=spread(floor,4,occupied.concat(generators,hooks),5.5,rng);if(lockers.length!==4)throw new Error("Unable to place four lockers.");layout.lockers=lockers.map(p=>({...p}));
+ const stations=spread(floor,4,occupied.concat(generators,hooks,lockers),6,rng);if(stations.length!==4)throw new Error("Unable to place four removal stations.");layout.removalStations=stations.map(p=>({...p}));
+ const finalMap=buildMap(layout),finalReach=getSpawnReachableTiles(finalMap,layout);
+ layout.spawnConnectivity=layout.survivorSpawns.concat(Object.values(layout.killerSpawns)).every(p=>finalReach.has(id(p.x,p.y)));
+ if(!layout.spawnConnectivity)throw new Error(`A spawn is disconnected on ${base.name}.`);
+ layout.placementSockets={pallets:pallets.map(p=>({...p,kind:"pallet"})),windows:windows.map(p=>({...p,kind:"window"})),generators:floor.map(p=>({...p,kind:"generator"})),hooks:floor.map(p=>({...p,kind:"hook"}))};
+ layout.mapMetrics={objectiveSectorCoverage:coverage(generators.concat(layout.gates.map(g=>({x:g.x===0?1:MAP_W-2,y:g.y}))),),loopSectorCoverage:coverage(layout.loopTiles.map(p=>({x:p.x+p.w/2,y:p.y+p.h/2}))),chaseBudgetScore:100,chaseResourceSectorCoverage:coverage(layout.pallets.concat(layout.windows))};
+ return layout;
+}

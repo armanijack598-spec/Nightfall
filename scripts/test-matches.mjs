@@ -3,33 +3,17 @@ import { createServer } from "vite";
 
 globalThis.navigator ||= { userAgent: "Nightfall CI simulation" };
 const vite = await createServer({ configFile: "./vite.config.js", server: { middlewareMode: true }, appType: "custom" });
-const [{ Game }, { Input }, { ALL_PERKS, ADDON_CATALOGUE, KILLER_ADDONS }, { getSpawnReachableTiles }] = await Promise.all([
+const [{ Game }, { Input }, { ALL_PERKS, ADDON_CATALOGUE, KILLER_ADDONS }, { getSpawnReachableTiles, getAuthoredMapCatalog }] = await Promise.all([
   vite.ssrLoadModule("/src/game/Game.js"),
   vite.ssrLoadModule("/src/game/input.js"),
   vite.ssrLoadModule("/src/game/perks.js"),
-  vite.ssrLoadModule("/src/game/mapGenerator.js"),
+  vite.ssrLoadModule("/src/game/authoredMaps.js"),
 ]);
 const perkName = (id) => ALL_PERKS.find((item) => item.id === id)?.name || id;
 const addonName = (id) => [...ADDON_CATALOGUE, ...KILLER_ADDONS].find((item) => item.id === id)?.name || id;
-const mapGenerator = await vite.ssrLoadModule("/src/game/mapGenerator.js");
-const permanentMaps = mapGenerator.getPermanentMapCatalog();
-assert.equal(permanentMaps.length, 3, "Exactly three permanent base maps must be retained");
-assert.ok(permanentMaps.every((map) => map.score >= 80), "Every permanent map must pass the quality score threshold");
-assert.ok(permanentMaps.every((map) =>
-  map.metrics?.spawnConnectivity &&
-  map.metrics?.loopVariety === 4 &&
-  map.metrics?.objectiveSectorCoverage >= 5 &&
-  map.metrics?.loopSectorCoverage >= 5 &&
-  map.metrics?.averageGeneratorPathDistance > 0 &&
-  map.metrics?.cycleRank > 0 &&
-  map.metrics?.chaseBudgetScore >= 0 &&
-  map.metrics?.chaseResourceSectorCoverage >= 3 &&
-  map.skeleton?.modules.length === map.skeleton.columns * map.skeleton.rows &&
-  map.skeleton.modules.some((module) => module.role === "landmark") &&
-  map.skeleton.modules.some((module) => module.role === "edge") &&
-  map.socketCounts?.pallets >= 6 && map.socketCounts?.windows >= 4 &&
-  map.socketCounts?.generators >= 7 && map.socketCounts?.hooks >= 9
-), "Permanent maps must pass asymmetrical topology, route-choice, and objective-distribution checks");
+const permanentMaps = getAuthoredMapCatalog();
+assert.equal(permanentMaps.length, 3, "Exactly three handcrafted base maps must be retained");
+assert.ok(permanentMaps.every((map) => map.authored && map.theme && map.description), "Each arena must have a fixed authored identity and theme");
 const STEP = 1 / 30;
 const MATCHES = 5;
 // Five-match CI coverage; longer browser captures are produced separately.
@@ -61,9 +45,8 @@ for (let i = 0; i < MATCHES; i++) {
   assert.ok(game.layout.mapMetrics?.loopSectorCoverage >= 5, "Chase loops must span at least five map sectors");
   assert.ok(game.layout.mapMetrics?.chaseBudgetScore >= 0, "Every randomized layout must receive a regional chase-resource budget score");
   assert.ok(game.layout.mapMetrics?.chaseResourceSectorCoverage >= 3, "Pallets and windows must be spread across multiple sectors");
-  assert.equal(game.layout.mapSkeleton?.modules.length, game.layout.mapSkeleton?.columns * game.layout.mapSkeleton?.rows, "Every permanent map must retain its explicit prefab skeleton");
-  assert.ok(game.layout.placementSockets?.pallets?.length >= 6 && game.layout.placementSockets?.windows?.length >= 4, "Prefab maps must expose valid chase-resource placement sockets");
-  assert.ok(game.layout.placementSockets?.generators?.length >= 7 && game.layout.placementSockets?.hooks?.length >= 9, "Prefab maps must expose objective and hook placement sockets");
+  assert.ok(game.layout.placementSockets?.pallets?.length >= 6 && game.layout.placementSockets?.windows?.length >= 4, "Handcrafted maps must expose valid chase-resource placement sockets");
+  assert.ok(game.layout.placementSockets?.generators?.length >= 7 && game.layout.placementSockets?.hooks?.length >= 9, "Handcrafted maps must expose objective and hook placement sockets");
   assert.equal(game.layout.generators.length, 7, "Every base map must receive seven randomized generators");
   assert.equal(game.layout.hooks.length, 9, "Every base map must receive nine randomized hooks");
   assert.equal(game.layout.lockers.length, 4, "Every base map must receive four randomized lockers");
@@ -74,7 +57,7 @@ for (let i = 0; i < MATCHES; i++) {
   assert.ok(game.windows.length >= 4, "Each match should create windows");
   const spawnReachable = getSpawnReachableTiles(game.map, game.layout);
   assert.ok(spawnReachable.size > 0, "Survivor spawn must have a reachable floor region");
-  assert.ok(game.layout.loopTiles?.some((tile) => tile.type === "long_wall") && game.layout.loopTiles?.some((tile) => tile.type === "L") && game.layout.loopTiles?.some((tile) => tile.type === "U") && game.layout.loopTiles?.some((tile) => tile.type === "jungle_gym"), "Each map must contain the authored loop families");
+  assert.ok(game.layout.loopTiles?.some((tile) => tile.type === "long_wall") && game.layout.loopTiles?.some((tile) => tile.type === "L") && game.layout.loopTiles?.some((tile) => tile.type === "U") && game.layout.loopTiles?.some((tile) => tile.type === "jungle_gym"), "Each handcrafted map must include the four core loop families");
   for (const pallet of game.layout.pallets) {
     assert.equal(game.map.tileAt(pallet.x,pallet.y), 0, "Pallet must occupy floor");
     assert.ok(spawnReachable.has(`${pallet.x},${pallet.y}`), "Pallet must be reachable from the spawn-connected area");

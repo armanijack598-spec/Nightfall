@@ -29,7 +29,7 @@ import * as I from "./interactions";
 import { updateSurvivorAI } from "./ai/survivorAI";
 import { updateKillerAI, initKillerAI } from "./ai/killerAI";
 import { Renderer } from "./render";
-import { generateArenaLayout } from "./mapGenerator";
+import { createArenaLayout } from "./authoredMaps";
 
 const FIXED_STEP = 1 / 60;
 const STATUS_EFFECT_SIDES = {
@@ -119,10 +119,7 @@ export class Game {
   }
 
   _randomizeLayout() {
-    // WFC composes open-perimeter long_wall, L, U, and jungle_gym modules.
-    // Pallets must sit in a true two-wall choke; a window is one wall opening
-    // supported by two side walls. Objective spawns are validated after assembly.
-    return generateArenaLayout();
+    return createArenaLayout();
   }
 
   _setupEntities() {

@@ -13,7 +13,7 @@ const [perks, game, interactions, ai, render, killerAI, gameApp, recorder] = awa
   read("./record-gameplay.mjs"),
 ]);
 const menu = await read("../src/components/game/MenuScreen.jsx");
-const mapGenerator = await read("../src/game/mapGenerator.js");
+const authoredMaps = await read("../src/game/authoredMaps.js");
 const runtime = [game, interactions, ai, render].join("\n");
 const checks = [];
 
@@ -63,7 +63,6 @@ assert.match(menu, /<div className="space-y-2">[\s\S]{0,300}lines\.map/, "All ef
 assert.match(game, /d > effectiveReach \|\| !hasLOS\(this\.map, k\.x, k\.y, s\.x, s\.y\)/, "Basic attacks must not hit through walls");
 assert.match(game, /I\.dist\(k\.x, k\.y, s\.x, s\.y\)[\s\S]{0,150}hasLOS\(this\.map, k\.x, k\.y, s\.x, s\.y\)/, "Special attacks must also respect walls");
 assert.match(game, /removalStations \|\| \[\]\)\.slice\(0, 4\)/, "Infector must use no more than four fixed removal stations");
-assert.match(mapGenerator, /Math\.abs\(other\.y - point\.y\) < 9/, "Pallet spawns must avoid placing pallets in lines");
 assert.match(killerAI, /const canDirect = pathClear\(game\.map, k\.x, k\.y, tx, ty, opts\)/, "Killer AI must use a valid path rather than direct steering through walls");
 assert.match(perks, /item\.similarPerksOrAddons =/, "Exact/near duplicate effect groups must be surfaced for review");
 assert.match(perks, /gauze: \{ selfHealSpeed: 1\.25 \}/, "Gauze must be distinct from Clean Cloth");
@@ -77,11 +76,9 @@ assert.match(killerAI, /18 \* 28[\s\S]{0,420}lostLOSFor >= 8/, "Killer chase ter
 assert.match(ai, /DBD_CHASE_END_DISTANCE = 18 \* DBD_UNITS_PER_METER[\s\S]{0,120}DBD_LOST_SIGHT_SECONDS = 8/, "Survivor AI must clear stale killer knowledge using DBD chase rules");
 assert.match(interactions, /s\.inLockerSince = game\.time/, "Locker entry must timestamp the start of the five-second chase-break window");
 assert.match(killerAI, /target\.inLockerSince \|\| time\) >= 5/, "Killer AI must honor the five-second locker chase break");
-assert.match(game, /generateArenaLayout\(\)/, "Game must use the constraint-based arena generator");
-assert.match(game, /long_wall, L, U, and jungle_gym/, "Map must include varied authored loop tile families");
-assert.match(game, /Pallets must sit in a true two-wall choke/, "Pallet placement must reject open-floor fallback positions");
-assert.match(game, /generateArenaLayout/, "Arena layout must be delegated to the map generator");
-assert.match(game, /a window is one wall opening/, "Window placement must require a single supported opening");
+assert.match(authoredMaps, /"long_wall"[\s\S]*?"jungle_gym"/, "Handcrafted maps must define varied chase-loop families");
+assert.match(authoredMaps, /function validPallet/, "Pallet placement must validate two-wall support geometry");
+assert.match(authoredMaps, /function validWindow/, "Window placement must validate a single supported wall opening");
 assert.match(gameApp, /mode: "survivor", killerType: "trapper", simulationBalance: "survivor_favored"[\s\S]{0,300}mode: "survivor", killerType: "stalker", simulationBalance: "killer_favored"[\s\S]{0,200}mode: "killer", killerType: "stalker"[\s\S]{0,100}mode: "killer", killerType: "trapper"[\s\S]{0,100}mode: "killer", killerType: "infector"/, "Recorder plan must include a survivor win/loss attempt followed by each Killer once");
 assert.match(recorder, /expectedOutcomes = \{ 1: "escaped", 2: "sacrificed" \}/, "Recorder must retry until it has both a survivor win and loss");
 assert.ok(game.includes("isSurvivorInvincible(s)") && game.includes("!!this.cheats?.godMode || !!this.recorderInvincibilityActive"), "Recorder and god mode must share a central invincibility rule");
@@ -108,13 +105,9 @@ assert.ok(killerAI.slice(killerAI.indexOf("function moveToward"), killerAI.index
 const survivorNavigator = ai.slice(ai.indexOf("function navigate"), ai.indexOf("function avoidTraps"));
 assert.ok(!survivorNavigator.includes("fallback: steer directly") && !survivorNavigator.includes("const dx = tx - s.x") && survivorNavigator.includes("if (s.pathFailed)"), "Survivor AI must not substitute direct steering for a failed path and must not treat failure as arrival");
 assert.ok(navigation.includes("pathStuck") && navigation.includes("watch.elapsed >= 0.65"), "Path followers must detect stalls and allow both AIs to replan");
-assert.ok(mapGenerator.includes("wallRects: []"), "WFC map generator must start from a clean wall layout");
-assert.ok(mapGenerator.includes("function selectPallets") && mapGenerator.includes("const modules = new Set()") && mapGenerator.includes("modules.has(point.moduleId)") && mapGenerator.includes("modules.add(point.moduleId)"), "Each generated loop module can receive at most one pallet");
-checks.push("PathFinding.js A* and clearance-aware path smoothing", "No direct-wall path fallback", "WFC open-perimeter map generation", "One pallet per loop module");
 console.log("PASS: " + checks.length + " perk/gameplay regression checks");
 for (const check of checks) console.log("  ✓ " + check);
 
 assert.match(await read("../src/game/navigation.js"), /new PF\.AStarFinder/, "Navigation must use PathFinding.js A*");
-assert.match(await read("../src/game/mapGenerator.js"), /new WFC\.SimpleTiledModel/, "Map generation must use Wave Function Collapse");
 assert.match(await read("../src/game/ai/yukaTactics.js"), /new MemorySystem/, "AI memory must use Yuka perception memory");
 assert.match(await read("../src/game/ai/yukaTactics.js"), /new FuzzyModule/, "AI decisions must use Yuka fuzzy inference");

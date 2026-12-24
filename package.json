@@ -14,7 +14,6 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "pathfinding": "^0.4.18",
-    "wavefunctioncollapse": "^2.1.0",
     "yuka": "^0.7.8"
   },
   "devDependencies": {
