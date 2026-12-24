@@ -162,7 +162,32 @@ export function updateKillerAI(game, k, dt) {
     ai.thinkTimer = 0.14 + Math.random() * 0.05;
     think(game, k, seen);
   }
+  applyRLTrainingChoice(game, k);
   act(game, k, dt, seen);
+}
+
+function applyRLTrainingChoice(game, k) {
+  if (!game.config.rlTraining) return;
+  const ai = k.ai;
+  // Never let training interrupt a chase, pickup, carry, or active search.
+  if (["chase", "pickup", "carry", "search", "investigate"].includes(ai.state)) {
+    ai.rlTrainingTarget = null;
+    return;
+  }
+  const action = Math.max(0, Math.min(7, Math.floor(Number(game.rlTrainingAction) || 0)));
+  if (action === 0) {
+    ai.rlTrainingTarget = null;
+    if (ai.state === "rl_patrol") ai.state = "patrol";
+    return;
+  }
+  const gen = game.generators[action - 1];
+  if (!gen || gen.repaired) {
+    ai.rlTrainingTarget = null;
+    if (ai.state === "rl_patrol") ai.state = "patrol";
+    return;
+  }
+  ai.rlTrainingTarget = { id: gen.id };
+  ai.state = "rl_patrol";
 }
 
 function think(game, k, seen) {
@@ -366,6 +391,22 @@ function act(game, k, dt, seen) {
   const time = game.time;
   const mods = k.mods || game.emptyMods;
   const speed = k.speed * (ai.state === "chase" ? (mods.chaseSpeed || 1) : 1);
+
+  if (game.config.rlTraining && ai.state === "rl_patrol" && ai.rlTrainingTarget) {
+    const gen = game.generators.find((item) => item.id === ai.rlTrainingTarget.id);
+    if (!gen || gen.repaired) {
+      ai.rlTrainingTarget = null;
+      ai.state = "patrol";
+      return;
+    }
+    if (dist(k.x, k.y, gen.x, gen.y) < 40) {
+      k.vx = 0;
+      k.vy = 0;
+    } else {
+      moveToward(game, k, gen.x, gen.y, speed, dt, false);
+    }
+    return;
+  }
 
   if(ai.state==="wander"){const p=ai.wanderPos||randomFloorNear(game.map,k.x/TILE,k.y/TILE,8,game.getPathOpts());if(dist(k.x,k.y,p.x,p.y)<34){k.vx=0;k.vy=0;if(time>=(ai.wanderRefreshAt||0)){ai.wanderPos=randomFloorNear(game.map,k.x/TILE,k.y/TILE,9,game.getPathOpts());ai.wanderRefreshAt=time+3.5+Math.random()*2.5;ai.path=null;ai.pathTimer=0;}}else moveToward(game,k,p.x,p.y,speed,dt,false);return;}
   if (ai.state === "chase" || ai.state === "pickup") {
