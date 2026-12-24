@@ -86,6 +86,9 @@ export function updateKillerAI(game, k, dt) {
   if(ai.state==="chase"){ai.chaseTime=(ai.chaseTime||0)+dt;if(ai.chaseTime>=60)ai.bloodlust=Math.min(3,1+Math.floor((ai.chaseTime-60)/30));}
   else {ai.chaseTime=0;ai.bloodlust=0;ai.bloodlustTargetId=null;}
 
+  ai.knownGeneratorIds=ai.knownGeneratorIds||[];ai.knownGateIds=ai.knownGateIds||[];
+  for(const gen of game.generators)if(dist(k.x,k.y,gen.x,gen.y)<185&&hasLOS(game.map,k.x,k.y,gen.x,gen.y)&&!ai.knownGeneratorIds.includes(gen.id))ai.knownGeneratorIds.push(gen.id);
+  for(const gate of game.gates)if(dist(k.x,k.y,gate.x,gate.y)<230&&!ai.knownGateIds.includes(gate.id))ai.knownGateIds.push(gate.id);
   if(game.hatch?.open&&dist(k.x,k.y,game.hatch.x,game.hatch.y)<210&&hasLOS(game.map,k.x,k.y,game.hatch.x,game.hatch.y))ai.knownHatch={x:game.hatch.x,y:game.hatch.y,t:game.time};
   // ---- perception ----
   let seen = null;
@@ -547,7 +550,7 @@ function choosePatrolTarget(game,k){
  const ai=k.ai;
  if(k.type==="trapper"&&k.trapsLeft>0&&ai.trapSpots){const best=ai.trapSpots.filter(s=>!s.placed).map(sp=>({sp,score:dist(k.x,k.y,sp.x,sp.y)+sp.priority*105})).sort((a,b)=>a.score-b.score)[0];if(best&&best.score<260)return{type:"trapspot",x:best.sp.x,y:best.sp.y};}
  if(game.gensDone>=5&&game.gates.length){const g=game.gates[(ai.gatePatrolIndex||0)%game.gates.length];return{type:"gate",gateId:g.id,x:g.side==="left"?70:WORLD_W-70,y:g.y};}
- const candidates=game.generators.filter(g=>!g.repaired&&(g.progress||0)>0.001&&game.time-(ai.genPatrolledAt?.[g.id]||-Infinity)>16).map(g=>{const workers=game.survivors.filter(s=>s.repairTargetId===g.id&&!["hooked","downed","carried","escaped","sacrificed"].includes(s.status)).length;const recent=(game.noiseEvents||[]).reduce((v,n)=>Math.max(v,n.type==="repair"&&dist(n.x,n.y,g.x,g.y)<90?Math.max(0,8-(game.time-n.t)):0),0);return{g,score:dist(k.x,k.y,g.x,g.y)-Math.min(95,(g.progress||0)*85)-workers*42-recent*7};}).sort((a,b)=>a.score-b.score);
+ const candidates=game.generators.filter(g=>!g.repaired&&(g.progress||0)>0.001&&ai.knownGeneratorIds?.includes(g.id)&&game.time-(ai.genPatrolledAt?.[g.id]||-Infinity)>16).map(g=>{const workers=game.survivors.filter(s=>s.repairTargetId===g.id&&!["hooked","downed","carried","escaped","sacrificed"].includes(s.status)).length;const recent=(game.noiseEvents||[]).reduce((v,n)=>Math.max(v,n.type==="repair"&&dist(n.x,n.y,g.x,g.y)<90?Math.max(0,8-(game.time-n.t)):0),0);return{g,score:dist(k.x,k.y,g.x,g.y)-Math.min(95,(g.progress||0)*85)-workers*42-recent*7};}).sort((a,b)=>a.score-b.score);
  const target=candidates[0]?.g;if(target)return{type:"gen",id:target.id,x:target.x,y:target.y};
  if(!ai.wanderPos||dist(k.x,k.y,ai.wanderPos.x,ai.wanderPos.y)<40||game.time>=(ai.wanderRefreshAt||0)){ai.wanderPos=randomFloorNear(game.map,k.x/TILE,k.y/TILE,11,game.getPathOpts());ai.wanderRefreshAt=game.time+4+Math.random()*3;}
  return ai.wanderPos?{type:"wander",...ai.wanderPos}:null;
