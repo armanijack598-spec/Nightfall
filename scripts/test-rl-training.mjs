@@ -11,10 +11,16 @@ const iterator = lines[Symbol.asyncIterator]();
 
 async function request(payload) {
   child.stdin.write(JSON.stringify(payload) + "\n");
-  const next = await Promise.race([
-    iterator.next(),
-    new Promise((_, reject) => setTimeout(() => reject(new Error("RL bridge response timed out")), 30000)),
-  ]);
+  let timeout;
+  let next;
+  try {
+    next = await Promise.race([
+      iterator.next(),
+      new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error("RL bridge response timed out")), 30000); }),
+    ]);
+  } finally {
+    clearTimeout(timeout);
+  }
   assert.equal(next.done, false, "RL bridge exited unexpectedly");
   const result = JSON.parse(next.value);
   assert.ok(!result.error, result.error || "RL bridge returned an error");
@@ -36,6 +42,10 @@ try {
   child.stdin.end();
   lines.close();
   if (child.exitCode === null) {
-    child.kill("SIGTERM");
+    await Promise.race([
+      new Promise((resolve) => child.once("exit", resolve)),
+      new Promise((resolve) => setTimeout(resolve, 5000)),
+    ]);
   }
+  if (child.exitCode === null) child.kill("SIGTERM");
 }
