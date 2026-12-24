@@ -40,7 +40,7 @@ def main() -> None:
         model.learn(
             total_timesteps=max(1, args.timesteps),
             reset_num_timesteps=reset_steps,
-            progress_bar=True,
+            progress_bar=False,
         )
         model.save(str(model_path))
         print(f"Saved trained policy: {model_path}")
