@@ -23,6 +23,12 @@ export class AudioEngine {
       this.master = this.ctx.createGain();
       this.master.gain.value = this.enabled ? 0.5 : 0;
       this.master.connect(this.ctx.destination);
+      // CI recorder captures the synthesized game mix without muting playback.
+      if (window.__NIGHTFALL_CI__ && this.ctx.createMediaStreamDestination) {
+        this.recordingDestination = this.ctx.createMediaStreamDestination();
+        this.master.connect(this.recordingDestination);
+        window.__NIGHTFALL_AUDIO_STREAM__ = this.recordingDestination.stream;
+      }
     } catch (e) {
       this.ctx = null;
     }
@@ -260,6 +266,7 @@ export class AudioEngine {
 
   dispose() {
     this.stopAmbient();
+    this.recordingDestination = null;
     if (this.ctx) {
       try {
         this.ctx.close();
