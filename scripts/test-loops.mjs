@@ -12,11 +12,16 @@ const catalog = getLoopTestCatalog();
 const { TILE, SURVIVOR_BASE, KILLERS } = config;
 const STANDARD_KILLER_SPEED = (KILLERS.stalker.speed + KILLERS.trapper.speed + KILLERS.infector.speed) / 3;
 const STANDARD_ATTACK_RANGE = Object.values(KILLERS).reduce((sum,k)=>sum+k.attackRange,0)/Object.keys(KILLERS).length;
+const STANDARD_ATTACK_ARC = Object.values(KILLERS).reduce((sum,k)=>sum+k.attackArc,0)/Object.keys(KILLERS).length;
 const STANDARD_ATTACK_WINDUP = Object.values(KILLERS).reduce((sum,k)=>sum+k.attackWindup,0)/Object.keys(KILLERS).length;
+const STANDARD_ATTACK_REACH = STANDARD_ATTACK_RANGE + SURVIVOR_BASE.radius + 16;
+const REFERENCE_OPEN_CHASE_SECONDS = (TILE * 8 - STANDARD_ATTACK_REACH) / Math.max(1, STANDARD_KILLER_SPEED - SURVIVOR_BASE.runSpeed);
+const RATING_THRESHOLDS = [0.2,0.33,0.52,0.7].map(ratio=>REFERENCE_OPEN_CHASE_SECONDS*ratio);
 const PAD = 6, DT = 0.1, MAX_CHASE_SECONDS = 60;
 const dirs = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
 const key=(x,y)=>`${x},${y}`;
-const rating = seconds => seconds <= 4 ? 1 : seconds <= 8 ? 2 : seconds <= 14 ? 3 : seconds <= 22 ? 4 : 5;
+// Rating bands are calibrated to an 8-tile open-ground chase using configured game speeds and attack reach.
+const rating = seconds => seconds <= RATING_THRESHOLDS[0] ? 1 : seconds <= RATING_THRESHOLDS[1] ? 2 : seconds <= RATING_THRESHOLDS[2] ? 3 : seconds <= RATING_THRESHOLDS[3] ? 4 : 5;
 const escapeScore = seconds => 6-rating(seconds);
 function bounds(loop) {
  const xs=loop.wallRects.flatMap(r=>[r.x1,r.x2]),ys=loop.wallRects.flatMap(r=>[r.y1,r.y2]);
@@ -100,7 +105,7 @@ function simulateOneChase(grid,route,startIndex,direction,killerOffset){
  let survivorDistance=0;
  const survivorStart=route[startIndex%route.length];
  const killerStart=route[(startIndex+killerOffset)%route.length];
- let killer={x:(killerStart.x+.5)*TILE,y:(killerStart.y+.5)*TILE},survivor={x:(survivorStart.x+.5)*TILE,y:(survivorStart.y+.5)*TILE},elapsed=0,attackProgress=0;
+ let killer={x:(killerStart.x+.5)*TILE,y:(killerStart.y+.5)*TILE},survivor={x:(survivorStart.x+.5)*TILE,y:(survivorStart.y+.5)*TILE},elapsed=0,attackProgress=0,attackFacing=0,recoveryRemaining=0;
  const routeLength=route.length*TILE;
  while(elapsed<MAX_CHASE_SECONDS){
   survivorDistance=(survivorDistance+SURVIVOR_BASE.runSpeed*DT)%routeLength;
@@ -113,13 +118,28 @@ function simulateOneChase(grid,route,startIndex,direction,killerOffset){
   const path=shortest(grid,kt,st,true).path;
   if(!path.length)break;
   const target=path.length>1?{x:(path[1].x+.5)*TILE,y:(path[1].y+.5)*TILE}:survivor;
-  const dx=target.x-killer.x,dy=target.y-killer.y,d=Math.hypot(dx,dy),move=STANDARD_KILLER_SPEED*DT;
+  const dx=target.x-killer.x,dy=target.y-killer.y,d=Math.hypot(dx,dy);
+  const movementScale=attackProgress>0?0.82:(recoveryRemaining>0?0.25:1);
+  const move=STANDARD_KILLER_SPEED*movementScale*DT;
   if(d<=move){killer={x:target.x,y:target.y};}else{killer.x+=dx/d*move;killer.y+=dy/d*move;}
   const gap=Math.hypot(killer.x-survivor.x,killer.y-survivor.y);
-  if(gap<=STANDARD_ATTACK_RANGE&&hasLineOfSight(grid,killer,survivor)){
+  const visible=gap<=STANDARD_ATTACK_REACH&&hasLineOfSight(grid,killer,survivor);
+  if(attackProgress>0){
    attackProgress+=DT;
-   if(attackProgress>=STANDARD_ATTACK_WINDUP)return elapsed+DT;
-  }else attackProgress=0;
+   if(attackProgress>=STANDARD_ATTACK_WINDUP){
+    let diff=Math.atan2(survivor.y-killer.y,survivor.x-killer.x)-attackFacing;
+    while(diff>Math.PI)diff-=Math.PI*2;
+    while(diff< -Math.PI)diff+=Math.PI*2;
+    const allowance=gap>0?Math.asin(Math.min(1,(SURVIVOR_BASE.radius+16)/gap)):Math.PI;
+    if(visible&&Math.abs(diff)<=STANDARD_ATTACK_ARC/2+allowance)return elapsed+DT;
+    attackProgress=0;recoveryRemaining=1.5;
+   }
+  }else if(recoveryRemaining>0){
+   recoveryRemaining=Math.max(0,recoveryRemaining-DT);
+  }else if(visible){
+   attackFacing=Math.atan2(survivor.y-killer.y,survivor.x-killer.x);
+   attackProgress=DT;
+  }
   elapsed+=DT;
  }
  return MAX_CHASE_SECONDS;
@@ -185,7 +205,7 @@ for(const loop of catalog){
 }
 await mkdir("reports/loop-lab",{recursive:true});
 for(const loop of output)await writeFile(`reports/loop-lab/${loop.id}.svg`,svgFor(loop,loop.rotations));
-await writeFile("reports/loop-lab.json",JSON.stringify({standardKiller:{speed:STANDARD_KILLER_SPEED,attackRange:STANDARD_ATTACK_RANGE,attackWindup:STANDARD_ATTACK_WINDUP,perks:[],addons:[]},survivor:{runSpeed:SURVIVOR_BASE.runSpeed,perks:[],addons:[]},loopCount:output.length,redrawCount:redraw.length,loops:output,redrawQueue:redraw},null,2));
+await writeFile("reports/loop-lab.json",JSON.stringify({standardKiller:{speed:STANDARD_KILLER_SPEED,attackRange:STANDARD_ATTACK_RANGE,attackReach:STANDARD_ATTACK_REACH,attackArc:STANDARD_ATTACK_ARC,attackWindup:STANDARD_ATTACK_WINDUP,perks:[],addons:[]},calibration:{referenceLeadTiles:8,referenceOpenChaseSeconds:Number(REFERENCE_OPEN_CHASE_SECONDS.toFixed(2)),ratingThresholdsSeconds:RATING_THRESHOLDS.map(v=>Number(v.toFixed(2)))},survivor:{runSpeed:SURVIVOR_BASE.runSpeed,perks:[],addons:[]},loopCount:output.length,redrawCount:redraw.length,loops:output,redrawQueue:redraw},null,2));
 const rows=output.map(l=>{
  const best=l.rotations.reduce((a,b)=>a.perfectChase.estimatedLifetimeSeconds>b.perfectChase.estimatedLifetimeSeconds?a:b);
  const worst=l.rotations.reduce((a,b)=>a.perfectChase.estimatedLifetimeSeconds<b.perfectChase.estimatedLifetimeSeconds?a:b);
@@ -194,12 +214,13 @@ const rows=output.map(l=>{
 const markdown=`# Nightfall Loop Testing Lab
 
 - Isolated handcrafted structures: **${output.length}**
-- Standard Killer: **${STANDARD_KILLER_SPEED.toFixed(1)} world units/s**, attack range ${STANDARD_ATTACK_RANGE}, no perks or add-ons.
+- Standard Killer: **${STANDARD_KILLER_SPEED.toFixed(1)} world units/s**, effective attack reach ${STANDARD_ATTACK_REACH.toFixed(1)} (configured range + survivor radius + in-game reach allowance), ${STANDARD_ATTACK_WINDUP.toFixed(2)}s windup and ${STANDARD_ATTACK_ARC.toFixed(2)} rad attack arc; no perks or add-ons.
+- Rating calibration: an **8-tile open-ground lead** is the reference chase, taking ${REFERENCE_OPEN_CHASE_SECONDS.toFixed(1)}s to close after effective attack reach. Ratings use 20%, 33%, 52% and 70% of that reference as their boundaries (${RATING_THRESHOLDS.map(v=>v.toFixed(1)).join("s, ")}s).
 - Survivor: **${SURVIVOR_BASE.runSpeed} world units/s**, no perks or add-ons.
 - Every structure is tested at 0°, 90°, 180° and 270°.
 - Entrances/exits: north, east, south and west test points; all 6 pairwise routes are checked.
 - Survivor route is built from reachable floor paths connecting the north/east/south/west approaches around the authored walls; it is not a bounding-box perimeter. Pallet/window value is counted only if the route passes within two tiles of that resource.
-- Perfect-play lifetime averages multiple start positions, both survivor route directions and four killer approach offsets. The killer cannot hit through walls; all attack-range checks require line of sight. This remains a deterministic grid-pursuit estimate using the game's movement/attack constants, not a substitute for human playtests.
+- Perfect-play lifetime averages multiple start positions, both survivor route directions and four killer approach offsets. It models the game's 82% movement during attack windup, recovery movement after a missed attack, attack arc, effective reach, and line of sight. This remains a deterministic grid-pursuit estimate using the game's movement/attack constants, not a substitute for human playtests.
 - Rating scale: 1 = weak for that side, 5 = strong for that side. Scores are derived from estimated chase lifetime; 2–4 is the desired balance band.
 - Redraw queue: **${redraw.length}** structures.
 
