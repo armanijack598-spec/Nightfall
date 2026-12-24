@@ -271,9 +271,12 @@ export function enterLocker(game, s, locker) {
   if (!locker || locker.occupantId) return false;
   if (s.inLockerId) return false;
   if (s.status !== "healthy" && s.status !== "injured") return false;
+  const enterFrom = { x: s.x, y: s.y };
   s.inLockerId = locker.id;
   s.inLockerSince = game.time;
   locker.occupantId = s.id;
+  locker.animState = { startedAt: game.time, duration: 0.42 };
+  s.visualAction = { type: "locker_enter", startedAt: game.time, duration: 0.42, fromX: enterFrom.x, fromY: enterFrom.y, toX: locker.x, toY: locker.y };
   s.x = locker.x;
   s.y = locker.y;
   s.vx = 0;
@@ -294,6 +297,9 @@ export function exitLocker(game, s, silent) {
   s.inLockerId = null;
   s.inLockerSince = 0;
   if (locker) {
+    const exitFrom = { x: locker.x, y: locker.y };
+    locker.animState = { startedAt: game.time, duration: 0.42 };
+    s.visualAction = { type: "locker_exit", startedAt: game.time, duration: 0.42, fromX: exitFrom.x, fromY: exitFrom.y, toX: locker.x, toY: locker.y };
     // place next to locker on a free side
     const offsets = [
       { x: 0, y: 30 },
