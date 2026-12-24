@@ -21,7 +21,7 @@ function define(id,name,theme,description,loopSpecs,pallets,windows,spawns,kille
  for(const [x,y,w,h] of landmark)rect(walls,x,y,w,h);
  pallets.forEach(p=>pallet(walls,palletSpots,...p));
  windows.forEach(p=>windowSpot(walls,windowSpots,...p));
- return {id,name,theme,description,walls,loops,palletSpots,windowSpots,survivorSpawns:spawns,killerSpawns,gates:[{x:0,y:gateY,w:1,h:2,side:"left"},{x:MAP_W-1,y:gateY,w:1,h:2,side:"right"}]};
+ return {id,name,theme,description,walls,loops,palletSpots,windowSpots,survivorSpawns:spawns,killerSpawns,gateSpawnSockets:{left:[gateY-16,gateY-8,gateY,gateY+8,gateY+16],right:[gateY-16,gateY-8,gateY,gateY+8,gateY+16]},gates:[{x:0,y:gateY,w:1,h:2,side:"left"},{x:MAP_W-1,y:gateY,w:1,h:2,side:"right"}]};
 }
 const MAPS=[
  define("nightfall-overgrowth","The Overgrowth","Abandoned chapel and reclaimed gardens","A broken chapel anchors the center, with garden walls and open flanking routes.",
@@ -65,7 +65,8 @@ const coverage=points=>new Set(points.map(sector)).size;
 export function getAuthoredMapCatalog(){return MAPS.map(({id,name,theme,description})=>({id,name,theme,description,authored:true}));}
 export function createArenaLayout(){
  const base=MAPS[Math.floor(Math.random()*MAPS.length)],seed=(Math.random()*0xffffffff)>>>0,rng=rngFor(seed);
- const layout={...MAP_DEF,mapId:base.id,mapName:base.name,mapTheme:base.theme,mapDescription:base.description,wallRects:base.walls.map(p=>({...p})),gaps:[],windows:[],crates:[],loopTiles:base.loops.map(p=>({...p})),pallets:[],generators:[],hooks:[],lockers:[],removalStations:[],survivorSpawns:base.survivorSpawns.map(p=>({...p})),killerSpawns:Object.fromEntries(Object.entries(base.killerSpawns).map(([k,p])=>[k,{...p}])),gates:base.gates.map(p=>({...p})),mapSeed:seed};
+ const layout={...MAP_DEF,mapId:base.id,mapName:base.name,mapTheme:base.theme,mapDescription:base.description,wallRects:base.walls.map(p=>({...p})),gaps:[],windows:[],crates:[],loopTiles:base.loops.map(p=>({...p})),pallets:[],generators:[],hooks:[],lockers:[],removalStations:[],survivorSpawns:base.survivorSpawns.map(p=>({...p})),killerSpawns:Object.fromEntries(Object.entries(base.killerSpawns).map(([k,p])=>[k,{...p}])),gateSpawnSockets:{left:[...base.gateSpawnSockets.left],right:[...base.gateSpawnSockets.right]},
+   gates:base.gates.map(g=>({...g,y:base.gateSpawnSockets[g.side][Math.floor(rng()*base.gateSpawnSockets[g.side].length)]})),mapSeed:seed};
  const structural=buildMap({...layout,gates:[],windows:[]}),reachable=getSpawnReachableTiles(structural,layout),floor=[];
  for(let y=2;y<MAP_H-2;y++)for(let x=2;x<MAP_W-2;x++)if(reachable.has(id(x,y))&&clear(structural,x,y))floor.push({x,y});
  if(reachable.size<4500||floor.length<2500)throw new Error(`Authored map ${base.name} has insufficient connected walkable area.`);

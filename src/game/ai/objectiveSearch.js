@@ -8,9 +8,9 @@ function getPoints(game, channel, sideFilter, opts) {
     const worldW=game.worldW||width*TILE;
     for(const side of ["left","right"]){
       if(sideFilter&&side!==sideFilter)continue;
-      for(let ty=5;ty<height-5;ty+=4){
-        points.push({id:`${side}:${ty}`,side,x:side==="left"?52:worldW-52,y:(ty+1)*TILE});
-      }
+      const authored=game.layout?.gateSpawnSockets?.[side];
+      const ys=Array.isArray(authored)&&authored.length?authored:Array.from({length:Math.ceil((height-10)/4)},(_,i)=>5+i*4).filter(y=>y<height-5);
+      for(const ty of ys)points.push({id:`${side}:${ty}`,side,x:side==="left"?52:worldW-52,y:(ty+1)*TILE});
     }
     return points;
   }

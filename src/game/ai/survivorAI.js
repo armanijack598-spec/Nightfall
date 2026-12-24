@@ -55,7 +55,7 @@ export function updateSurvivorAI(game, s, dt) {
   // ---- perception: only what this survivor can see/hear, plus team callouts ----
   ai.knownGeneratorIds=ai.knownGeneratorIds||[];ai.knownGateIds=ai.knownGateIds||[];
   for(const gen of game.generators)if(dist(s.x,s.y,gen.x,gen.y)<175&&hasLOS(game.map,s.x,s.y,gen.x,gen.y)&&!ai.knownGeneratorIds.includes(gen.id))ai.knownGeneratorIds.push(gen.id);
-  for(const gate of game.gates)if(dist(s.x,s.y,gate.x,gate.y)<230&&!ai.knownGateIds.includes(gate.id))ai.knownGateIds.push(gate.id);
+  for(const gate of game.gates)if(dist(s.x,s.y,gate.x,gate.y)<230&&hasLOS(game.map,s.x,s.y,gate.x,gate.y)&&!ai.knownGateIds.includes(gate.id))ai.knownGateIds.push(gate.id);
   if(game.hatch?.open&&dist(s.x,s.y,game.hatch.x,game.hatch.y)<190&&hasLOS(game.map,s.x,s.y,game.hatch.x,game.hatch.y))ai.knownHatch={x:game.hatch.x,y:game.hatch.y,t:game.time};
   const killer = game.killer;
   if (killer) {
@@ -220,6 +220,10 @@ function decide(game, s) {
       })[0];
     }
     if(gate){ai.action="escape";ai.targetId=gate.id;ai.target={type:"gate",id:gate.id};return;}
+    if(ai.endgameRole==="survivalist"&&ai.preferredGateSide&&!knownGates.some(g=>g.side===ai.preferredGateSide)){
+      const point=nextSearchPoint(game,s,ai,"gates",ai.preferredGateSide,game.getPathOpts());
+      ai.action="search_gate";ai.gateSearchPoint=point;return;
+    }
     const point=nextSearchPoint(game,s,ai,"gates",ai.preferredGateSide||null,game.getPathOpts());
     ai.action="search_gate";ai.gateSearchPoint=point;return;
   }

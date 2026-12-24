@@ -33,16 +33,6 @@ function buildTrapSpots(game) {
     if (spots.some((s) => dist(s.x, s.y, x, y) < 26)) return;
     spots.push({ x, y, priority, placed: false });
   };
-  // generators: approach lanes
-  for (const g of game.generators) {
-    const offs = [
-      [0, -54],
-      [0, 54],
-      [-54, 0],
-      [54, 0],
-    ];
-    for (const [ox, oy] of offs) add(g.x + ox, g.y + oy, 0);
-  }
   // pallets: both sides
   for (const p of game.pallets) {
     if (p.dir === "h") {
@@ -74,6 +64,18 @@ function buildTrapSpots(game) {
   return spots;
 }
 
+function addKnownGeneratorTrapSpots(game,k,gen){
+  if(k.type!=="trapper")return;
+  const spots=k.ai.trapSpots||(k.ai.trapSpots=[]),opts={extraBlocked:new Set()};
+  for(const [ox,oy] of [[0,-54],[0,54],[-54,0],[54,0]]){
+    const x=gen.x+ox,y=gen.y+oy,tx=Math.floor(x/TILE),ty=Math.floor(y/TILE);
+    if(tx<1||ty<1||tx>=game.map.width-1||ty>=game.map.height-1||game.map.isBlockedTile(tx,ty,opts))continue;
+    if(spots.some(sp=>dist(sp.x,sp.y,x,y)<26))continue;
+    spots.push({x,y,priority:0,placed:false,generatorId:gen.id});
+  }
+  spots.sort((a,b)=>a.priority-b.priority);
+}
+
 export function updateKillerAI(game, k, dt) {
   if (!k || (k.isPlayer && !game.config.simulationAI) || k.status === "dormant") return;
   const ai = k.ai;
@@ -88,8 +90,8 @@ export function updateKillerAI(game, k, dt) {
   else {ai.chaseTime=0;ai.bloodlust=0;ai.bloodlustTargetId=null;}
 
   ai.knownGeneratorIds=ai.knownGeneratorIds||[];ai.knownGateIds=ai.knownGateIds||[];
-  for(const gen of game.generators)if(dist(k.x,k.y,gen.x,gen.y)<185&&hasLOS(game.map,k.x,k.y,gen.x,gen.y)&&!ai.knownGeneratorIds.includes(gen.id))ai.knownGeneratorIds.push(gen.id);
-  for(const gate of game.gates)if(dist(k.x,k.y,gate.x,gate.y)<230&&!ai.knownGateIds.includes(gate.id))ai.knownGateIds.push(gate.id);
+  for(const gen of game.generators)if(dist(k.x,k.y,gen.x,gen.y)<185&&hasLOS(game.map,k.x,k.y,gen.x,gen.y)&&!ai.knownGeneratorIds.includes(gen.id)){ai.knownGeneratorIds.push(gen.id);addKnownGeneratorTrapSpots(game,k,gen);}
+  for(const gate of game.gates)if(dist(k.x,k.y,gate.x,gate.y)<230&&hasLOS(game.map,k.x,k.y,gate.x,gate.y)&&!ai.knownGateIds.includes(gate.id))ai.knownGateIds.push(gate.id);
   if(game.hatch?.open&&dist(k.x,k.y,game.hatch.x,game.hatch.y)<210&&hasLOS(game.map,k.x,k.y,game.hatch.x,game.hatch.y))ai.knownHatch={x:game.hatch.x,y:game.hatch.y,t:game.time};
   // ---- perception ----
   let seen = null;
@@ -339,7 +341,7 @@ function act(game, k, dt, seen) {
   const def = game.killerDef;
   const time = game.time;
   const mods = k.mods || game.emptyMods;
-  const speed = k.speed * (ai.state === "chase" ? (mods.chaseSpeed || 1) * (1 + Math.min(0.15,(ai.bloodlust||0)*0.05)) : 1);
+  const speed = k.speed * (ai.state === "chase" ? (mods.chaseSpeed || 1) : 1);
 
   if(ai.state==="wander"){const p=ai.wanderPos||randomFloorNear(game.map,k.x/TILE,k.y/TILE,8,game.getPathOpts());if(dist(k.x,k.y,p.x,p.y)<34){k.vx=0;k.vy=0;if(time>=(ai.wanderRefreshAt||0)){ai.wanderPos=randomFloorNear(game.map,k.x/TILE,k.y/TILE,9,game.getPathOpts());ai.wanderRefreshAt=time+3.5+Math.random()*2.5;ai.path=null;ai.pathTimer=0;}}else moveToward(game,k,p.x,p.y,speed,dt,false);return;}
   if (ai.state === "chase" || ai.state === "pickup") {
