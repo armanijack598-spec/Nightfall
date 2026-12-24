@@ -147,7 +147,7 @@ try {
         recorder.start(1000);
       });
 
-      const wallCap = await page.evaluate(() => window.__NIGHTFALL_RECORDER_WALL_CAP__ || 180000);
+      const wallCap = await page.evaluate(() => window.__NIGHTFALL_RECORDER_WALL_CAP__ || 300000);
       const completion = page.waitForFunction(() => window.__NIGHTFALL_DONE__ === true, null, { timeout: wallCap }).then(() => "completed").catch(() => "wall_cap");
       const guarded = page.waitForFunction(() => {
         const game = window.__NIGHTFALL_GAME__;
