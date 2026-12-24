@@ -7,6 +7,9 @@ const mat = (color, roughness = 0.88, metalness = 0.04, map = null, bumpScale = 
   new THREE.MeshStandardMaterial({ color, roughness, metalness, map, bumpMap: map, bumpScale });
 
 function proceduralTexture(kind, base, seed = 1) {
+  // The match-audit runner imports the renderer in Node without a DOM.
+  // Keep server-side simulations headless; browsers build the full textures.
+  if (typeof document === "undefined") return null;
   const canvas = document.createElement("canvas");
   canvas.width = 256;
   canvas.height = 256;
