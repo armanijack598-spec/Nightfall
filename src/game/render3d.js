@@ -22,18 +22,35 @@ function box(w, h, d, material, x, y, z) {
 
 function actor(material) {
   const group = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(9, 17, 4, 8), material);
-  body.position.y = 18;
-  body.castShadow = true;
-  group.add(body);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(6.2, 10, 8), mat("#d6c7b8", 0.85));
-  head.position.set(0, 34, 0);
+  const skin = mat("#c9b7a4", 0.9);
+  const dark = mat("#111827", 0.9);
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(8.5, 18, 5, 10), material);
+  torso.position.y = 23;
+  torso.castShadow = true;
+  group.add(torso);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(6.4, 16, 12), skin);
+  head.position.set(0, 42, 0);
   head.castShadow = true;
   group.add(head);
-  const facing = new THREE.Mesh(new THREE.BoxGeometry(3, 3, 7), mat("#f8d6b1"));
-  facing.position.set(0, 27, -7);
-  group.add(facing);
-  group.userData.facing = facing;
+  const hood = new THREE.Mesh(new THREE.SphereGeometry(6.8, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), dark);
+  hood.position.set(0, 44, 0);
+  group.add(hood);
+  const face = new THREE.Mesh(new THREE.BoxGeometry(4.5, 2.2, 1.8), mat("#e8d8c7"));
+  face.position.set(0, 40, -5.6);
+  group.add(face);
+  const limb = (x, y, length, radius, limbMaterial) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(x, y, 0);
+    const segment = new THREE.Mesh(new THREE.CapsuleGeometry(radius, length, 4, 8), limbMaterial);
+    segment.position.y = -length * 0.48;
+    segment.castShadow = true;
+    pivot.add(segment);
+    group.add(pivot);
+    return pivot;
+  };
+  const arms = [limb(-10, 30, 14, 3.1, material), limb(10, 30, 14, 3.1, material)];
+  const legs = [limb(-4.5, 14, 16, 3.8, dark), limb(4.5, 14, 16, 3.8, dark)];
+  group.userData.animParts = { arms, legs, torso, head };
   return group;
 }
 
@@ -84,7 +101,7 @@ export class Renderer3D {
     grid.material.opacity = 0.2;
     this.world.add(grid);
 
-    const wallHeight = 58;
+    const wallHeight = 96;
     for (let ty = 0; ty < MAP_H; ty++) {
       for (let tx = 0; tx < MAP_W; tx++) {
         const tile = game.map.tileAt(tx, ty);
@@ -94,32 +111,32 @@ export class Renderer3D {
           this.world.add(box(TILE, wallHeight, TILE, materials.wall, x, wallHeight / 2, z));
           this.world.add(box(TILE * 0.94, 3, TILE * 0.94, materials.wallTop, x, wallHeight + 1.5, z));
         } else if (tile === T_CRATE) {
-          this.world.add(box(TILE * 0.82, 28, TILE * 0.82, materials.crate, x, 14, z));
+          this.world.add(box(TILE * 0.82, 46, TILE * 0.82, materials.crate, x, 23, z));
         } else if (tile === T_WINDOW) {
           const axis = game.map.windowAxisAt(tx, ty);
           if (axis === "v") {
-            for (const dx of [-14, 14]) this.world.add(box(4, 42, 5, materials.wallTop, x + dx, 21, z));
+            for (const dx of [-14, 14]) this.world.add(box(4, 70, 5, materials.wallTop, x + dx, 35, z));
             this.world.add(box(TILE, 5, 6, materials.wall, x, 2.5, z));
-            this.world.add(box(TILE, 5, 6, materials.wall, x, 39, z));
-            this.world.add(box(TILE * 0.68, 13, 2, materials.window, x, 23, z));
+            this.world.add(box(TILE, 6, 6, materials.wall, x, 68, z));
+            this.world.add(box(TILE * 0.68, 24, 2, materials.window, x, 47, z));
           } else {
-            for (const dz of [-14, 14]) this.world.add(box(5, 42, 4, materials.wallTop, x, 21, z + dz));
+            for (const dz of [-14, 14]) this.world.add(box(5, 70, 4, materials.wallTop, x, 35, z + dz));
             this.world.add(box(6, 5, TILE, materials.wall, x, 2.5, z));
-            this.world.add(box(6, 5, TILE, materials.wall, x, 39, z));
-            this.world.add(box(2, 13, TILE * 0.68, materials.window, x, 23, z));
+            this.world.add(box(6, 6, TILE, materials.wall, x, 68, z));
+            this.world.add(box(2, 24, TILE * 0.68, materials.window, x, 47, z));
           }
         }
       }
     }
 
     for (const p of game.pallets) {
-      const plank = box(p.dir === "h" ? 30 : 8, p.state === "up" ? 38 : 7, p.dir === "h" ? 8 : 30, materials.pallet, p.x, p.state === "up" ? 20 : 4, p.y);
+      const plank = box(p.dir === "h" ? 30 : 8, p.state === "up" ? 48 : 8, p.dir === "h" ? 8 : 30, materials.pallet, p.x, p.state === "up" ? 25 : 4, p.y);
       plank.rotation.y = p.dir === "h" ? 0 : Math.PI / 2;
       this.dynamic.add(plank);
       p._mesh3d = plank;
     }
     for (const w of game.windows) {
-      const frame = box(34, 35, 5, materials.window, w.x, 20, w.y);
+      const frame = box(34, 64, 5, materials.window, w.x, 36, w.y);
       this.world.add(frame);
     }
   }
@@ -143,20 +160,20 @@ export class Renderer3D {
     }
     for (const hook of game.hooks || []) {
       const g = new THREE.Group();
-      g.add(box(7, 54, 7, materials.hook, 0, 27, 0));
-      g.add(box(23, 5, 5, materials.hook, 7, 51, 0));
+      g.add(box(8, 82, 8, materials.hook, 0, 41, 0));
+      g.add(box(30, 6, 6, materials.hook, 10, 77, 0));
       g.position.set(hook.x, 0, hook.y);
       this.dynamic.add(g);
       hook._mesh3d = g;
     }
     for (const locker of game.lockers || []) {
-      const g = box(24, 42, 18, materials.locker, locker.x, 21, locker.y);
+      const g = box(28, 62, 22, materials.locker, locker.x, 31, locker.y);
       this.dynamic.add(g);
       locker._mesh3d = g;
     }
     for (const gate of game.gates || []) {
       const g = new THREE.Group();
-      const leaf = box(7, 42, gate.h * TILE * 0.82, materials.gate, 0, 21, 0);
+      const leaf = box(8, 66, gate.h * TILE * 0.82, materials.gate, 0, 33, 0);
       g.add(leaf);
       g.position.set(gate.x, 0, gate.y);
       this.dynamic.add(g);
