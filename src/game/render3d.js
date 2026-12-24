@@ -24,19 +24,19 @@ function actor(material) {
   const group = new THREE.Group();
   const skin = mat("#c9b7a4", 0.9);
   const dark = mat("#111827", 0.9);
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(8.5, 18, 5, 10), material);
-  torso.position.y = 23;
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(9, 22, 5, 10), material);
+  torso.position.y = 27;
   torso.castShadow = true;
   group.add(torso);
   const head = new THREE.Mesh(new THREE.SphereGeometry(6.4, 16, 12), skin);
-  head.position.set(0, 42, 0);
+  head.position.set(0, 48, 0);
   head.castShadow = true;
   group.add(head);
   const hood = new THREE.Mesh(new THREE.SphereGeometry(6.8, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), dark);
-  hood.position.set(0, 44, 0);
+  hood.position.set(0, 50, 0);
   group.add(hood);
   const face = new THREE.Mesh(new THREE.BoxGeometry(4.5, 2.2, 1.8), mat("#e8d8c7"));
-  face.position.set(0, 40, -5.6);
+  face.position.set(0, 46, -5.6);
   group.add(face);
   const limb = (x, y, length, radius, limbMaterial) => {
     const pivot = new THREE.Group();
@@ -48,9 +48,15 @@ function actor(material) {
     group.add(pivot);
     return pivot;
   };
-  const arms = [limb(-10, 30, 14, 3.1, material), limb(10, 30, 14, 3.1, material)];
-  const legs = [limb(-4.5, 14, 16, 3.8, dark), limb(4.5, 14, 16, 3.8, dark)];
-  group.userData.animParts = { arms, legs, torso, head };
+  const arms = [limb(-10, 34, 18, 3.2, material), limb(10, 34, 18, 3.2, material)];
+  const hands = arms.map((arm) => {
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(3.5, 10, 8), skin);
+    hand.position.y = -17;
+    arm.add(hand);
+    return hand;
+  });
+  const legs = [limb(-4.5, 17, 19, 3.8, dark), limb(4.5, 17, 19, 3.8, dark)];
+  group.userData.animParts = { arms, legs, torso, head, hands };
   return group;
 }
 
@@ -170,9 +176,19 @@ export class Renderer3D {
       hook._mesh3d = g;
     }
     for (const locker of game.lockers || []) {
-      const g = box(28, 62, 22, materials.locker, locker.x, 31, locker.y);
+      const g = new THREE.Group();
+      g.add(box(28, 62, 22, materials.locker, 0, 31, 0));
+      const doorLeft = new THREE.Group();
+      doorLeft.position.set(-14, 31, -11);
+      doorLeft.add(box(14, 60, 2, materials.gate, 7, 0, 0));
+      const doorRight = new THREE.Group();
+      doorRight.position.set(14, 31, -11);
+      doorRight.add(box(14, 60, 2, materials.gate, -7, 0, 0));
+      g.add(doorLeft, doorRight);
+      g.position.set(locker.x, 0, locker.y);
       this.dynamic.add(g);
       locker._mesh3d = g;
+      locker._doorPivots = [doorLeft, doorRight];
     }
     for (const gate of game.gates || []) {
       const g = new THREE.Group();
@@ -245,27 +261,47 @@ export class Renderer3D {
     for (const entity of [...(game.survivors || []), game.killer].filter(Boolean)) {
       const mesh = this.actors.get(entity.id);
       if (!mesh) continue;
-      mesh.position.set(entity.x, 0, entity.y);
-      mesh.rotation.y = -(entity.facing || 0) - Math.PI / 2;
       const hooked = entity.status === "hooked";
-      const down = entity.status === "downed" || entity.status === "carried";
-      mesh.scale.y = down ? 0.48 : hooked ? 0.88 : 1;
-      if (hooked) mesh.position.y = 22;
+      const down = entity.status === "downed";
+      const carried = entity.status === "carried";
+      const carrier = carried ? game.killer : null;
+      const inLocker = !!entity.inLockerId;
+      if (carrier) {
+        const angle = carrier.facing || 0;
+        mesh.position.set(carrier.x - Math.cos(angle) * 12, 27, carrier.y - Math.sin(angle) * 12);
+      } else {
+        mesh.position.set(entity.x, hooked ? 22 : 0, entity.y);
+      }
+      mesh.rotation.y = -(entity.facing || 0) - Math.PI / 2;
+      mesh.scale.y = down || carried ? 0.72 : hooked ? 0.9 : 1;
       const parts = mesh.userData.animParts;
       if (parts) {
-        const moving = Math.min(1, Math.hypot(entity.vx || 0, entity.vy || 0) / 85);
+        const moving = Math.min(1, Math.hypot(entity.vx || 0, entity.vy || 0) / 100);
         const phase = (gameTime || 0) * (moving > 0.15 ? 11 : 2.2) + entity.id.length;
-        const swing = Math.sin(phase) * moving * (entity.status === "downed" ? 0.12 : 0.62);
-        parts.legs[0].rotation.x = swing;
-        parts.legs[1].rotation.x = -swing;
-        const attacking = entity.attack?.phase === "windup" || entity.attack?.phase === "active";
+        const swing = Math.sin(phase) * moving * 0.62;
+        const action = entity.action || {};
+        const killerAction = entity.kind === "killer" ? action.type : "";
+        const repairing = !!entity.repairTargetId;
+        const healing = !!(entity.healingTargetId || entity.selfHealing);
+        const rescuing = !!entity.rescueTargetId || !!entity.selfUnhookAnimation;
+        const reviving = !!(entity.reviveTargetId || entity.recovering);
+        const openingGate = !!entity.openingGateId;
+        const removing = !!entity.removingImplant;
+        const attacking = entity.attack?.phase === "windup" || entity.attack?.phase === "recover" || entity.status === "attacking";
+        const attackPulse = attacking ? Math.sin((gameTime || 0) * 17) : 0;
+        const working = repairing || healing || rescuing || reviving || openingGate || removing;
         const stunned = entity.status === "stunned";
-        parts.arms[0].rotation.x = hooked ? -2.2 : attacking ? -1.15 : stunned ? -0.3 : -swing * 0.72;
-        parts.arms[1].rotation.x = hooked ? -2.2 : attacking ? -0.7 : stunned ? 0.3 : swing * 0.72;
-        parts.arms[0].rotation.z = hooked ? -0.42 : attacking ? -0.28 : 0;
-        parts.arms[1].rotation.z = hooked ? 0.42 : attacking ? 0.28 : 0;
-        parts.torso.rotation.z = Math.sin(phase * 0.5) * moving * 0.045;
+        parts.legs[0].rotation.x = down || carried ? 0 : swing;
+        parts.legs[1].rotation.x = down || carried ? 0 : -swing;
+        const armPose = repairing ? -0.92 : healing ? -1.18 : rescuing ? -1.48 : reviving ? -1.25 : openingGate ? -1.05 : removing ? -1.35 : 0;
+        parts.arms[0].rotation.x = hooked ? -2.2 : carried ? -0.25 : attacking ? -1.35 + attackPulse * 0.62 : stunned ? -0.3 : working ? armPose + Math.sin(phase * 1.8) * 0.12 : -swing * 0.72;
+        parts.arms[1].rotation.x = hooked ? -2.2 : carried ? 0.35 : attacking ? -0.45 - attackPulse * 0.75 : stunned ? 0.3 : working ? armPose - 0.16 + Math.sin(phase * 1.8 + 1.2) * 0.12 : swing * 0.72;
+        parts.arms[0].rotation.z = hooked ? -0.42 : attacking ? -0.38 : working ? -0.18 : 0;
+        parts.arms[1].rotation.z = hooked ? 0.42 : attacking ? 0.38 : working ? 0.18 : 0;
+        parts.torso.rotation.z = down ? -0.85 : carried ? 0.95 : stunned ? 0.18 : Math.sin(phase * 0.5) * moving * 0.045;
+        parts.torso.rotation.x = attacking ? -0.18 : working ? 0.14 : 0;
         parts.head.rotation.y = Math.sin(phase * 0.22) * 0.08;
+        parts.head.rotation.x = working ? 0.16 : stunned ? -0.2 : 0;
         if (entity.vault) {
           const vaultPhase = Math.max(0, Math.min(1, entity.vault.t || 0));
           mesh.rotation.x = -Math.sin(vaultPhase * Math.PI) * 0.34;
@@ -273,11 +309,20 @@ export class Renderer3D {
           mesh.rotation.x = down ? -0.85 : stunned ? 0.12 : Math.sin(phase) * moving * 0.025;
         }
       }
-      mesh.visible = entity.status !== "sacrificed" && entity.status !== "escaped" && !(mode === "killer" && entity === game.killer);
+      mesh.visible = !inLocker && entity.status !== "sacrificed" && entity.status !== "escaped" && !(mode === "killer" && entity === game.killer);
       if (entity.vault) {
         const progress = Math.max(0, Math.min(1, entity.vault.t ?? 0));
         mesh.position.y = 8 + Math.sin(progress * Math.PI) * 22;
       }
+    }
+    for (const locker of game.lockers || []) {
+      if (!locker._doorPivots) continue;
+      const killerSearch = game.killer?.action?.type === "open_locker" && game.killer.action.targetId === locker.id;
+      const transition = locker.animState && (gameTime || 0) < locker.animState.until;
+      const open = killerSearch || transition;
+      const amount = open ? (killerSearch ? 1 : Math.max(0, Math.min(1, (locker.animState.until - gameTime) / (locker.animState.duration || 0.4)))) : 0;
+      locker._doorPivots[0].rotation.y = amount * 1.18;
+      locker._doorPivots[1].rotation.y = -amount * 1.18;
     }
     for (const pallet of game.pallets || []) {
       const mesh = pallet._mesh3d;
