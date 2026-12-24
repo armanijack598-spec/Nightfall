@@ -47,10 +47,14 @@ try {
     const mp4 = outputDir + "/match-" + number + ".mp4";
     await writeFile(temporaryWebm, Buffer.alloc(0));
     let writtenChunks = 0;
-    await page.exposeFunction("__NIGHTFALL_WRITE_RECORDING_CHUNK__", async (base64) => {
-      if (typeof base64 !== "string" || !base64.length) return;
-      await appendFile(temporaryWebm, Buffer.from(base64, "base64"));
-      writtenChunks++;
+    let chunkWriteQueue = Promise.resolve();
+    await page.exposeFunction("__NIGHTFALL_WRITE_RECORDING_CHUNK__", (base64) => {
+      if (typeof base64 !== "string" || !base64.length) return chunkWriteQueue;
+      chunkWriteQueue = chunkWriteQueue.then(async () => {
+        await appendFile(temporaryWebm, Buffer.from(base64, "base64"));
+        writtenChunks++;
+      });
+      return chunkWriteQueue;
     });
     const matchIndex = ((index - 1) % 5) + 1;
     await page.goto(BASE_URL + "?ciMatch=1&index=" + matchIndex, { waitUntil: "networkidle", timeout: 30000 });
