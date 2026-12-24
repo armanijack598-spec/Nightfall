@@ -79,7 +79,7 @@ for (let i = 0; i < MATCHES; i++) {
     assert.ok(spawnReachable.has(`${pallet.x},${pallet.y}`), "Pallet must be reachable from the spawn-connected area");
     if (pallet.dir === "v") {
       assert.equal(game.map.tileAt(pallet.x,pallet.y-1), 1, `Vertical pallet must have a north wall (map=${game.layout.mapName}, seed=${game.layout.mapSeed}, pallet=${pallet.x},${pallet.y})`);
-      assert.equal(game.map.tileAt(pallet.x,pallet.y+1), 1, `Vertical pallet must have a south wall (map=${game.layout.mapName}, seed=${game.layout.mapSeed}, pallet=${pallet.x},${pallet.y}, north=${game.map.tileAt(pallet.x,pallet.y-1)}, south=${game.map.tileAt(pallet.x,pallet.y+1)}, west=${game.map.tileAt(pallet.x-1,pallet.y)}, east=${game.map.tileAt(pallet.x+1,pallet.y)})`);
+      assert.equal(game.map.tileAt(pallet.x,pallet.y+1), 1, `Vertical pallet must have a south wall (map=${game.layout.mapName}, seed=${game.layout.mapSeed}, pallet=${pallet.x},${pallet.y}, north=${game.map.tileAt(pallet.x,pallet.y-1)}, south=${game.map.tileAt(pallet.x,pallet.y+1)}, west=${game.map.tileAt(pallet.x-1,pallet.y)}, east=${game.map.tileAt(pallet.x+1,pallet.y)}, nearbyWindows=${JSON.stringify(game.layout.windows.filter((w) => Math.abs(w.x-pallet.x) <= 1 && Math.abs(w.y-(pallet.y+1)) <= 1))})`);
       assert.equal(game.map.tileAt(pallet.x-1,pallet.y), 0, "Vertical pallet must have a west crossing lane");
       assert.equal(game.map.tileAt(pallet.x+1,pallet.y), 0, "Vertical pallet must have an east crossing lane");
       assert.ok(spawnReachable.has(`${pallet.x-1},${pallet.y}`) && spawnReachable.has(`${pallet.x+1},${pallet.y}`), "Both vertical pallet crossing lanes must be reachable");
