@@ -2,6 +2,7 @@
 import { SURVIVOR_BASE } from "../config";
 import { rememberEntity, recallEntity, scoreSurvivorThreat } from "./yukaTactics";
 import { findPath, followPath, setPath, hasLOS, pathClear, randomFloorNear } from "../navigation";
+import { nextSearchPoint, markSearchPoint } from "./objectiveSearch";
 import {
   dist,
   dropPallet,
@@ -52,7 +53,6 @@ export function updateSurvivorAI(game, s, dt) {
   }
 
   // ---- perception: only what this survivor can see/hear, plus team callouts ----
-  if(game.hatch?.open&&dist(s.x,s.y,game.hatch.x,game.hatch.y)<190&&hasLOS(game.map,s.x,s.y,game.hatch.x,game.hatch.y))ai.knownHatch={x:game.hatch.x,y:game.hatch.y,t:game.time};
   ai.knownGeneratorIds=ai.knownGeneratorIds||[];ai.knownGateIds=ai.knownGateIds||[];
   for(const gen of game.generators)if(dist(s.x,s.y,gen.x,gen.y)<175&&hasLOS(game.map,s.x,s.y,gen.x,gen.y)&&!ai.knownGeneratorIds.includes(gen.id))ai.knownGeneratorIds.push(gen.id);
   for(const gate of game.gates)if(dist(s.x,s.y,gate.x,gate.y)<230&&!ai.knownGateIds.includes(gate.id))ai.knownGateIds.push(gate.id);
@@ -164,6 +164,12 @@ function decide(game, s) {
     }
   }
 
+  if(panic&&game.gensDone>=5&&ai.endgameRole==="survivalist"){
+    const known=game.gates.filter(g=>ai.knownGateIds?.includes(g.id));
+    const side=known.length?known.slice().sort((a,b)=>dist(s.x,s.y,a.x,a.y)-dist(s.x,s.y,b.x,b.y))[0].side:(s.x<(game.worldW||3584)/2?"left":"right");
+    ai.preferredGateSide=side==="left"?"right":"left";
+    ai.action="flee";ai.fleeUntil=time+2.2;ai.fleePoint=kk?computeFleePoint(game,s,kk):null;ai.path=null;return;
+  }
   if (panic) {
     ai.action = "flee";
     ai.fleeUntil = time + 2.2;
@@ -197,16 +203,25 @@ function decide(game, s) {
     const hooked=game.survivors.find(o=>o.id!==s.id&&o.status==="hooked");
     if(hooked){const key=hooked.id+":"+hooked.hookStage;if(ai.endgameRescueKey!==key){const high=(hooked.hookTimer||0)>12;const chance=hooked.hookStage<=1?0.90:(high?0.70:0.40);ai.endgameRescueKey=key;ai.endgameRescue=Math.random()<chance;}if(ai.endgameRescue){ai.action="rescue";ai.targetId=hooked.id;ai.target={type:"survivor",id:hooked.id};return;}}
   }
-  // ---- Endgame: escape through powered gates ----
-  if (game.gensDone >= 5) {
-    let gate = game.gates.find(g=>g.open);
-    if(!gate){const sorted=game.gates.slice().sort((a,b)=>dist(s.x,s.y,a.x,a.y)-dist(s.x,s.y,b.x,b.y));gate=sorted[0];const known=freshKnown(game,s);if(ai.endgameRole==="survivalist"&&known&&dist(s.x,s.y,known.x,known.y)<250&&sorted.length>1)gate=sorted.find(g=>g.id!==gate.id)||gate;}
-    if (gate) {
-      ai.action = "escape";
-      ai.targetId = gate.id;
-      ai.target = { type: "gate", id: gate.id };
-      return;
+  // ---- Endgame: locally discovered gate search and escape ----
+  if(game.gensDone>=5){
+    const knownGates=game.gates.filter(g=>ai.knownGateIds.includes(g.id));
+    const openGates=knownGates.filter(g=>g.open);
+    let gate=null;
+    if(openGates.length){
+      gate=openGates.slice().sort((a,b)=>{
+        if(ai.endgameRole==="survivalist"&&kk)return dist(b.x,b.y,kk.x,kk.y)-dist(a.x,a.y,kk.x,kk.y);
+        return dist(s.x,s.y,a.x,a.y)-dist(s.x,s.y,b.x,b.y);
+      })[0];
+    }else if(knownGates.length){
+      gate=knownGates.slice().sort((a,b)=>{
+        if(ai.endgameRole==="survivalist"&&ai.preferredGateSide)return (a.side===ai.preferredGateSide?-1:1)-(b.side===ai.preferredGateSide?-1:1);
+        return dist(s.x,s.y,a.x,a.y)-dist(s.x,s.y,b.x,b.y);
+      })[0];
     }
+    if(gate){ai.action="escape";ai.targetId=gate.id;ai.target={type:"gate",id:gate.id};return;}
+    const point=nextSearchPoint(game,s,ai,"gates",ai.preferredGateSide||null,game.getPathOpts());
+    ai.action="search_gate";ai.gateSearchPoint=point;return;
   }
 
   // ---- Rescue hooked allies ----
@@ -308,13 +323,8 @@ function decide(game, s) {
   }
 
   // ---- Repair generators ----
-  const gens = game.generators.filter(g=>!g.repaired&&g.blockedUntil<=time&&ai.knownGeneratorIds.includes(g.id));
-  if(gens.length===0){
-    const unknown=game.generators.filter(g=>!g.repaired&&g.blockedUntil<=time&&!ai.knownGeneratorIds.includes(g.id))
-      .filter(g=>!game.survivors.some(o=>o.id!==s.id&&o.ai?.action==="search_generator"&&o.ai.targetId===g.id))
-      .sort((a,b)=>dist(s.x,s.y,a.x,a.y)-dist(s.x,s.y,b.x,b.y))[0];
-    if(unknown){ai.action="search_generator";ai.targetId=unknown.id;ai.target={type:"generator_search",id:unknown.id};return;}
-  }
+  const gens=game.generators.filter(g=>!g.repaired&&g.blockedUntil<=time&&ai.knownGeneratorIds.includes(g.id));
+  if(gens.length===0){ai.generatorSearchPoint=nextSearchPoint(game,s,ai,"generators",null,game.getPathOpts());ai.action="search_generator";return;}
   if (gens.length > 0) {
     const safety = (g) => {
       let sc = 1;
@@ -480,9 +490,15 @@ function execute(game, s, dt) {
       executeRepair(game, s, dt, opts);
       break;
     case "search_generator": {
-      const target=game.generators.find(g=>g.id===ai.targetId&&!g.repaired);
-      if(target)navigate(game,s,target.x,target.y,SURVIVOR_BASE.runSpeed,dt,opts);
-      else {ai.action="idle";ai.targetId=null;}
+      const point=ai.generatorSearchPoint||nextSearchPoint(game,s,ai,"generators",null,opts);
+      if(dist(s.x,s.y,point.x,point.y)<30){markSearchPoint(ai,"generators",point);ai.generatorSearchPoint=null;ai.action="idle";s.vx=0;s.vy=0;}
+      else navigate(game,s,point.x,point.y,SURVIVOR_BASE.runSpeed,dt,opts);
+      break;
+    }
+    case "search_gate": {
+      const point=ai.gateSearchPoint||nextSearchPoint(game,s,ai,"gates",ai.preferredGateSide||null,opts);
+      if(dist(s.x,s.y,point.x,point.y)<30){markSearchPoint(ai,"gates",point,ai.preferredGateSide||null);ai.gateSearchPoint=null;ai.action="idle";s.vx=0;s.vy=0;}
+      else navigate(game,s,point.x,point.y,SURVIVOR_BASE.runSpeed,dt,opts);
       break;
     }
     case "rescue":
@@ -503,9 +519,12 @@ function execute(game, s, dt) {
     case "escape_hatch":
       executeEscapeHatch(game, s, dt, opts);
       break;
-    case "search_hatch":
-      if(!ai.hatchSearchPoint||time>=(ai.hatchSearchRefreshAt||0)||dist(s.x,s.y,ai.hatchSearchPoint.x,ai.hatchSearchPoint.y)<35){ai.hatchSearchPoint=randomFloorNear(game.map,s.x/32,s.y/32,12,opts);ai.hatchSearchRefreshAt=time+4+Math.random()*2;}
-      navigate(game,s,ai.hatchSearchPoint.x,ai.hatchSearchPoint.y,SURVIVOR_BASE.runSpeed,dt,opts);break;
+    case "search_hatch": {
+      const point=ai.hatchSearchPoint||nextSearchPoint(game,s,ai,"hatch",null,opts);
+      if(dist(s.x,s.y,point.x,point.y)<30){markSearchPoint(ai,"hatch",point);ai.hatchSearchPoint=null;s.vx=0;s.vy=0;}
+      else {ai.hatchSearchPoint=point;navigate(game,s,point.x,point.y,SURVIVOR_BASE.runSpeed,dt,opts);}
+      break;
+    }
     default:
       s.vx = 0;
       s.vy = 0;
@@ -852,27 +871,16 @@ function executeHeal(game, s, dt, opts) {
   }
 }
 
-function executeEscape(game, s, dt, opts) {
-  const ai = s.ai;
-  const gate = game.gates.find((g) => g.id === ai.targetId) || game.gates[0];
-  if (!gate) return;
-  if (gate.open) {
-    const d = dist(s.x, s.y, gate.x, gate.y);
-    if (d > 6) {
-      navigate(game, s, gate.x, gate.y, SURVIVOR_BASE.runSpeed, dt, opts);
-    }
+function executeEscape(game,s,dt,opts){
+  const ai=s.ai,gate=game.gates.find(g=>g.id===ai.targetId&&ai.knownGateIds?.includes(g.id));
+  if(!gate)return;
+  if(gate.open){
+    const point={x:gate.side==="left"?42:game.worldW-42,y:gate.y};
+    if(dist(s.x,s.y,point.x,point.y)>8)navigate(game,s,point.x,point.y,SURVIVOR_BASE.runSpeed,dt,opts);
     return;
   }
-  // stand in front of the gate and open it
-  const point = gate.side === "left" ? { x: 52, y: gate.y } : { x: game.worldW - 52, y: gate.y };
-  const d = dist(s.x, s.y, point.x, point.y);
-  if (d > 26) {
-    const speed = d > 160 ? SURVIVOR_BASE.runSpeed : SURVIVOR_BASE.walkSpeed;
-    navigate(game, s, point.x, point.y, speed, dt, opts);
-  } else {
-    s.vx = 0;
-    s.vy = 0;
-    s.facing = gate.side === "left" ? Math.PI : 0;
-    s.openingGateId = gate.id;
-  }
+  const point=gate.side==="left"?{x:52,y:gate.y}:{x:game.worldW-52,y:gate.y};
+  const d=dist(s.x,s.y,point.x,point.y);
+  if(d>26)navigate(game,s,point.x,point.y,d>160?SURVIVOR_BASE.runSpeed:SURVIVOR_BASE.walkSpeed,dt,opts);
+  else{s.vx=0;s.vy=0;s.facing=gate.side==="left"?Math.PI:0;s.openingGateId=gate.id;}
 }
