@@ -1871,7 +1871,7 @@ export class Game {
   updateKiller(dt) {
     const k = this.killer;
     if (this.isRecorderActor(k)) dt *= this.recorderScale(k, "pace");
-    if (k.status === "dormant") { k.vx = 0; k.vy = 0; return;
+    if (k.status === "dormant") { k.vx = 0; k.vy = 0; return; }
     const atk = k.attack;
     const mods = k.mods || this.emptyMods;
 
