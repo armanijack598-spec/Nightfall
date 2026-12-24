@@ -21,7 +21,6 @@ export function loadCharacterAsset(url, parent, role = "survivor") {
   return new Promise((resolve, reject) => {
     loader.load(url, (gltf) => {
       const root = cloneSkinned(gltf.scene);
-      const roleTint = new THREE.Color(role === "killer" ? "#777780" : "#c1d6c9");
       root.traverse((node) => {
         if (node.isMesh) {
           node.castShadow = true;
@@ -29,8 +28,11 @@ export function loadCharacterAsset(url, parent, role = "survivor") {
           if (node.material) {
             const materials = Array.isArray(node.material) ? node.material : [node.material];
             for (const material of materials) {
-              if (material.color) material.color.multiply(roleTint);
-              if ("roughness" in material) material.roughness = Math.max(0.48, material.roughness ?? 0.7);
+              // Preserve the source albedo and PBR maps. The previous role tint
+              // multiplied every material color and washed out skin, clothing,
+              // and fabric textures before the model reached the renderer.
+              if ("roughness" in material) material.roughness = Math.max(0.52, material.roughness ?? 0.72);
+              if ("metalness" in material) material.metalness = Math.min(0.82, material.metalness ?? 0.05);
             }
           }
         }
