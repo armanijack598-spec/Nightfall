@@ -88,7 +88,7 @@ assert.match(objectiveSearch, /const indices=ys\.length>=3\?\[0,Math\.floor\(\(y
 assert.match(gameApp, /mode: "survivor", killerType: "trapper", simulationBalance: "survivor_favored"[\s\S]{0,300}mode: "survivor", killerType: "stalker", simulationBalance: "killer_favored"[\s\S]{0,200}mode: "killer", killerType: "stalker"[\s\S]{0,100}mode: "killer", killerType: "trapper"[\s\S]{0,100}mode: "killer", killerType: "infector"/, "Recorder plan must include a survivor win/loss attempt followed by each Killer once");
 assert.match(recorder, /expectedOutcomes = \{ 1: "escaped", 2: "sacrificed" \}/, "Recorder must retry until it has both a survivor win and loss");
 assert.match(recorder, /constructChronoEnvelope[\\s\\S]*constructResolutionEnvelope[\\s\\S]*constructProtectionEnvelope/, "Recorder-only command constructors must expose adjustable test parameters");
-assert.match(recorder, /NF7\\.\$\\{payload\\}\\.\$\\{checksum\\(payload\\)\\}/, "Recorder commands must use opaque checksummed opcodes");
+assert.match(recorder, /return "NF7\\." \\+ payload \\+ "\\." \\+ checksum\\(payload\\)/, "Recorder commands must use opaque checksummed opcodes");
 assert.match(recorder, /NF \/\/ RECORDER CONSOLE[\\s\\S]*nf-rec-input[\\s\\S]*page\\.keyboard\\.type/, "Recorder must visibly type commands into its dedicated console");
 assert.match(recorder, /packet\\.op === "RATE"[\\s\\S]*packet\\.op === "GUARD"[\\s\\S]*packet\\.op === "WARD"/, "Recorder console must use a strict test-only opcode allow-list");
 assert.match(recorder, /game\\.finish\\("recorder", "recorder_timeout"\\)/, "Recorder guard must terminate stalled simulations with an explicitly labelled timeout result");
