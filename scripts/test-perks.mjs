@@ -72,7 +72,7 @@ assert.match(perks, /mods\.unhookProtectionTime = Math\.max\(mods\.unhookProtect
 assert.match(interactions, /target\.mods\?\.unhookProtectionTime/, "AI survivors must receive perk-based unhook protection");
 assert.match(killerAI, /function checkWindowVault[\s\S]{0,1100}startVault\(game, k, "window", w\)/, "Killer AI must be able to vault windows to follow a survivor");
 assert.match(killerAI, /moveToward\(game, k, approach\.x, approach\.y/, "Killer AI must path to the correct side of a window before vaulting");
-assert.match(killerAI, /18 \* 28[\s\S]{0,420}lostLOSFor >= 8/, "Killer chase termination must use DBD's 18m and 8-second public thresholds");
+assert.match(killerAI, /baseChaseDistance = 18 \* 28[\s\S]{0,700}lostLOSFor >= 8/, "Killer chase termination must use state-aware DBD distance and sight thresholds");
 assert.match(ai, /DBD_CHASE_END_DISTANCE = 18 \* DBD_UNITS_PER_METER[\s\S]{0,120}DBD_LOST_SIGHT_SECONDS = 8/, "Survivor AI must clear stale killer knowledge using DBD chase rules");
 assert.match(interactions, /s\.inLockerSince = game\.time/, "Locker entry must timestamp the start of the five-second chase-break window");
 assert.match(killerAI, /target\.inLockerSince \|\| time\) >= 5/, "Killer AI must honor the five-second locker chase break");
