@@ -122,21 +122,34 @@ try {
       });
     }, scene.intro);
 
-    const webm = OUT + "/console-" + scene.name + ".webm";
+    const audioWebm = OUT + "/console-" + scene.name + "-audio.webm";
+    const frameDir = OUT + "/frames-" + scene.name;
     const mp4 = OUT + "/console-" + scene.name + ".mp4";
-    await page.evaluate(async settings => {
-      const canvas = document.querySelector("canvas");
+    await mkdir(frameDir, { recursive: true });
+    await page.evaluate(() => {
       const audioStream = window.__NIGHTFALL_AUDIO_STREAM__;
-      const stream = new MediaStream([...canvas.captureStream(settings.fps).getVideoTracks(), ...audioStream.getAudioTracks()]);
-      const mimeType = ["video/webm;codecs=vp8,opus", "video/webm;codecs=vp8"].find(type => MediaRecorder.isTypeSupported(type));
-      if (!mimeType) throw new Error("No supported WebM recorder format.");
-      const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: settings.videoBitsPerSecond, audioBitsPerSecond: settings.audioBitsPerSecond });
+      const stream = new MediaStream(audioStream.getAudioTracks());
+      const mimeType = "audio/webm;codecs=opus";
+      if (!MediaRecorder.isTypeSupported(mimeType)) throw new Error("Opus audio recording is unavailable.");
+      const recorder = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 128000 });
       const chunks = [];
       recorder.ondataavailable = event => { if (event.data?.size) chunks.push(event.data); };
-      window.__SHOWCASE_RECORDER__ = recorder;
-      window.__SHOWCASE_CHUNKS__ = chunks;
+      window.__SHOWCASE_AUDIO_RECORDER__ = recorder;
+      window.__SHOWCASE_AUDIO_CHUNKS__ = chunks;
       recorder.start(1000);
-    }, SETTINGS);
+    });
+    let capturingFrames = true;
+    let frameNumber = 0;
+    const frameDuration = 1000 / SETTINGS.fps;
+    const frameCapture = (async () => {
+      while (capturingFrames) {
+        const started = Date.now();
+        frameNumber += 1;
+        const framePath = frameDir + "/frame-" + String(frameNumber).padStart(5, "0") + ".jpg";
+        await page.screenshot({ path: framePath, type: "jpeg", quality: 78 });
+        await delay(Math.max(0, frameDuration - (Date.now() - started)));
+      }
+    })();
 
     await delay(1200);
     for (const [label, signed, title, description, reset] of scene.commands) {
@@ -159,22 +172,27 @@ try {
       }
     }
     await delay(1500);
+    await delay(1500);
+    capturingFrames = false;
+    await frameCapture;
     const media = await page.evaluate(() => new Promise((resolve, reject) => {
-      const recorder = window.__SHOWCASE_RECORDER__;
-      if (!recorder || recorder.state !== "recording") return reject(new Error("Showcase recorder stopped unexpectedly."));
+      const recorder = window.__SHOWCASE_AUDIO_RECORDER__;
+      if (!recorder || recorder.state !== "recording") return reject(new Error("Showcase audio recorder stopped unexpectedly."));
       recorder.addEventListener("stop", () => {
-        const blob = new Blob(window.__SHOWCASE_CHUNKS__, { type: recorder.mimeType });
+        const blob = new Blob(window.__SHOWCASE_AUDIO_CHUNKS__, { type: recorder.mimeType });
         const reader = new FileReader();
-        reader.onerror = () => reject(new Error("Could not read showcase recording."));
-        reader.onload = () => resolve({ data: String(reader.result).split(",")[1] || "", bytes: blob.size, chunks: window.__SHOWCASE_CHUNKS__.length });
+        reader.onerror = () => reject(new Error("Could not read showcase audio."));
+        reader.onload = () => resolve({ data: String(reader.result).split(",")[1] || "", bytes: blob.size, chunks: window.__SHOWCASE_AUDIO_CHUNKS__.length });
         reader.readAsDataURL(blob);
       }, { once: true });
       recorder.stop();
     }));
-    if (!media.data || media.bytes < 100_000 || media.chunks < 2) throw new Error("Invalid " + scene.name + " capture: " + JSON.stringify(media));
-    await writeFile(webm, Buffer.from(media.data, "base64"));
-    const transcode = spawnSync("ffmpeg", ["-y", "-v", "error", "-i", webm, "-map", "0:v:0", "-map", "0:a:0", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "25", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", mp4], { encoding: "utf8" });
+    if (!media.data || media.bytes < 10000 || media.chunks < 2 || frameNumber < 10) throw new Error("Invalid " + scene.name + " capture: " + JSON.stringify({ ...media, frameNumber }));
+    await writeFile(audioWebm, Buffer.from(media.data, "base64"));
+    const transcode = spawnSync("ffmpeg", ["-y", "-v", "error", "-framerate", String(SETTINGS.fps), "-i", frameDir + "/frame-%05d.jpg", "-i", audioWebm, "-map", "0:v:0", "-map", "1:a:0", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "25", "-pix_fmt", "yuv420p", "-r", String(SETTINGS.fps), "-c:a", "aac", "-b:a", "128k", "-shortest", "-movflags", "+faststart", mp4], { encoding: "utf8" });
     if (transcode.status !== 0) throw new Error("Could not transcode " + scene.name + " scene: " + (transcode.stderr || "FFmpeg error"));
+    await rm(audioWebm, { force: true });
+    await rm(frameDir, { recursive: true, force: true });
     const probe = spawnSync("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type", "-of", "json", mp4], { encoding: "utf8" });
     const streams = JSON.parse(probe.stdout || "{}").streams || [];
     if (probe.status !== 0 || !streams.some(s => s.codec_type === "video") || !streams.some(s => s.codec_type === "audio")) throw new Error("Missing audio/video in " + scene.name + " scene.");
