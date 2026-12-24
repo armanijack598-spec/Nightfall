@@ -76,8 +76,8 @@ export function createArenaLayout(){
  const generators=spread(floor,7,occupied,7,rng);if(generators.length!==7)throw new Error("Unable to place seven generators.");
  layout.generators=generators.map(p=>({...p}));
  const hooks=spread(floor,9,occupied.concat(generators),4.5,rng);if(hooks.length!==9)throw new Error("Unable to place nine hooks.");layout.hooks=hooks.map(p=>({...p}));
- const lockers=spread(floor,4,occupied.concat(generators,hooks),5.5,rng);if(lockers.length!==4)throw new Error("Unable to place four lockers.");layout.lockers=lockers.map(p=>({...p}));
- const stations=spread(floor,4,occupied.concat(generators,hooks,lockers),6,rng);if(stations.length!==4)throw new Error("Unable to place four removal stations.");layout.removalStations=stations.map(p=>({...p}));
+ const lockers=spread(floor,4,occupied.concat(generators,hooks),2.8,rng);if(lockers.length!==4)throw new Error("Unable to place four lockers.");layout.lockers=lockers.map(p=>({...p}));
+ const stations=spread(floor,4,occupied.concat(generators,hooks,lockers),3.2,rng);if(stations.length!==4)throw new Error("Unable to place four removal stations.");layout.removalStations=stations.map(p=>({...p}));
  const finalMap=buildMap(layout),finalReach=getSpawnReachableTiles(finalMap,layout);
  layout.spawnConnectivity=layout.survivorSpawns.concat(Object.values(layout.killerSpawns)).every(p=>finalReach.has(id(p.x,p.y)));
  if(!layout.spawnConnectivity)throw new Error(`A spawn is disconnected on ${base.name}.`);
