@@ -26,18 +26,19 @@ jobs:
           node-version: 20
       - name: Install dependencies
         run: npm install
-      - name: Fetch CC0 rigged humanoid and locomotion animations
+      - name: Install glTF character build tools
+        run: npm install --no-save --package-lock=false @gltf-transform/core @gltf-transform/extensions
+      - name: Build distinct CC0 characters with animation libraries
+        run: node scripts/build-character-assets.mjs
+      - name: Verify character asset files
         run: |
-          mkdir -p public/assets/characters
-          curl --retry 3 --retry-delay 2 -L --fail --silent --show-error \
-            "https://app.cinevva.com/guides/mixamo-guided/character-motions.glb" \
-            -o public/assets/characters/character-motions.glb
-          test -s public/assets/characters/character-motions.glb
-          test "$(head -c 4 public/assets/characters/character-motions.glb)" = "glTF"
-          # The current source pack supplies one rig; publish both runtime paths until
-          # separately authored survivor/killer models are integrated.
-          cp public/assets/characters/character-motions.glb public/assets/characters/survivor.glb
-          cp public/assets/characters/character-motions.glb public/assets/characters/killer.glb
+          test -s public/assets/characters/survivor.glb
+          test -s public/assets/characters/killer.glb
+          test "$(head -c 4 public/assets/characters/survivor.glb)" = "glTF"
+          test "$(head -c 4 public/assets/characters/killer.glb)" = "glTF"
+          test -s public/assets/characters/licenses/Universal-Base-Characters.txt
+          test -s public/assets/characters/licenses/Universal-Animation-Library-1.txt
+          test -s public/assets/characters/licenses/Universal-Animation-Library-2.txt
       - name: Run perk and AI regression tests
         run: npm test
       - name: Build production website
