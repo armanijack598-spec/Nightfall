@@ -198,7 +198,6 @@ try {
     if (probe.status !== 0 || !streams.some(s => s.codec_type === "video") || !streams.some(s => s.codec_type === "audio")) throw new Error("Missing audio/video in " + scene.name + " scene.");
     const decode = spawnSync("ffmpeg", ["-v", "error", "-i", mp4, "-f", "null", "-"], { encoding: "utf8" });
     if (decode.status !== 0) throw new Error("Decode validation failed for " + scene.name + ": " + decode.stderr);
-    await rm(webm, { force: true });
     segmentFiles.push(mp4);
     console.log("Validated console showcase segment: " + scene.name + " (" + media.bytes + " bytes)");
     await context.close();
