@@ -31,10 +31,19 @@ export class AudioEngine {
   }
 
   ensureRecordingStream() {
-    if (typeof window === "undefined" || !window.__NIGHTFALL_CI__ || !this.ctx || !this.master || this.recordingDestination || !this.ctx.createMediaStreamDestination) return;
-    this.recordingDestination = this.ctx.createMediaStreamDestination();
-    this.master.connect(this.recordingDestination);
+    if (typeof window === "undefined" || !window.__NIGHTFALL_CI__ || !this.ctx || !this.master || !this.ctx.createMediaStreamDestination) return;
+    if (!this.recordingDestination) {
+      this.recordingDestination = this.ctx.createMediaStreamDestination();
+      this.master.connect(this.recordingDestination);
+    }
     window.__NIGHTFALL_AUDIO_STREAM__ = this.recordingDestination.stream;
+    window.__NIGHTFALL_AUDIO_RESUME__ = async () => {
+      if (this.ctx && this.ctx.state !== "running") await this.ctx.resume();
+      this.ensureRecordingStream();
+      window.__NIGHTFALL_AUDIO_CONTEXT_STATE__ = this.ctx?.state || "unavailable";
+      return window.__NIGHTFALL_AUDIO_CONTEXT_STATE__;
+    };
+    window.__NIGHTFALL_AUDIO_CONTEXT_STATE__ = this.ctx.state;
   }
 
   setListenerPosition(x, y) {
