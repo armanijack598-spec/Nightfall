@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from "node:child_process";
 import { chromium } from "playwright";
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, rm, stat, writeFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 
 const MATCHES = Number(process.env.NIGHTFALL_RECORD_MATCHES || 5);
@@ -42,6 +42,16 @@ try {
     page.setDefaultNavigationTimeout(30000);
     page.on("pageerror", error => console.error("Match " + index + " browser error:", error.message));
     const started = Date.now();
+    const number = String(index).padStart(2, "0");
+    const temporaryWebm = outputDir + "/match-" + number + ".webm";
+    const mp4 = outputDir + "/match-" + number + ".mp4";
+    await writeFile(temporaryWebm, Buffer.alloc(0));
+    let writtenChunks = 0;
+    await page.exposeFunction("__NIGHTFALL_WRITE_RECORDING_CHUNK__", async (base64) => {
+      if (typeof base64 !== "string" || !base64.length) return;
+      await appendFile(temporaryWebm, Buffer.from(base64, "base64"));
+      writtenChunks++;
+    });
     const matchIndex = ((index - 1) % 5) + 1;
     await page.goto(BASE_URL + "?ciMatch=1&index=" + matchIndex, { waitUntil: "networkidle", timeout: 30000 });
     await page.waitForFunction(() => window.__NIGHTFALL_READY__ === true, null, { timeout: 30000 });
@@ -79,10 +89,25 @@ try {
         videoBitsPerSecond: settings.videoBitsPerSecond,
         audioBitsPerSecond: settings.audioBitsPerSecond,
       });
-      const chunks = [];
-      recorder.ondataavailable = event => { if (event.data?.size) chunks.push(event.data); };
+      const pendingWrites = [];
+      let chunkCount = 0;
+      recorder.ondataavailable = event => {
+        if (!event.data?.size) return;
+        chunkCount++;
+        const write = event.data.arrayBuffer().then(buffer => {
+          const bytes = new Uint8Array(buffer);
+          let binary = "";
+          const stride = 0x8000;
+          for (let offset = 0; offset < bytes.length; offset += stride) {
+            binary += String.fromCharCode(...bytes.subarray(offset, offset + stride));
+          }
+          return window.__NIGHTFALL_WRITE_RECORDING_CHUNK__(btoa(binary));
+        });
+        pendingWrites.push(write);
+      };
       window.__NIGHTFALL_MEDIA_RECORDER__ = recorder;
-      window.__NIGHTFALL_MEDIA_CHUNKS__ = chunks;
+      window.__NIGHTFALL_MEDIA_PENDING_WRITES__ = pendingWrites;
+      window.__NIGHTFALL_MEDIA_CHUNK_COUNT__ = () => chunkCount;
       recorder.start(1000);
     }, SETTINGS);
 
@@ -95,30 +120,31 @@ try {
     const media = await page.evaluate(() => new Promise((resolve, reject) => {
       const recorder = window.__NIGHTFALL_MEDIA_RECORDER__;
       if (!recorder) return reject(new Error("MediaRecorder was not created."));
-      const finish = () => {
-        const blob = new Blob(window.__NIGHTFALL_MEDIA_CHUNKS__, { type: recorder.mimeType || "video/webm" });
-        const reader = new FileReader();
-        reader.onerror = () => reject(new Error("Could not read the finalized recording."));
-        reader.onload = () => resolve({
-          data: String(reader.result).split(",")[1] || "",
-          type: blob.type,
-          bytes: blob.size,
-          chunks: window.__NIGHTFALL_MEDIA_CHUNKS__.length,
-        });
-        reader.readAsDataURL(blob);
+      const finish = async () => {
+        try {
+          await Promise.all(window.__NIGHTFALL_MEDIA_PENDING_WRITES__ || []);
+          resolve({ chunks: window.__NIGHTFALL_MEDIA_CHUNK_COUNT__?.() || 0 });
+        } catch (error) {
+          reject(new Error("A recording chunk could not be saved: " + error.message));
+        }
       };
       if (recorder.state === "inactive") return finish();
       recorder.addEventListener("stop", finish, { once: true });
       recorder.stop();
     }));
-    if (!media?.data || media.bytes < 100_000 || media.chunks < 2) {
-      throw new Error("Recording was too small or did not finalize correctly: " + JSON.stringify({ bytes: media?.bytes, chunks: media?.chunks }));
+    const mediaStats = await stat(temporaryWebm);
+    if (mediaStats.size < 100_000 || media.chunks < 2 || writtenChunks < 2) {
+      throw new Error("Recording was too small or did not finalize correctly: " + JSON.stringify({ bytes: mediaStats.size, browserChunks: media.chunks, savedChunks: writtenChunks }));
     }
 
-    const number = String(index).padStart(2, "0");
-    const temporaryWebm = outputDir + "/match-" + number + ".webm";
-    const mp4 = outputDir + "/match-" + number + ".mp4";
-    await writeFile(temporaryWebm, Buffer.from(media.data, "base64"));
+    // Reject a truncated/invalid WebM at the source, before asking FFmpeg to transcode it.
+    const sourceProbe = spawnSync("ffprobe", [
+      "-v", "error", "-show_entries", "format=format_name,duration",
+      "-of", "json", temporaryWebm,
+    ], { encoding: "utf8" });
+    if (sourceProbe.status !== 0) {
+      throw new Error("Browser recording is not a valid finalized WebM (bytes=" + mediaStats.size + ", chunks=" + writtenChunks + "): " + (sourceProbe.stderr || "ffprobe rejected the file"));
+    }
 
     const ffmpeg = spawnSync("ffmpeg", [
       "-y", "-v", "error", "-i", temporaryWebm,
@@ -148,8 +174,8 @@ try {
       mode: MODE,
       status: resultState,
       seconds: Number(((Date.now() - started) / 1000).toFixed(1)),
-      bytes: media.bytes,
-      chunks: media.chunks,
+      bytes: mediaStats.size,
+      chunks: writtenChunks,
       codecs: streams.map(stream => stream.codec_name),
       audio: true,
       video: mp4,
