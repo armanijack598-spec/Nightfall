@@ -80,19 +80,22 @@ for (const map of MAPS) {
  map.gates = map.gates.map(g => ({...g,x:g.side==="left"?0:MAP_W-1,y:scaleY(g.y)}));
  map.decorations = (map.decorations||[]).map(p=>({...p,x:scaleX(p.x),y:scaleY(p.y)}));
  const socketMap = buildMap({...MAP_DEF,wallRects:map.walls,gaps:[],windows:[],crates:[],gates:[]});
- const findSockets = (targets, valid, used) => targets.map(target => {
-  for(let radius=0;radius<=3;radius++) {
+ const findSockets = (targets, valid, used, orientationKey, alternate) => targets.map(target => {
+  const orientations = [target[orientationKey], alternate(target[orientationKey])];
+  for(let radius=0;radius<=14;radius++) {
    for(let dy=-radius;dy<=radius;dy++) for(let dx=-radius;dx<=radius;dx++) {
     if(Math.abs(dx)+Math.abs(dy)!==radius) continue;
-    const candidate={...target,x:target.x+dx,y:target.y+dy},key=id(candidate.x,candidate.y);
-    if(used.has(key)||!valid(socketMap,candidate)) continue;
-    used.add(key);return candidate;
+    for(const orientation of orientations) {
+     const candidate={...target,[orientationKey]:orientation,x:target.x+dx,y:target.y+dy},key=id(candidate.x,candidate.y);
+     if(used.has(key)||!valid(socketMap,candidate)) continue;
+     used.add(key);return candidate;
+    }
    }
   }
   return null;
  }).filter(Boolean);
- map.palletSpots=findSockets(palletTargets,validPallet,new Set());
- map.windowSpots=findSockets(windowTargets,validWindow,new Set());
+ map.palletSpots=findSockets(palletTargets,validPallet,new Set(),"dir",dir=>dir==="v"?"h":"v");
+ map.windowSpots=findSockets(windowTargets,validWindow,new Set(),"axis",axis=>axis==="h"?"v":"h");
  if(map.palletSpots.length<6||map.windowSpots.length<4) {
   throw new Error(`Compact map refit lost chase-resource sockets on ${map.name}: ${map.palletSpots.length} pallets, ${map.windowSpots.length} windows`);
  }
