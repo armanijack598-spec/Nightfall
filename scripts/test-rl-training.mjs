@@ -1,0 +1,41 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { createInterface } from "node:readline";
+
+const child = spawn(process.execPath, ["scripts/rl-training-bridge.mjs"], {
+  cwd: process.cwd(),
+  stdio: ["pipe", "pipe", "inherit"],
+});
+const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });
+const iterator = lines[Symbol.asyncIterator]();
+
+async function request(payload) {
+  child.stdin.write(JSON.stringify(payload) + "\n");
+  const next = await Promise.race([
+    iterator.next(),
+    new Promise((_, reject) => setTimeout(() => reject(new Error("RL bridge response timed out")), 30000)),
+  ]);
+  assert.equal(next.done, false, "RL bridge exited unexpectedly");
+  const result = JSON.parse(next.value);
+  assert.ok(!result.error, result.error || "RL bridge returned an error");
+  return result;
+}
+
+try {
+  const reset = await request({ type: "reset", seed: 314159, killerType: "stalker", episodeSeconds: 60 });
+  assert.equal(reset.observation.length, 74, "RL observation must match the declared 74-float contract");
+  assert.ok(reset.observation.every(Number.isFinite), "RL observation must contain only finite values");
+  assert.ok(reset.info.map, "RL episode must use one of Nightfall's authored maps");
+  const step = await request({ type: "step", action: 1 });
+  assert.equal(step.observation.length, 74, "step observation must retain its shape");
+  assert.ok(Number.isFinite(step.reward), "RL reward must be finite");
+  assert.ok(step.info.time > reset.info.time, "one RL step must advance the actual game simulation");
+  console.log("PASS: headless Nightfall RL bridge reset/step, observation contract, and simulation clock");
+} finally {
+  try { child.stdin.write(JSON.stringify({ type: "shutdown" }) + "\n"); } catch {}
+  child.stdin.end();
+  lines.close();
+  if (child.exitCode === null) {
+    child.kill("SIGTERM");
+  }
+}
