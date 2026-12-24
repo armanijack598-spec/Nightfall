@@ -3,8 +3,8 @@ import { TILE, MAP_W, MAP_H, WORLD_W, WORLD_H } from "./config";
 import { T_WALL, T_WINDOW, T_CRATE, T_GATE } from "./navigation";
 import { loadCharacterAsset, characterAnimationState, updateCharacterAnimation } from "./characterAssets";
 
-const mat = (color, roughness = 0.88, metalness = 0.04, map = null) =>
-  new THREE.MeshStandardMaterial({ color, roughness, metalness, map });
+const mat = (color, roughness = 0.88, metalness = 0.04, map = null, bumpScale = 0) =>
+  new THREE.MeshStandardMaterial({ color, roughness, metalness, map, bumpMap: map, bumpScale });
 
 function proceduralTexture(kind, base, seed = 1) {
   const canvas = document.createElement("canvas");
@@ -71,17 +71,17 @@ const concreteMap = proceduralTexture("concrete", "#35404b", 17);
 const steelMap = proceduralTexture("painted-metal", "#303b48", 29);
 const rubberMap = proceduralTexture("rubber", "#171d25", 41);
 const materials = {
-  floor: mat("#111a29"), wall: mat("#a4aab0", 0.96, 0.02, concreteMap),
-  wallTop: mat("#7c858e", 0.92, 0.04, concreteMap),
+  floor: mat("#111a29"), wall: mat("#a4aab0", 0.96, 0.02, concreteMap, 0.34),
+  wallTop: mat("#7c858e", 0.92, 0.04, concreteMap, 0.28),
   crate: mat("#76502e"), window: mat("#3b91ad", 0.36, 0.25),
   gate: mat("#26394a", 0.55, 0.3), survivor: mat("#39c5a2", 0.62),
-  killer: mat("#d94b50", 0.55), generator: mat("#b28b3d", 0.48, 0.58, steelMap),
-  generatorDark: mat("#171d24", 0.78, 0.34, rubberMap),
+  killer: mat("#d94b50", 0.55), generator: mat("#b28b3d", 0.48, 0.58, steelMap, 0.18),
+  generatorDark: mat("#171d24", 0.78, 0.34, rubberMap, 0.12),
   generatorMetal: mat("#87929a", 0.38, 0.78),
   warning: mat("#e4b94f", 0.62, 0.18),
   hook: mat("#8b2634", 0.5, 0.25),
-  locker: mat("#9aa2aa", 0.58, 0.52, steelMap),
-  lockerDark: mat("#252e39", 0.76, 0.22, rubberMap),
+  locker: mat("#9aa2aa", 0.58, 0.52, steelMap, 0.16),
+  lockerDark: mat("#252e39", 0.76, 0.22, rubberMap, 0.1),
   pallet: mat("#a66b2d"), green: mat("#55bb77", 0.4),
 };
 
@@ -522,8 +522,10 @@ export class Renderer3D {
     for (const gen of game.generators || []) {
       if (gen._mesh3d) {
         gen._mesh3d.children[0].material = gen.repaired ? materials.green : materials.generator;
-        if (gen._mesh3d.children[1]) gen._mesh3d.children[1].rotation.y = Math.sin((gameTime || 0) * 5) * 0.22;
-        if (gen._mesh3d.children[2]) gen._mesh3d.children[2].rotation.y = -Math.sin((gameTime || 0) * 5) * 0.22;
+        const machinePhase = (gameTime || 0) * (gen.repaired ? 8 : 3.2);
+        if (gen._mesh3d.children[1]) gen._mesh3d.children[1].rotation.y = Math.sin(machinePhase) * 0.22;
+        if (gen._mesh3d.children[2]) gen._mesh3d.children[2].rotation.y = -Math.sin(machinePhase) * 0.22;
+        if (gen._flywheel3d) gen._flywheel3d.rotation.z += animationDelta * (gen.repaired ? 5.5 : 2.1);
       }
     }
     const activeTrapIds = new Set();
