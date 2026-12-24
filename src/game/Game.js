@@ -398,7 +398,10 @@ export class Game {
     );
     for (let i = 0; i < actors.length; i++) {
       for (let j = i + 1; j < actors.length; j++) {
-        const a = actors[i], b = actors[j];
+        const a=actors[i],b=actors[j];
+        const survivor=a.kind==="survivor"?a:b.kind==="survivor"?b:null;
+        const killer=a.kind==="killer"?a:b.kind==="killer"?b:null;
+        if(survivor&&killer&&this.time<(survivor.killerCollisionIgnoreUntil||0))continue;
         let dx = b.x - a.x, dy = b.y - a.y;
         let d = Math.hypot(dx, dy);
         const min = a.radius + b.radius;
@@ -877,7 +880,7 @@ export class Game {
       else recoverySpeed = floorSpeed + (0.5 - floorSpeed) * smooth((progress - 0.75) / 0.25);
     }
     const simulationBalance = this.config.simulationBalance === "survivor_favored" ? 0.9 : this.config.simulationBalance === "killer_favored" ? 1.12 : 1;
-    this.killer.speed = this.killerDef.speed * (killerMods.moveSpeedMult || 1) * simulationBalance * Math.min(1.8, killerPerkSpeed * (this.powerOn ? (killerMods.endgameSpeed || 1) : 1) * failureHaste * (trackingHealing ? 1.12 : 1) * chaseMultiplier) * recoverySpeed * (this.hasStatusEffect(this.killer, "hindered") ? 0.85 : 1) * (this.hasStatusEffect(this.killer, "haste") ? 1.2 : 1) * (this.killerType === "infector" && (this.killer.sporeWindup > 0 || this.sporeStream) ? 0.82 : 1);
+    this.killer.speed = this.killerDef.speed * (killerMods.moveSpeedMult || 1) * simulationBalance * Math.min(1.8, killerPerkSpeed * (this.powerOn ? (killerMods.endgameSpeed || 1) : 1) * failureHaste * (trackingHealing ? 1.12 : 1) * chaseMultiplier) * recoverySpeed * (1 + Math.min(0.15,(this.killer.ai?.bloodlust||0)*0.05)) * (this.hasStatusEffect(this.killer, "hindered") ? 0.85 : 1) * (this.hasStatusEffect(this.killer, "haste") ? 1.2 : 1) * (this.killerType === "infector" && (this.killer.sporeWindup > 0 || this.sporeStream) ? 0.82 : 1);
     this.killerAuraRange = Math.max(killerMods.auraRange || 0, this.powerOn ? (killerMods.endgameAuraRange || 0) : 0) * (killerMods.auraRangeMult || 1) + (killerMods.auraRangeBonus || 0);
 
     for (const s of this.survivors) {
