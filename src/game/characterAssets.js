@@ -17,6 +17,180 @@ const aliases = {
   search: ["search", "locker_search"], trap: ["trap", "place_trap"]
 };
 
+
+function normalizedBoneName(name) {
+  return String(name || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function findBone(root, terms) {
+  let match = null;
+  root.traverse((node) => {
+    if (match || !node.isBone) return;
+    const name = normalizedBoneName(node.name);
+    if (terms.some((term) => name === term || name.endsWith(term) || name.includes(term))) match = node;
+  });
+  return match;
+}
+
+function wardrobeMesh(geometry, material, position, rotation = null) {
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.position.set(...position);
+  if (rotation) mesh.rotation.set(...rotation);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+// Original, lightweight clothing overlays are attached to animated bones so
+// jackets, straps, pads and boots follow the existing animation rig.
+function addOriginalWardrobe(root, role, modelScale) {
+  const killer = role === "killer";
+  const fabric = new THREE.MeshStandardMaterial({
+    color: killer ? "#24232a" : "#35484a",
+    roughness: 0.94,
+    metalness: 0.02
+  });
+  const secondary = new THREE.MeshStandardMaterial({
+    color: killer ? "#493039" : "#26343a",
+    roughness: 0.88,
+    metalness: 0.06
+  });
+  const trim = new THREE.MeshStandardMaterial({
+    color: killer ? "#9a5550" : "#bd9560",
+    roughness: 0.72,
+    metalness: 0.18
+  });
+  const rubber = new THREE.MeshStandardMaterial({
+    color: "#171a20",
+    roughness: 0.98,
+    metalness: 0.01
+  });
+  const unit = 1 / Math.max(0.001, modelScale);
+  const scaled = (value) => value * unit;
+  const attached = [];
+
+  const hips = findBone(root, ["mixamorighips", "hips", "pelvis"]);
+  const spine = findBone(root, ["mixamorigspine", "spine"]);
+  const leftArm = findBone(root, ["mixamorigleftarm", "leftupperarm", "leftarm"]);
+  const rightArm = findBone(root, ["mixamorigrightarm", "rightupperarm", "rightarm"]);
+  const leftForearm = findBone(root, ["mixamorigleftforearm", "leftlowerarm", "leftforearm"]);
+  const rightForearm = findBone(root, ["mixamorigrightforearm", "rightlowerarm", "rightforearm"]);
+  const leftLeg = findBone(root, ["mixamorigleftupleg", "leftthigh", "leftupleg"]);
+  const rightLeg = findBone(root, ["mixamorigrightupleg", "rightthigh", "rightupleg"]);
+  const leftFoot = findBone(root, ["mixamorigleftfoot", "leftfoot"]);
+  const rightFoot = findBone(root, ["mixamorigrightfoot", "rightfoot"]);
+
+  if (spine) {
+    const jacket = wardrobeMesh(
+      new THREE.CylinderGeometry(scaled(killer ? 8.5 : 7.8), scaled(killer ? 9.8 : 8.8), scaled(killer ? 25 : 21), 10, 1, false),
+      fabric, [0, scaled(7), 0]
+    );
+    spine.add(jacket); attached.push(jacket);
+
+    const frontPanel = wardrobeMesh(
+      new THREE.BoxGeometry(scaled(8.5), scaled(15), scaled(1.1)),
+      secondary, [0, scaled(7), scaled(-7.1)]
+    );
+    spine.add(frontPanel); attached.push(frontPanel);
+
+    const trimLine = wardrobeMesh(
+      new THREE.BoxGeometry(scaled(1.1), scaled(17), scaled(1.35)),
+      trim, [0, scaled(7), scaled(-7.9)]
+    );
+    spine.add(trimLine); attached.push(trimLine);
+
+    if (killer) {
+      const collar = wardrobeMesh(
+        new THREE.BoxGeometry(scaled(17), scaled(5), scaled(5)),
+        secondary, [0, scaled(17), scaled(-1)]
+      );
+      spine.add(collar); attached.push(collar);
+      for (const side of [-1, 1]) {
+        const strap = wardrobeMesh(
+          new THREE.BoxGeometry(scaled(2.1), scaled(18), scaled(1.4)),
+          trim, [scaled(side * 5.3), scaled(7), scaled(-7.8)],
+          [0, 0, side * -0.12]
+        );
+        spine.add(strap); attached.push(strap);
+      }
+    } else {
+      const pocket = wardrobeMesh(
+        new THREE.BoxGeometry(scaled(5.5), scaled(5), scaled(2.2)),
+        secondary, [scaled(-4.6), scaled(4), scaled(-8)]
+      );
+      spine.add(pocket); attached.push(pocket);
+    }
+  }
+
+  if (hips) {
+    const belt = wardrobeMesh(
+      new THREE.TorusGeometry(scaled(8.7), scaled(1.05), 6, 18),
+      trim, [0, 0, 0], [Math.PI / 2, 0, 0]
+    );
+    hips.add(belt); attached.push(belt);
+    for (const side of [-1, 1]) {
+      const pouch = wardrobeMesh(
+        new THREE.BoxGeometry(scaled(4.2), scaled(5.2), scaled(3.2)),
+        secondary, [scaled(side * 7), scaled(-1.8), scaled(-1)]
+      );
+      hips.add(pouch); attached.push(pouch);
+    }
+  }
+
+  for (const [bone, side] of [[leftArm, -1], [rightArm, 1]]) {
+    if (!bone) continue;
+    const pad = wardrobeMesh(
+      new THREE.SphereGeometry(scaled(killer ? 5.3 : 4.2), 10, 8),
+      secondary, [0, scaled(-1), 0]
+    );
+    pad.scale.set(1.05, 0.7, 1.05);
+    bone.add(pad); attached.push(pad);
+    if (killer) {
+      const plate = wardrobeMesh(
+        new THREE.BoxGeometry(scaled(5.8), scaled(2.2), scaled(5.8)),
+        trim, [0, scaled(-2), scaled(-1)]
+      );
+      bone.add(plate); attached.push(plate);
+    }
+  }
+
+  for (const bone of [leftForearm, rightForearm]) {
+    if (!bone) continue;
+    const cuff = wardrobeMesh(
+      new THREE.CylinderGeometry(scaled(3.8), scaled(3.8), scaled(3.4), 8),
+      secondary, [0, scaled(-2), 0]
+    );
+    bone.add(cuff); attached.push(cuff);
+  }
+
+  for (const bone of [leftLeg, rightLeg]) {
+    if (!bone) continue;
+    const knee = wardrobeMesh(
+      new THREE.BoxGeometry(scaled(7.2), scaled(5.5), scaled(3.2)),
+      killer ? secondary : trim, [0, scaled(-8), scaled(-1)]
+    );
+    bone.add(knee); attached.push(knee);
+  }
+
+  for (const bone of [leftFoot, rightFoot]) {
+    if (!bone) continue;
+    const boot = wardrobeMesh(
+      new THREE.BoxGeometry(scaled(6.5), scaled(4.5), scaled(10)),
+      rubber, [0, scaled(-1.5), scaled(-2.5)]
+    );
+    bone.add(boot); attached.push(boot);
+    const sole = wardrobeMesh(
+      new THREE.BoxGeometry(scaled(6.8), scaled(1.1), scaled(10.2)),
+      trim, [0, scaled(-3.8), scaled(-2.5)]
+    );
+    bone.add(sole); attached.push(sole);
+  }
+
+  // If a source rig uses unfamiliar bone names, avoid placing detached props
+  // in world space. The stock model remains fully usable without the overlays.
+  return { count: attached.length, materials: [fabric, secondary, trim, rubber] };
+}
+
 export function loadCharacterAsset(url, parent, role = "survivor") {
   return new Promise((resolve, reject) => {
     loader.load(url, (gltf) => {
@@ -42,6 +216,7 @@ export function loadCharacterAsset(url, parent, role = "survivor") {
       const scale = TARGET_HEIGHT / height;
       root.scale.setScalar(scale);
       root.position.y = -bounds.min.y * scale;
+      const wardrobe = addOriginalWardrobe(root, role, scale);
       parent.add(root);
 
       const mixer = new THREE.AnimationMixer(root);
@@ -57,7 +232,7 @@ export function loadCharacterAsset(url, parent, role = "survivor") {
           actions.set(state, action);
         }
       }
-      return resolve({ root, mixer, actions, current: null, lastState: "" });
+      return resolve({ root, mixer, actions, current: null, lastState: "", wardrobe });
     }, undefined, reject);
   });
 }
