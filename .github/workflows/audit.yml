@@ -10,6 +10,14 @@ on:
         required: false
         type: boolean
         default: false
+      recording_mode:
+        description: "Capture efficiency or maximum quality"
+        required: false
+        type: choice
+        options:
+          - efficient
+          - quality
+        default: efficient
 
 permissions:
   contents: read
@@ -33,9 +41,12 @@ jobs:
           node-version: 20
       - name: Install dependencies
         run: npm install
-      - name: Install Chromium for requested gameplay capture
+      - name: Install Chromium and FFmpeg for requested gameplay capture
         if: github.event_name == 'workflow_dispatch' && inputs.record_gameplay == true
-        run: npx playwright install --with-deps chromium
+        run: |
+          npx playwright install --with-deps chromium
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
       - name: Check patch formatting
         run: git diff --check "${{ github.event.before }}" "${{ github.sha }}" || git diff --check
       - name: Run perk and AI regression tests
@@ -50,7 +61,9 @@ jobs:
         run: npm run test:loops
       - name: Record five actual gameplay matches as WebM
         if: github.event_name == 'workflow_dispatch' && inputs.record_gameplay == true
-        run: node scripts/record-gameplay.mjs
+        env:
+          NIGHTFALL_RECORDING_MODE: ${{ inputs.recording_mode || 'efficient' }}
+        run: node scripts/record-gameplay.mjs --mode=${{ inputs.recording_mode || 'efficient' }}
       - name: Upload downloadable match metrics and requested videos
         if: always()
         uses: actions/upload-artifact@v4
@@ -62,6 +75,6 @@ jobs:
             reports/loop-lab.md
             reports/nightfall-match-*.*
             reports/replays/*.json
-            reports/gameplay/*.webm
+            reports/gameplay/*.mp4
           if-no-files-found: warn
           retention-days: 30
