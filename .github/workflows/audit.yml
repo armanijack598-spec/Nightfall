@@ -40,6 +40,8 @@ jobs:
         run: git diff --check "${{ github.event.before }}" "${{ github.sha }}" || git diff --check
       - name: Run perk and AI regression tests
         run: npm test
+      - name: Verify headless RL training bridge
+        run: npm run test:rl
       - name: Build production website
         run: npm run build
       - name: Run five-match simulation audit
