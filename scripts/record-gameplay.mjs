@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 const MATCHES = 5;
 const WIDTH = 960;
 const HEIGHT = 540;
-const MAX_RECORDING_MS = 180_000;
+const MAX_RECORDING_MS = 300_000;
 const BASE_URL = "http://127.0.0.1:4173/";
 const outputDir = "reports/gameplay";
 await rm(outputDir, { recursive: true, force: true });
@@ -22,8 +22,13 @@ function constructOpcode(op, fields) {
   const payload = Buffer.from(JSON.stringify({ v: 7, op, ...fields })).toString("base64url");
   return "NF7." + payload + "." + checksum(payload);
 }
-const constructChronoEnvelope = ({ rate = 6, frameCap = 180000 } = {}) =>
-  constructOpcode("RATE", { q: Math.max(1, Math.min(10, rate)), f: Math.max(30000, Math.min(180000, frameCap)) });
+const constructPaceEnvelope = ({ factor = 2.5 } = {}) => constructOpcode("PACE", { q: Math.max(0.5, Math.min(4, factor)) });
+const constructGeneratorEnvelope = ({ repair = 1.8 } = {}) => constructOpcode("GEN", { q: Math.max(0.25, Math.min(5, repair)) });
+const constructGateEnvelope = ({ open = 1.5 } = {}) => constructOpcode("GATE", { q: Math.max(0.25, Math.min(5, open)) });
+const constructHatchEnvelope = ({ interact = 1.5 } = {}) => constructOpcode("HATCH", { q: Math.max(0.25, Math.min(5, interact)) });
+const constructRechargeEnvelope = ({ recharge = 1.8 } = {}) => constructOpcode("RECHARGE", { q: Math.max(0.25, Math.min(5, recharge)) });
+const constructCooldownEnvelope = ({ cooldown = 1.8 } = {}) => constructOpcode("COOLDOWN", { q: Math.max(0.25, Math.min(5, cooldown)) });
+const constructPerkEnvelope = ({ strength = 1.25 } = {}) => constructOpcode("PERK", { q: Math.max(0, Math.min(4, strength)) });
 const constructResolutionEnvelope = ({ simulatedSeconds = 210, policy = "honest_terminal" } = {}) =>
   constructOpcode("GUARD", { t: Math.max(60, Math.min(360, simulatedSeconds)), p: policy });
 const constructProtectionEnvelope = ({ enabled = false } = {}) =>
@@ -82,24 +87,14 @@ try {
           try { packet = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(parts[1].replace(/-/g,"+").replace(/_/g,"/")), c => c.charCodeAt(0)))); } catch { append("REJECT // payload decode"); return false; }
           const game = window.__NIGHTFALL_GAME__;
           if (!game || packet.v !== 7) { append("REJECT // no CI simulation context"); return false; }
-          if (packet.op === "RATE") {
-            game.config.simulationSpeed = Math.max(1, Math.min(10, Number(packet.q) || 1));
-            window.__NIGHTFALL_RECORDER_WALL_CAP__ = Math.max(30000, Math.min(180000, Number(packet.f) || 180000));
-            append("ACK 0x21 // temporal multiplier armed: " + game.config.simulationSpeed + "x");
-          } else if (packet.op === "GUARD") {
+          if (packet.op === "GUARD") {
             window.__NIGHTFALL_RECORDER_GUARD__ = { simulatedSeconds: Math.max(60, Math.min(360, Number(packet.t) || 210)), policy: packet.p === "honest_terminal" ? packet.p : "honest_terminal" };
-            append("ACK 0x44 // unresolved-match guard armed");
-          } else if (packet.op === "WARD") {
-            if (packet.e) {
-              game.cheats.godMode = true;
-              game.recorderInvincibilityActive = true;
-              game.recorderInvincibilityStatus = game.playerSurvivor?.status || "healthy";
-            } else if (game.recorderInvincibilityActive) {
-              game.cheats.godMode = false;
-              game.recorderInvincibilityActive = false;
-            }
-            append("ACK 0x08 // recorder protection " + (packet.e ? "enabled" : "disabled"));
-          } else { append("REJECT // opcode not allow-listed"); return false; }
+            append("ACK 0x44 // recorder watchdog armed");
+            return true;
+          }
+          const result = game.applyRecorderCommand?.(packet);
+          if (!result?.ok) { append("REJECT // " + (result?.reason || "actor scope validation failed")); return false; }
+          append("ACK // " + result.channel.toUpperCase() + " actor-local tuning: " + result.value);
           return true;
         }};
         input.addEventListener("keydown", async event => {
@@ -112,9 +107,19 @@ try {
       });
 
       const commands = [
-        constructChronoEnvelope({ rate: 6, frameCap: MAX_RECORDING_MS }),
+        constructPaceEnvelope({ factor: 2.5 }),
+        constructPerkEnvelope({ strength: 1.25 }),
+        ...(index <= 2 ? [
+          constructGeneratorEnvelope({ repair: 1.8 }),
+          constructGateEnvelope({ open: 1.5 }),
+          constructHatchEnvelope({ interact: 1.5 }),
+          constructCooldownEnvelope({ cooldown: 1.4 }),
+        ] : [
+          constructRechargeEnvelope({ recharge: 1.8 }),
+          constructCooldownEnvelope({ cooldown: 1.8 }),
+        ]),
         constructResolutionEnvelope({ simulatedSeconds: 210, policy: "honest_terminal" }),
-        constructProtectionEnvelope({ enabled: index === 1 }),
+        ...(index === 1 ? [constructProtectionEnvelope({ enabled: true })] : []),
       ];
       for (const command of commands) {
         await page.locator("#nf-rec-input").click();
@@ -123,6 +128,7 @@ try {
         await delay(180);
       }
 
+      await page.waitForFunction(() => window.__NIGHTFALL_AUDIO_STREAM__?.getAudioTracks?.().length > 0, null, { timeout: 10000 });
       // Record the actual canvas plus the AudioEngine's synthesized stereo mix.
       await page.evaluate(() => {
         const canvas = document.querySelector("canvas");
@@ -131,7 +137,7 @@ try {
         const tracks = [...canvas.captureStream(30).getVideoTracks(), ...(audioStream?.getAudioTracks?.() || [])];
         if (!tracks.some(track => track.kind === "audio")) throw new Error("Audio capture track was not initialized.");
         const stream = new MediaStream(tracks);
-        const preferred = "video/webm;codecs=vp9,opus";
+        const preferred = "video/webm;codecs=vp8,opus";
         const mimeType = MediaRecorder.isTypeSupported(preferred) ? preferred : "video/webm";
         const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 2200000, audioBitsPerSecond: 128000 });
         const chunks = [];
