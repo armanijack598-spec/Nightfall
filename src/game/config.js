@@ -1,7 +1,7 @@
 // NIGHTFALL: THE LAST CIRCUIT — core configuration
 export const TILE = 32;
-export const MAP_W = 56;
-export const MAP_H = 42;
+export const MAP_W = 112;
+export const MAP_H = 84;
 export const WORLD_W = MAP_W * TILE;
 export const WORLD_H = MAP_H * TILE;
 
