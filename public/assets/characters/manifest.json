@@ -1,0 +1,27 @@
+{
+  "survivor": "/assets/characters/survivor.glb",
+  "killer": "/assets/characters/killer.glb",
+  "facing": "-Z",
+  "targetHeightWorldUnits": 52,
+  "clipAliases": {
+    "idle": ["idle", "breath"],
+    "walk": ["walk", "jog"],
+    "run": ["run", "sprint"],
+    "attack": ["attack", "swing"],
+    "stun": ["stun", "stagger"],
+    "downed": ["downed", "crawl"],
+    "carried": ["carried", "carry"],
+    "hooked": ["hooked", "hook_idle"],
+    "repair": ["repair", "work", "generator"],
+    "heal": ["heal", "healing"],
+    "rescue": ["rescue", "unhook"],
+    "vault": ["vault", "window"],
+    "locker": ["locker", "hide"],
+    "pickup": ["pickup", "pick_up"],
+    "hook_action": ["hook_action", "hang"],
+    "kick": ["kick", "generator_kick"],
+    "break": ["break", "pallet_break"],
+    "search": ["search", "locker_search"],
+    "trap": ["trap", "place_trap"]
+  }
+}
