@@ -72,6 +72,26 @@ export class Renderer3D {
     this.cameraPosition = this.camera.position.clone();
     this.raycaster = new THREE.Raycaster();
     this.camera.up.set(0, 1, 0);
+    // Simple first-person forearms keep the Killer's action poses visible from the
+    // gameplay camera without relying on a hidden full-body mesh.
+    this.viewArms = new THREE.Group();
+    this.viewArmPivots = [];
+    const sleeveMaterial = mat("#343b4b", 0.82);
+    const handMaterial = mat("#b9a995", 0.9);
+    for (const side of [-1, 1]) {
+      const pivot = new THREE.Group();
+      pivot.position.set(side * 0.28, -0.22, -0.72);
+      const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.34, 4, 8), sleeveMaterial);
+      forearm.rotation.x = -0.18;
+      forearm.position.y = -0.02;
+      pivot.add(forearm);
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), handMaterial);
+      hand.position.set(0, 0.13, -0.015);
+      pivot.add(hand);
+      this.viewArms.add(pivot);
+      this.viewArmPivots.push(pivot);
+    }
+    this.camera.add(this.viewArms);
     this.webgl = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance", preserveDrawingBuffer: true });
     this.webgl.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
     this.webgl.shadowMap.enabled = false;
@@ -256,6 +276,11 @@ export class Renderer3D {
     this.cameraTarget.lerp(target, firstPerson ? 0.5 : 0.28);
     this.camera.position.copy(this.cameraPosition);
     this.camera.lookAt(this.cameraTarget);
+    const killerAttackActive = game.killer?.attack?.phase === "windup" || game.killer?.attack?.phase === "recover" || game.killer?.status === "attacking";
+    const killerAttackPulse = killerAttackActive ? Math.sin((gameTime || 0) * 17) : 0;
+    this.viewArms.visible = firstPerson;
+    this.viewArmPivots[0].rotation.set(killerAttackActive ? -0.9 + killerAttackPulse * 0.5 : 0.05, 0, killerAttackActive ? -0.28 : -0.08);
+    this.viewArmPivots[1].rotation.set(killerAttackActive ? -0.25 - killerAttackPulse * 0.72 : 0.12, 0, killerAttackActive ? 0.28 : 0.08);
     this.camera.updateMatrixWorld();
 
     for (const entity of [...(game.survivors || []), game.killer].filter(Boolean)) {
@@ -305,11 +330,12 @@ export class Renderer3D {
         const removing = !!entity.removingImplant;
         const attacking = entity.attack?.phase === "windup" || entity.attack?.phase === "recover" || entity.status === "attacking";
         const attackPulse = attacking ? Math.sin((gameTime || 0) * 17) : 0;
-        const working = repairing || healing || rescuing || reviving || openingGate || removing;
+        const killerInteracting = entity.kind === "killer" && ["kick_gen", "break_pallet", "close_hatch", "open_locker", "place_trap", "pick_up", "hook"].includes(killerAction);
+        const working = repairing || healing || rescuing || reviving || openingGate || removing || killerInteracting;
         const stunned = entity.status === "stunned";
         parts.legs[0].rotation.x = down || carried ? 0 : swing;
         parts.legs[1].rotation.x = down || carried ? 0 : -swing;
-        const armPose = repairing ? -0.92 : healing ? -1.18 : rescuing ? -1.48 : reviving ? -1.25 : openingGate ? -1.05 : removing ? -1.35 : 0;
+        const armPose = repairing ? -0.92 : healing ? -1.18 : rescuing ? -1.48 : reviving ? -1.25 : openingGate ? -1.05 : removing ? -1.35 : killerAction === "open_locker" ? -1.42 : killerAction === "place_trap" ? -1.55 : killerAction === "pick_up" || killerAction === "hook" ? -1.38 : killerAction === "kick_gen" || killerAction === "break_pallet" ? -1.12 : 0;
         parts.arms[0].rotation.x = hooked ? -2.2 : carried ? -0.25 : attacking ? -1.35 + attackPulse * 0.62 : stunned ? -0.3 : working ? armPose + Math.sin(phase * 1.8) * 0.12 : -swing * 0.72;
         parts.arms[1].rotation.x = hooked ? -2.2 : carried ? 0.35 : attacking ? -0.45 - attackPulse * 0.75 : stunned ? 0.3 : working ? armPose - 0.16 + Math.sin(phase * 1.8 + 1.2) * 0.12 : swing * 0.72;
         parts.arms[0].rotation.z = hooked ? -0.42 : attacking ? -0.38 : working ? -0.18 : 0;
