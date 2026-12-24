@@ -162,6 +162,6 @@ export class Input {
     }
     const yaw = this.cameraYaw || 0;
     const cos = Math.cos(yaw), sin = Math.sin(yaw);
-    return { x: x * cos - y * sin, y: x * sin + y * cos };
+    return { x: -x * sin - y * cos, y: x * cos - y * sin };
   }
 }
