@@ -603,8 +603,9 @@ function moveToward(game, k, tx, ty, speed, dt, direct) {
   }
   const targetCellX = Math.floor(tx / TILE), targetCellY = Math.floor(ty / TILE);
   ai.directRouteTimer = (ai.directRouteTimer || 0) - dt;
-  if (ai.directRouteTimer <= 0 || ai.directRouteCellX !== targetCellX || ai.directRouteCellY !== targetCellY) {
+  if (ai.directRouteTimer <= 0 || ai.directRouteOpts !== opts || ai.directRouteCellX !== targetCellX || ai.directRouteCellY !== targetCellY) {
     ai.directRouteClear = pathClear(game.map, k.x, k.y, tx, ty, opts);
+    ai.directRouteOpts = opts;
     ai.directRouteTimer = 0.12;
     ai.directRouteCellX = targetCellX; ai.directRouteCellY = targetCellY;
   }

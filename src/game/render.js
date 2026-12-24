@@ -108,6 +108,40 @@ export class Renderer {
       }
     }
 
+    // Authored, non-colliding scenery is baked into the static map canvas.
+    const industrial = game.layout.mapId === "nightfall-broken-circuit";
+    const cemetery = game.layout.mapId === "nightfall-hollow-grounds";
+    for (const item of game.layout.decorations || []) {
+      const x = (item.x + 0.5) * TILE, y = (item.y + 0.5) * TILE;
+      g.save(); g.translate(x, y);
+      g.fillStyle = "rgba(0,0,0,0.28)"; g.beginPath(); g.ellipse(2, 8, 15, 6, 0, 0, Math.PI * 2); g.fill();
+      if (item.type === "tree") {
+        g.fillStyle = "#352f27"; g.fillRect(-3, -2, 6, 17);
+        g.fillStyle = "#183a31"; g.beginPath(); g.ellipse(0, -7, 17, 13, -0.2, 0, Math.PI * 2); g.fill();
+        g.fillStyle = "rgba(115,145,91,0.22)"; g.beginPath(); g.ellipse(-5, -11, 8, 5, -0.3, 0, Math.PI * 2); g.fill();
+      } else if (item.type === "grave") {
+        g.fillStyle = "#374151"; g.fillRect(-8, -9, 16, 18); g.fillStyle = "#64748b"; g.fillRect(-7, -8, 14, 3);
+        g.fillStyle = "#1f2937"; g.fillRect(-1, -5, 2, 9); g.fillRect(-4, -2, 8, 2);
+      } else if (item.type === "barrel") {
+        g.fillStyle = "#374151"; g.fillRect(-7, -10, 14, 19); g.fillStyle = "#64748b"; g.fillRect(-7, -8, 14, 3); g.fillRect(-7, 4, 14, 3);
+      } else if (item.type === "cable") {
+        g.strokeStyle = "#111827"; g.lineWidth = 3; g.beginPath(); g.moveTo(-16, -3); g.bezierCurveTo(-7, -13, 7, 12, 16, 1); g.stroke();
+        g.strokeStyle = "rgba(148,163,184,0.25)"; g.lineWidth = 1; g.stroke();
+      } else if (item.type === "debris") {
+        g.fillStyle = "#475569"; g.beginPath(); g.moveTo(-12, 5); g.lineTo(-6, -7); g.lineTo(1, -3); g.lineTo(10, -9); g.lineTo(13, 7); g.closePath(); g.fill();
+        g.strokeStyle = "rgba(203,213,225,0.2)"; g.stroke();
+      } else if (item.type === "stone") {
+        g.fillStyle = cemetery ? "#475569" : "#465047"; g.beginPath(); g.ellipse(0, 1, 12, 8, -0.25, 0, Math.PI * 2); g.fill();
+        g.fillStyle = "rgba(226,232,240,0.16)"; g.beginPath(); g.ellipse(-3, -2, 5, 2, -0.2, 0, Math.PI * 2); g.fill();
+      } else if (item.type === "shrub" || item.type === "weed") {
+        g.strokeStyle = cemetery ? "#4b5563" : "#29483b"; g.lineWidth = 2;
+        for (let n = 0; n < 5; n++) { g.beginPath(); g.moveTo(0, 7); g.lineTo((n - 2) * 4, -3 - (n % 2) * 4); g.stroke(); }
+        if (item.type === "shrub") { g.fillStyle = "#1f3b32"; g.beginPath(); g.ellipse(0, 0, 10, 6, 0, 0, Math.PI * 2); g.fill(); }
+      }
+      if (industrial) g.globalAlpha = 0.86;
+      g.restore();
+    }
+
     // wall shadows on floor
     for (let ty = 0; ty < MAP_H; ty++) {
       for (let tx = 0; tx < MAP_W; tx++) {

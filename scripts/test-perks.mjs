@@ -79,6 +79,8 @@ assert.match(killerAI, /target\.inLockerSince \|\| time\) >= 5/, "Killer AI must
 assert.match(authoredMaps, /"long_wall"[\s\S]*?"jungle_gym"/, "Handcrafted maps must define varied chase-loop families");
 assert.match(authoredMaps, /function validPallet/, "Pallet placement must validate two-wall support geometry");
 assert.match(authoredMaps, /function validWindow/, "Window placement must validate a single supported wall opening");
+assert.match(authoredMaps, /decorations:\(base\.decorations\|\|\[\]\)/, "Handcrafted maps must carry fixed scenery anchors");
+assert.match(render, /Authored, non-colliding scenery/, "Map scenery must remain visual-only and not alter collision geometry");
 assert.match(gameApp, /mode: "survivor", killerType: "trapper", simulationBalance: "survivor_favored"[\s\S]{0,300}mode: "survivor", killerType: "stalker", simulationBalance: "killer_favored"[\s\S]{0,200}mode: "killer", killerType: "stalker"[\s\S]{0,100}mode: "killer", killerType: "trapper"[\s\S]{0,100}mode: "killer", killerType: "infector"/, "Recorder plan must include a survivor win/loss attempt followed by each Killer once");
 assert.match(recorder, /expectedOutcomes = \{ 1: "escaped", 2: "sacrificed" \}/, "Recorder must retry until it has both a survivor win and loss");
 assert.ok(game.includes("isSurvivorInvincible(s)") && game.includes("!!this.cheats?.godMode || !!this.recorderInvincibilityActive"), "Recorder and god mode must share a central invincibility rule");

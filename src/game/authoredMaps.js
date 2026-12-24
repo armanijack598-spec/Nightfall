@@ -30,22 +30,25 @@ const MAPS=[
  [[38,27,"h"],[69,27,"h"],[101,27,"h"],[38,66,"h"],[69,66,"h"],[101,66,"h"]],
  [{x:8,y:8},{x:11,y:8},{x:8,y:11},{x:11,y:11}],
  {stalker:{x:103,y:75},trapper:{x:101,y:72},infector:{x:104,y:69}},39,
- [[49,31,14,1],[49,31,1,9],[62,31,1,9],[49,39,5,1],[57,39,6,1],[53,35,1,2],[58,34,1,3]]),
+ [[50,31,12,1],[50,31,1,9],[61,31,1,9],[50,39,4,1],[56,39,5,1],[54,35,1,2],[58,34,1,3]]),
  define("nightfall-broken-circuit","The Broken Circuit","Derelict power station","Long industrial lanes feed into a damaged transformer hall and offset side routes.",
  [[15,13,"L"],[45,13,"long_wall"],[76,13,"jungle_gym"],[15,48,"U"],[46,48,"L"],[78,47,"long_wall"],[31,30,"jungle_gym"],[64,31,"U"]],
  [[28,24,"v"],[58,24,"v"],[91,24,"v"],[28,63,"v"],[59,63,"v"],[92,63,"v"],[39,44,"h"],[74,44,"h"]],
  [[36,27,"h"],[68,27,"h"],[101,27,"h"],[36,67,"h"],[69,67,"h"],[101,67,"h"]],
  [{x:9,y:72},{x:12,y:72},{x:9,y:75},{x:12,y:75}],
  {stalker:{x:103,y:9},trapper:{x:100,y:12},infector:{x:104,y:15}},41,
- [[43,29,22,1],[43,29,1,12],[64,29,1,12],[43,40,8,1],[56,40,9,1],[50,33,1,3],[58,34,1,3],[8,27,12,1],[92,27,12,1]]),
+ [[45,29,18,1],[45,29,1,12],[62,29,1,12],[45,40,7,1],[56,40,7,1],[51,33,1,3],[58,34,1,3],[8,27,12,1],[92,27,12,1]]),
  define("nightfall-hollow-grounds","The Hollow Grounds","Overgrown cemetery","An open central hollow is ringed by mausoleums, grave rows, and broken stone lanes.",
  [[16,14,"U"],[47,14,"jungle_gym"],[78,14,"L"],[16,49,"long_wall"],[47,49,"U"],[78,48,"jungle_gym"],[31,31,"L"],[64,31,"long_wall"]],
  [[29,25,"v"],[60,25,"v"],[92,25,"v"],[29,64,"v"],[60,64,"v"],[92,64,"v"],[40,44,"h"],[75,44,"h"]],
  [[37,27,"h"],[70,27,"h"],[101,27,"h"],[37,68,"h"],[70,68,"h"],[101,68,"h"]],
  [{x:9,y:8},{x:12,y:8},{x:9,y:11},{x:12,y:11}],
  {stalker:{x:102,y:75},trapper:{x:99,y:72},infector:{x:104,y:69}},40,
- [[47,31,18,1],[47,31,1,10],[64,31,1,10],[47,40,7,1],[59,40,6,1],[53,35,1,2],[59,34,1,3],[8,29,8,1],[96,29,8,1],[8,57,8,1],[96,57,8,1]])
+ [[48,31,16,1],[48,31,1,10],[63,31,1,10],[48,40,6,1],[58,40,5,1],[54,35,1,2],[59,34,1,3],[8,29,8,1],[96,29,8,1],[8,57,8,1],[96,57,8,1]])
 ];
+MAPS[0].decorations = [{x:22,y:10,type:"tree"},{x:40,y:9,type:"shrub"},{x:70,y:10,type:"tree"},{x:92,y:12,type:"tree"},{x:11,y:31,type:"shrub"},{x:101,y:34,type:"tree"},{x:24,y:43,type:"stone"},{x:88,y:43,type:"shrub"},{x:15,y:68,type:"tree"},{x:42,y:73,type:"stone"},{x:70,y:75,type:"tree"},{x:95,y:68,type:"shrub"},{x:35,y:20,type:"weed"},{x:76,y:22,type:"weed"},{x:34,y:57,type:"stone"},{x:85,y:57,type:"weed"}];
+MAPS[1].decorations = [{x:22,y:10,type:"barrel"},{x:37,y:9,type:"debris"},{x:69,y:10,type:"barrel"},{x:91,y:12,type:"debris"},{x:10,y:30,type:"cable"},{x:101,y:34,type:"debris"},{x:25,y:44,type:"barrel"},{x:88,y:44,type:"cable"},{x:16,y:66,type:"debris"},{x:40,y:73,type:"barrel"},{x:71,y:75,type:"debris"},{x:95,y:67,type:"cable"},{x:35,y:21,type:"debris"},{x:76,y:22,type:"barrel"},{x:34,y:57,type:"cable"},{x:85,y:57,type:"debris"}];
+MAPS[2].decorations = [{x:22,y:10,type:"grave"},{x:40,y:9,type:"weed"},{x:70,y:10,type:"grave"},{x:92,y:12,type:"grave"},{x:11,y:31,type:"weed"},{x:101,y:34,type:"grave"},{x:24,y:43,type:"stone"},{x:88,y:43,type:"grave"},{x:15,y:68,type:"grave"},{x:42,y:73,type:"stone"},{x:70,y:75,type:"grave"},{x:95,y:68,type:"weed"},{x:35,y:20,type:"weed"},{x:76,y:22,type:"grave"},{x:34,y:57,type:"stone"},{x:85,y:57,type:"weed"}];
 function rngFor(seed){let s=seed>>>0;return()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296);}
 function shuffle(a,rng){const out=[...a];for(let i=out.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[out[i],out[j]]=[out[j],out[i]];}return out;}
 function far(p,others,gap){return others.every(q=>dist(p,q)>=gap);}
@@ -65,7 +68,7 @@ const coverage=points=>new Set(points.map(sector)).size;
 export function getAuthoredMapCatalog(){return MAPS.map(({id,name,theme,description})=>({id,name,theme,description,authored:true}));}
 export function createArenaLayout(){
  const base=MAPS[Math.floor(Math.random()*MAPS.length)],seed=(Math.random()*0xffffffff)>>>0,rng=rngFor(seed);
- const layout={...MAP_DEF,mapId:base.id,mapName:base.name,mapTheme:base.theme,mapDescription:base.description,wallRects:base.walls.map(p=>({...p})),gaps:[],windows:[],crates:[],loopTiles:base.loops.map(p=>({...p})),pallets:[],generators:[],hooks:[],lockers:[],removalStations:[],survivorSpawns:base.survivorSpawns.map(p=>({...p})),killerSpawns:Object.fromEntries(Object.entries(base.killerSpawns).map(([k,p])=>[k,{...p}])),gateSpawnSockets:{left:[...base.gateSpawnSockets.left],right:[...base.gateSpawnSockets.right]},
+ const layout={...MAP_DEF,mapId:base.id,mapName:base.name,mapTheme:base.theme,mapDescription:base.description,decorations:(base.decorations||[]).map(p=>({...p})),wallRects:base.walls.map(p=>({...p})),gaps:[],windows:[],crates:[],loopTiles:base.loops.map(p=>({...p})),pallets:[],generators:[],hooks:[],lockers:[],removalStations:[],survivorSpawns:base.survivorSpawns.map(p=>({...p})),killerSpawns:Object.fromEntries(Object.entries(base.killerSpawns).map(([k,p])=>[k,{...p}])),gateSpawnSockets:{left:[...base.gateSpawnSockets.left],right:[...base.gateSpawnSockets.right]},
    gates:base.gates.map(g=>({...g,y:base.gateSpawnSockets[g.side][Math.floor(rng()*base.gateSpawnSockets[g.side].length)]})),mapSeed:seed};
  const structural=buildMap({...layout,gates:[],windows:[]}),reachable=getSpawnReachableTiles(structural,layout),floor=[];
  for(let y=2;y<MAP_H-2;y++)for(let x=2;x<MAP_W-2;x++)if(reachable.has(id(x,y))&&clear(structural,x,y))floor.push({x,y});
