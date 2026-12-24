@@ -52,6 +52,7 @@ export function updateSurvivorAI(game, s, dt) {
   }
 
   // ---- perception: only what this survivor can see/hear, plus team callouts ----
+  if(game.hatch?.open&&dist(s.x,s.y,game.hatch.x,game.hatch.y)<190&&hasLOS(game.map,s.x,s.y,game.hatch.x,game.hatch.y))ai.knownHatch={x:game.hatch.x,y:game.hatch.y,t:game.time};
   const killer = game.killer;
   if (killer) {
     const d = dist(s.x, s.y, killer.x, killer.y);
@@ -119,16 +120,15 @@ function decide(game, s) {
   if (s.metaBuildType === "rescue") { p.rescuePriority *= 1.6; p.healPriority *= 1.15; p.repairWeight *= 0.8; }
 
   if (s.status === "downed") {
-    if (game.hatch?.open && game.survivors.filter((sv) => sv.status !== "escaped" && sv.status !== "sacrificed").length === 1) {
+    if (game.hatch?.open && ai.knownHatch && game.survivors.filter((sv) => sv.status !== "escaped" && sv.status !== "sacrificed").length === 1) {
       ai.action = "escape_hatch";
       return;
     }
     ai.action = "recover";
     return;
   }
-  if (game.hatch?.open && game.survivors.filter((sv) => sv.status !== "escaped" && sv.status !== "sacrificed").length === 1) {
-    ai.action = "escape_hatch"; ai.target = { type: "hatch" }; return;
-  }
+  if(game.hatch?.open&&ai.knownHatch&&game.survivors.filter(sv=>sv.status!=="escaped"&&sv.status!=="sacrificed").length===1){ai.action="escape_hatch";ai.target={type:"hatch"};return;}
+  if(game.hatch?.open&&!ai.knownHatch&&game.survivors.filter(sv=>sv.status!=="escaped"&&sv.status!=="sacrificed").length===1){ai.action="search_hatch";return;}
   if (s.status !== "healthy" && s.status !== "injured") {
     ai.action = "idle";
     return;
@@ -206,7 +206,7 @@ function decide(game, s) {
   }
 
   // ---- Rescue hooked allies ----
-  const hooked = game.survivors.filter((o) => o.id !== s.id && o.status === "hooked");
+  const hooked = game.survivors.filter(o=>o.id!==s.id&&o.status==="hooked"&&!(game.gensDone>=5&&ai.endgameRole==="savior"&&ai.endgameRescue===false));
   if (hooked.length > 0) {
     hooked.sort((a, b) => a.hookTimer - b.hookTimer);
     for (const h of hooked) {
@@ -491,16 +491,19 @@ function execute(game, s, dt) {
     case "escape_hatch":
       executeEscapeHatch(game, s, dt, opts);
       break;
+    case "search_hatch":
+      if(!ai.hatchSearchPoint||time>=(ai.hatchSearchRefreshAt||0)||dist(s.x,s.y,ai.hatchSearchPoint.x,ai.hatchSearchPoint.y)<35){ai.hatchSearchPoint=randomFloorNear(game.map,s.x/32,s.y/32,12,opts);ai.hatchSearchRefreshAt=time+4+Math.random()*2;}
+      navigate(game,s,ai.hatchSearchPoint.x,ai.hatchSearchPoint.y,SURVIVOR_BASE.runSpeed,dt,opts);break;
     default:
       s.vx = 0;
       s.vy = 0;
   }
 }
 
-function executeEscapeHatch(game, s, dt, opts) {
-  if (!game.hatch?.open) return;
-  if (dist(s.x, s.y, game.hatch.x, game.hatch.y) < 46) { s.hatchInteracting = true; s.vx = 0; s.vy = 0; }
-  else navigate(game, s, game.hatch.x, game.hatch.y, SURVIVOR_BASE.runSpeed, dt, opts);
+function executeEscapeHatch(game,s,dt,opts){
+  if(!game.hatch?.open||!s.ai.knownHatch)return;
+  if(dist(s.x,s.y,s.ai.knownHatch.x,s.ai.knownHatch.y)<46){s.hatchInteracting=true;s.vx=0;s.vy=0;}
+  else navigate(game,s,s.ai.knownHatch.x,s.ai.knownHatch.y,SURVIVOR_BASE.runSpeed,dt,opts);
 }
 
 function executeRemoveImplant(game, s, dt, opts) {
