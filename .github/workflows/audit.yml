@@ -1,9 +1,15 @@
-name: Nightfall build, 5-match simulation audit, and 5 gameplay recordings
+name: Nightfall build and simulation audit (optional gameplay recording)
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      record_gameplay:
+        description: "Record gameplay videos for this manual run"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -27,7 +33,8 @@ jobs:
           node-version: 20
       - name: Install dependencies
         run: npm install
-      - name: Install Chromium for real gameplay capture
+      - name: Install Chromium for requested gameplay capture
+        if: github.event_name == 'workflow_dispatch' && inputs.record_gameplay == true
         run: npx playwright install --with-deps chromium
       - name: Check patch formatting
         run: git diff --check "${{ github.event.before }}" "${{ github.sha }}" || git diff --check
@@ -38,8 +45,9 @@ jobs:
       - name: Run five-match simulation audit
         run: node scripts/test-matches.mjs
       - name: Record five actual gameplay matches as WebM
+        if: github.event_name == 'workflow_dispatch' && inputs.record_gameplay == true
         run: node scripts/record-gameplay.mjs
-      - name: Upload downloadable match metrics and videos
+      - name: Upload downloadable match metrics and requested videos
         if: always()
         uses: actions/upload-artifact@v4
         with:
