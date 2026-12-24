@@ -696,8 +696,10 @@ function randomizeObjects(base, mapRecord, seed) {
     layout.loopTiles
   );
   if (layout.pallets.length < 6) layout.pallets = clonePoints(base.pallets);
+  // Window sockets occupy wall tiles, so the socket itself is not in the
+  // spawn-reachable floor set. selectWindows validates both crossing lanes.
   layout.windows = selectWindows(
-    (base.windowSpots || []).filter((point) => reachable.has(key(point.x, point.y))),
+    base.windowSpots || [],
     structuralMap,
     reachable,
     layout.pallets,
