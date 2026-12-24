@@ -250,6 +250,6 @@ ${redraw.length?redraw.map(x=>`- **${x.id}** (${x.type}): ${x.reason.join(", ")}
 Each SVG in reports/loop-lab/ shows all four rotations with marked entry/exit test points. Full connectivity, route counts, scenario ranges, resource contacts, and per-orientation scores are in reports/loop-lab.json. Flags are review recommendations only; no authored walls or loop geometry are changed automatically.
 `;
 await writeFile("reports/loop-lab.md",markdown);
-console.log(`Loop Lab tested ${output.length} structures × 4 rotations. ${redraw.length} flagged for redraw.`);
+console.log(`Loop Lab tested ${output.length} structures × 4 rotations. ${redraw.length} flagged for review.`);
 console.log(redraw.slice(0,20));
 await vite.close();
