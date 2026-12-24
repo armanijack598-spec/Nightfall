@@ -43,6 +43,7 @@ async function mergeCharacter(characterFile, animationFiles, outputFile) {
     if (node.getName()) characterNodes.set(node.getName(), node);
   }
   if (characterNodes.size < 60) throw new Error("Character rig is incomplete: " + characterNodes.size + " named nodes");
+  console.log(path.basename(characterFile) + " rig node names: " + [...characterNodes.keys()].join(" | "));
 
   let mergedCount = 0;
   const names = new Set();
