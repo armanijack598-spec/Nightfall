@@ -117,6 +117,7 @@ function decide(game, s) {
   const p = { ...s.archetype };
   const ai = s.ai;
   const time = game.time;
+  if(game.gensDone>=5&&!ai.endgameRole)ai.endgameRole=Math.random()<0.5?"savior":"survivalist";
   if (s.metaBuildType === "chase") { p.id = "aggressive"; p.fleeAt = Math.min(p.fleeAt, 205); p.threatRadius = Math.max(p.threatRadius, 270); p.hideBonus = 0; }
   if (s.metaBuildType === "loop") { p.id = "aggressive"; p.fleeAt = Math.min(p.fleeAt, 185); p.threatRadius = Math.max(p.threatRadius, 250); p.palletHungry = true; p.hideBonus = 0; }
   if (s.metaBuildType === "heal") { p.healPriority *= 1.65; p.repairWeight *= 0.72; }
@@ -166,6 +167,11 @@ function decide(game, s) {
 
   if(panic&&game.gensDone>=5&&ai.endgameRole==="survivalist"){
     const known=game.gates.filter(g=>ai.knownGateIds?.includes(g.id));
+    const open=known.filter(g=>g.open);
+    if(open.length){
+      const gate=open.slice().sort((a,b)=>kk?dist(b.x,b.y,kk.x,kk.y)-dist(a.x,a.y,kk.x,kk.y):dist(s.x,s.y,a.x,a.y)-dist(s.x,s.y,b.x,b.y))[0];
+      ai.action="escape";ai.targetId=gate.id;ai.target={type:"gate",id:gate.id};return;
+    }
     const side=known.length?known.slice().sort((a,b)=>dist(s.x,s.y,a.x,a.y)-dist(s.x,s.y,b.x,b.y))[0].side:(s.x<(game.worldW||3584)/2?"left":"right");
     ai.preferredGateSide=side==="left"?"right":"left";
     ai.action="flee";ai.fleeUntil=time+2.2;ai.fleePoint=kk?computeFleePoint(game,s,kk):null;ai.path=null;return;
@@ -198,7 +204,6 @@ function decide(game, s) {
     return;
   }
 
-  if(game.gensDone>=5&&!ai.endgameRole)ai.endgameRole=Math.random()<0.5?"savior":"survivalist";
   if(game.gensDone>=5&&ai.endgameRole==="savior"){
     const hooked=game.survivors.find(o=>o.id!==s.id&&o.status==="hooked");
     if(hooked){const key=hooked.id+":"+hooked.hookStage;if(ai.endgameRescueKey!==key){const high=(hooked.hookTimer||0)>12;const chance=hooked.hookStage<=1?0.90:(high?0.70:0.40);ai.endgameRescueKey=key;ai.endgameRescue=Math.random()<chance;}if(ai.endgameRescue){ai.action="rescue";ai.targetId=hooked.id;ai.target={type:"survivor",id:hooked.id};return;}}
@@ -888,8 +893,8 @@ function executeEscape(game,s,dt,opts){
   const ai=s.ai,gate=game.gates.find(g=>g.id===ai.targetId&&ai.knownGateIds?.includes(g.id));
   if(!gate)return;
   if(gate.open){
-    const point={x:gate.side==="left"?42:game.worldW-42,y:gate.y};
-    if(dist(s.x,s.y,point.x,point.y)>8)navigate(game,s,point.x,point.y,SURVIVOR_BASE.runSpeed,dt,opts);
+    const point={x:gate.side==="left"?33:game.worldW-33,y:gate.y};
+    if(dist(s.x,s.y,point.x,point.y)>4)navigate(game,s,point.x,point.y,SURVIVOR_BASE.runSpeed,dt,opts);
     return;
   }
   const point=gate.side==="left"?{x:52,y:gate.y}:{x:game.worldW-52,y:gate.y};
