@@ -52,6 +52,52 @@ const MAPS=[
 MAPS[0].decorations = [{x:22,y:10,type:"tree"},{x:40,y:9,type:"shrub"},{x:70,y:10,type:"tree"},{x:92,y:12,type:"tree"},{x:11,y:31,type:"shrub"},{x:101,y:34,type:"tree"},{x:24,y:43,type:"stone"},{x:88,y:43,type:"shrub"},{x:15,y:68,type:"tree"},{x:42,y:73,type:"stone"},{x:70,y:75,type:"tree"},{x:95,y:68,type:"shrub"},{x:35,y:20,type:"weed"},{x:76,y:22,type:"weed"},{x:34,y:57,type:"stone"},{x:85,y:57,type:"weed"}];
 MAPS[1].decorations = [{x:22,y:10,type:"barrel"},{x:37,y:9,type:"debris"},{x:69,y:10,type:"barrel"},{x:91,y:12,type:"debris"},{x:10,y:30,type:"cable"},{x:101,y:34,type:"debris"},{x:25,y:44,type:"barrel"},{x:88,y:44,type:"cable"},{x:16,y:66,type:"debris"},{x:40,y:73,type:"barrel"},{x:71,y:75,type:"debris"},{x:95,y:67,type:"cable"},{x:35,y:21,type:"debris"},{x:76,y:22,type:"barrel"},{x:34,y:57,type:"cable"},{x:85,y:57,type:"debris"}];
 MAPS[2].decorations = [{x:22,y:10,type:"grave"},{x:40,y:9,type:"weed"},{x:70,y:10,type:"grave"},{x:92,y:12,type:"grave"},{x:11,y:31,type:"weed"},{x:101,y:34,type:"grave"},{x:24,y:43,type:"stone"},{x:88,y:43,type:"grave"},{x:15,y:68,type:"grave"},{x:42,y:73,type:"stone"},{x:70,y:75,type:"grave"},{x:95,y:68,type:"weed"},{x:35,y:20,type:"weed"},{x:76,y:22,type:"grave"},{x:34,y:57,type:"stone"},{x:85,y:57,type:"weed"}];
+ 
+// Refit the handcrafted layouts to the compact 96x72 arena. This scales
+// authored geometry and spawn/object sockets together; it does not generate
+// or randomize map structure. Only gameplay interactables remain randomized.
+const SCALE_X = MAP_W / 112;
+const SCALE_Y = MAP_H / 84;
+const scaleX = value => Math.round(value * SCALE_X);
+const scaleY = value => Math.round(value * SCALE_Y);
+for (const map of MAPS) {
+ const palletTargets = map.palletSpots.map(p => ({...p,x:scaleX(p.x),y:scaleY(p.y)}));
+ const windowTargets = map.windowSpots.map(p => ({...p,x:scaleX(p.x),y:scaleY(p.y)}));
+ map.walls = map.walls.map(r => {
+  const x1=scaleX(r.x1), y1=scaleY(r.y1);
+  return {x1,y1,x2:Math.max(x1,scaleX(r.x2)),y2:Math.max(y1,scaleY(r.y2))};
+ });
+ map.loops = map.loops.map(p => {
+  const x=scaleX(p.x), y=scaleY(p.y);
+  return {...p,x,y,w:Math.max(1,scaleX(p.x+p.w-1)-x+1),h:Math.max(1,scaleY(p.y+p.h-1)-y+1)};
+ });
+ map.survivorSpawns = map.survivorSpawns.map(p => ({...p,x:scaleX(p.x),y:scaleY(p.y)}));
+ map.killerSpawns = Object.fromEntries(Object.entries(map.killerSpawns).map(([key,p])=>[key,{...p,x:scaleX(p.x),y:scaleY(p.y)}]));
+ map.gateSpawnSockets = {
+  left: map.gateSpawnSockets.left.map(scaleY),
+  right: map.gateSpawnSockets.right.map(scaleY),
+ };
+ map.gates = map.gates.map(g => ({...g,x:g.side==="left"?0:MAP_W-1,y:scaleY(g.y)}));
+ map.decorations = (map.decorations||[]).map(p=>({...p,x:scaleX(p.x),y:scaleY(p.y)}));
+ const socketMap = buildMap({...MAP_DEF,wallRects:map.walls,gaps:[],windows:[],crates:[],gates:[]});
+ const findSockets = (targets, valid, used) => targets.map(target => {
+  for(let radius=0;radius<=3;radius++) {
+   for(let dy=-radius;dy<=radius;dy++) for(let dx=-radius;dx<=radius;dx++) {
+    if(Math.abs(dx)+Math.abs(dy)!==radius) continue;
+    const candidate={...target,x:target.x+dx,y:target.y+dy},key=id(candidate.x,candidate.y);
+    if(used.has(key)||!valid(socketMap,candidate)) continue;
+    used.add(key);return candidate;
+   }
+  }
+  return null;
+ }).filter(Boolean);
+ map.palletSpots=findSockets(palletTargets,validPallet,new Set());
+ map.windowSpots=findSockets(windowTargets,validWindow,new Set());
+ if(map.palletSpots.length<6||map.windowSpots.length<4) {
+  throw new Error(`Compact map refit lost chase-resource sockets on ${map.name}: ${map.palletSpots.length} pallets, ${map.windowSpots.length} windows`);
+ }
+}
+
 function rngFor(seed){let s=seed>>>0;return()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296);}
 function shuffle(a,rng){const out=[...a];for(let i=out.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[out[i],out[j]]=[out[j],out[i]];}return out;}
 function far(p,others,gap){return others.every(q=>dist(p,q)>=gap);}

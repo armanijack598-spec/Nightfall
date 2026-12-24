@@ -1,7 +1,8 @@
 // NIGHTFALL: THE LAST CIRCUIT — core configuration
 export const TILE = 32;
-export const MAP_W = 112;
-export const MAP_H = 84;
+// Compact DBD-style arena footprint; authored layouts are scaled to these bounds.
+export const MAP_W = 96;
+export const MAP_H = 72;
 export const WORLD_W = MAP_W * TILE;
 export const WORLD_H = MAP_H * TILE;
 
