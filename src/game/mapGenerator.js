@@ -633,10 +633,16 @@ function selectWindows(candidates, map, reachable, pallets, rng, loopTiles = [])
         loopStrength[sector] + palletCount * 1.35 + sectorCounts[sector] + 1 > 4.2) continue;
     if (modules.has(point.moduleId) || palletWalls.has(key(point.x, point.y)) || !farFrom(point, picked, 8)) continue;
     if (point.axis === "h") {
+      const west = key(point.x - 1, point.y), east = key(point.x + 1, point.y);
       if (map.tileAt(point.x - 1, point.y) !== 0 || map.tileAt(point.x + 1, point.y) !== 0 ||
-          !reachable.has(key(point.x - 1, point.y)) || !reachable.has(key(point.x + 1, point.y))) continue;
-    } else if (map.tileAt(point.x, point.y - 1) !== 0 || map.tileAt(point.x, point.y + 1) !== 0 ||
-      !reachable.has(key(point.x, point.y - 1)) || !reachable.has(key(point.x, point.y + 1))) continue;
+          palletWalls.has(west) || palletWalls.has(east) ||
+          !reachable.has(west) || !reachable.has(east)) continue;
+    } else {
+      const north = key(point.x, point.y - 1), south = key(point.x, point.y + 1);
+      if (map.tileAt(point.x, point.y - 1) !== 0 || map.tileAt(point.x, point.y + 1) !== 0 ||
+          palletWalls.has(north) || palletWalls.has(south) ||
+          !reachable.has(north) || !reachable.has(south)) continue;
+    }
     picked.push({ ...point });
     sectorCounts[sector]++;
     modules.add(point.moduleId);
@@ -647,6 +653,10 @@ function selectWindows(candidates, map, reachable, pallets, rng, loopTiles = [])
       const sector = sectorIndex(point);
       const palletCount = pallets.filter((pallet) => sectorIndex(pallet) === sector).length;
       if (sectorCounts[sector] >= 3 || palletCount + sectorCounts[sector] >= 4 || modules.has(point.moduleId) || palletWalls.has(key(point.x, point.y)) || !farFrom(point, picked, 5)) continue;
+      const crossing = point.axis === "h"
+        ? [[point.x - 1, point.y], [point.x + 1, point.y]]
+        : [[point.x, point.y - 1], [point.x, point.y + 1]];
+      if (!crossing.every(([x, y]) => map.tileAt(x, y) === 0 && reachable.has(key(x, y)) && !palletWalls.has(key(x, y)))) continue;
       picked.push({ ...point });
       sectorCounts[sector]++;
       modules.add(point.moduleId);
@@ -766,7 +776,7 @@ function randomizeObjects(base, mapRecord, seed) {
       const crossing = point.axis === "h"
         ? [[point.x - 1, point.y], [point.x + 1, point.y]]
         : [[point.x, point.y - 1], [point.x, point.y + 1]];
-      if (!crossing.every(([x, y]) => structuralMap.tileAt(x, y) === 0 && reachable.has(key(x, y)))) return false;
+      if (!crossing.every(([x, y]) => structuralMap.tileAt(x, y) === 0 && reachable.has(key(x, y)) && !palletSupportWalls.has(key(x, y)))) return false;
       if (!farFrom(point, layout.windows, minGap)) return false;
       layout.windows.push({ ...point });
       windowKeys.add(pointKey);
