@@ -58,7 +58,7 @@ try {
         trackStates: tracks.map(track => track.readyState),
       };
     });
-    if (audioState.trackCount < 1 || audioState.trackStates.some(state => state !== "live")) {
+    if (audioState.contextState !== "running" || audioState.trackCount < 1 || audioState.trackStates.some(state => state !== "live")) {
       throw new Error("Game audio output is unavailable: " + JSON.stringify(audioState));
     }
 
