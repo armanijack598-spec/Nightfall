@@ -399,6 +399,7 @@ export class Game {
     for (let i = 0; i < actors.length; i++) {
       for (let j = i + 1; j < actors.length; j++) {
         const a=actors[i],b=actors[j];
+        if(a.kind==="survivor"&&b.kind==="survivor"&&this.gates.some(g=>g.open&&Math.hypot(a.x-g.x,a.y-g.y)<100&&Math.hypot(b.x-g.x,b.y-g.y)<100))continue;
         const survivor=a.kind==="survivor"?a:b.kind==="survivor"?b:null;
         const killer=a.kind==="killer"?a:b.kind==="killer"?b:null;
         if(survivor&&killer&&this.time<(survivor.killerCollisionIgnoreUntil||0))continue;

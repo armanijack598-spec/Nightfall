@@ -54,9 +54,9 @@ export function updateSurvivorAI(game, s, dt) {
 
   // ---- perception: only what this survivor can see/hear, plus team callouts ----
   ai.knownGeneratorIds=ai.knownGeneratorIds||[];ai.knownGateIds=ai.knownGateIds||[];
-  for(const gen of game.generators)if(dist(s.x,s.y,gen.x,gen.y)<175&&hasLOS(game.map,s.x,s.y,gen.x,gen.y)&&!ai.knownGeneratorIds.includes(gen.id))ai.knownGeneratorIds.push(gen.id);
+  for(const gen of game.generators)if(dist(s.x,s.y,gen.x,gen.y)<240&&hasLOS(game.map,s.x,s.y,gen.x,gen.y)&&!ai.knownGeneratorIds.includes(gen.id))ai.knownGeneratorIds.push(gen.id);
   for(const gate of game.gates)if(dist(s.x,s.y,gate.x,gate.y)<230&&hasLOS(game.map,s.x,s.y,gate.x,gate.y)&&!ai.knownGateIds.includes(gate.id))ai.knownGateIds.push(gate.id);
-  if(game.hatch?.open&&dist(s.x,s.y,game.hatch.x,game.hatch.y)<190&&hasLOS(game.map,s.x,s.y,game.hatch.x,game.hatch.y))ai.knownHatch={x:game.hatch.x,y:game.hatch.y,t:game.time};
+  if(game.hatch?.open&&dist(s.x,s.y,game.hatch.x,game.hatch.y)<240&&hasLOS(game.map,s.x,s.y,game.hatch.x,game.hatch.y))ai.knownHatch={x:game.hatch.x,y:game.hatch.y,t:game.time};
   const killer = game.killer;
   if (killer) {
     const d = dist(s.x, s.y, killer.x, killer.y);
@@ -325,7 +325,16 @@ function decide(game, s) {
 
   // ---- Repair generators ----
   const gens=game.generators.filter(g=>!g.repaired&&g.blockedUntil<=time&&ai.knownGeneratorIds.includes(g.id));
-  if(gens.length===0){if(!ai.generatorSearchPoint)ai.generatorSearchPoint=nextSearchPoint(game,s,ai,"generators",null,game.getPathOpts());ai.action="search_generator";return;}
+  const unknownGens=game.generators.filter(g=>!g.repaired&&g.blockedUntil<=time&&!ai.knownGeneratorIds.includes(g.id));
+  const activeWorker=o=>o.id!==s.id&&o.repairTargetId&&!["hooked","downed","carried","escaped","sacrificed"].includes(o.status);
+  const allKnownStaffed=gens.length>0&&gens.every(g=>game.survivors.some(o=>activeWorker(o)&&o.repairTargetId===g.id));
+  const committedGen=gens.find(g=>g.id===ai.repairGenId);
+  const committedWorkers=committedGen?game.survivors.filter(o=>activeWorker(o)&&o.repairTargetId===committedGen.id).length:0;
+  const committed=!!(committedGen&&ai.action==="repair"&&!danger&&(committedWorkers<1||committedGen.progress>=72));
+  if(gens.length===0||(unknownGens.length>0&&allKnownStaffed&&!committed)){
+    if(!ai.generatorSearchPoint)ai.generatorSearchPoint=nextSearchPoint(game,s,ai,"generators",null,game.getPathOpts());
+    ai.action="search_generator";return;
+  }
   ai.generatorSearchPoint=null;
   if (gens.length > 0) {
     const safety = (g) => {
@@ -340,11 +349,12 @@ function decide(game, s) {
       ).length;
       // Spread the team across objectives: one helper is useful, a third
       // survivor is usually better spent progressing another generator.
-      if (others === 1) sc *= 0.24;
-      else if (others >= 2) sc *= 0.04;
+      if (others === 1) sc *= 0.55;
+      else if (others >= 2) sc *= 0.12;
       // Prefer a generator that is close to completion, but don't abandon
       // a nearly-finished objective merely because another is slightly closer.
-      sc *= 1 + Math.max(0, Math.min(1, g.progress || 0)) * 0.55;
+      const progress=Math.max(0,Math.min(100,g.progress||0))/100;
+      sc *= 1 + progress * 0.55;
       return sc;
     };
     let current = gens.find((g) => g.id === ai.repairGenId);
@@ -355,7 +365,7 @@ function decide(game, s) {
         (o) => o.id !== s.id && o.repairTargetId === current.id &&
           o.status !== "hooked" && o.status !== "downed" && o.status !== "carried"
       ).length;
-      if (assignedElsewhere < 2 || current.progress >= 0.72) {
+      if (assignedElsewhere < 1 || current.progress >= 72) {
         ai.targetId = current.id;
         ai.target = { type: "gen", id: current.id };
         return;
@@ -365,7 +375,8 @@ function decide(game, s) {
     let bestScore = -1;
     for (const g of gens) {
       const d = dist(s.x, s.y, g.x, g.y);
-      let score = (p.repairWeight * 100) / (60 + d) + g.progress * 0.8;
+      const progress=Math.max(0,Math.min(100,g.progress||0))/100;
+      let score = (p.repairWeight * 100) / (60 + d) + progress * 0.35;
       score *= safety(g);
       if (score > bestScore) {
         bestScore = score;

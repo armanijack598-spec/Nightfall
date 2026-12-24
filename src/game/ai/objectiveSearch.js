@@ -24,7 +24,7 @@ function getPoints(game,channel,sideFilter,opts){
     return points;
   }
   const points=[],used=new Set();
-  for(let ty=6;ty<height-6;ty+=7)for(let tx=6;tx<width-6;tx+=7){
+  for(let ty=6;ty<height-6;ty+=9)for(let tx=6;tx<width-6;tx+=9){
     const p=nearestFloor(game.map,tx,ty,opts);if(!p)continue;
     const id=`${Math.round(p.x/TILE)}:${Math.round(p.y/TILE)}`;
     if(used.has(id))continue;used.add(id);points.push({id,x:p.x,y:p.y});

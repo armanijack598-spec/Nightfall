@@ -90,9 +90,9 @@ export function updateKillerAI(game, k, dt) {
   else {ai.chaseTime=0;ai.bloodlust=0;ai.bloodlustTargetId=null;}
 
   ai.knownGeneratorIds=ai.knownGeneratorIds||[];ai.knownGateIds=ai.knownGateIds||[];
-  for(const gen of game.generators)if(dist(k.x,k.y,gen.x,gen.y)<185&&hasLOS(game.map,k.x,k.y,gen.x,gen.y)&&!ai.knownGeneratorIds.includes(gen.id)){ai.knownGeneratorIds.push(gen.id);addKnownGeneratorTrapSpots(game,k,gen);}
+  for(const gen of game.generators)if(dist(k.x,k.y,gen.x,gen.y)<240&&hasLOS(game.map,k.x,k.y,gen.x,gen.y)&&!ai.knownGeneratorIds.includes(gen.id)){ai.knownGeneratorIds.push(gen.id);addKnownGeneratorTrapSpots(game,k,gen);}
   for(const gate of game.gates)if(dist(k.x,k.y,gate.x,gate.y)<230&&hasLOS(game.map,k.x,k.y,gate.x,gate.y)&&!ai.knownGateIds.includes(gate.id))ai.knownGateIds.push(gate.id);
-  if(game.hatch?.open&&dist(k.x,k.y,game.hatch.x,game.hatch.y)<210&&hasLOS(game.map,k.x,k.y,game.hatch.x,game.hatch.y)){ai.knownHatch={x:game.hatch.x,y:game.hatch.y,t:game.time};ai.hatchSearchPoint=null;}
+  if(game.hatch?.open&&dist(k.x,k.y,game.hatch.x,game.hatch.y)<240&&hasLOS(game.map,k.x,k.y,game.hatch.x,game.hatch.y)){ai.knownHatch={x:game.hatch.x,y:game.hatch.y,t:game.time};ai.hatchSearchPoint=null;}
   // ---- perception ----
   let seen = null;
   let bestD = Infinity;
