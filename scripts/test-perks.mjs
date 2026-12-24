@@ -99,6 +99,7 @@ assert.match(consoleShowcase, /applyRecorderCommand/);
 assert.match(consoleShowcase, /ffprobe/);
 assert.match(consoleShowcase, /full decode|full decode:/i);
 assert.match(consoleShowcase, /console-showcase\.mp4/);
+assert.doesNotMatch(consoleShowcase, /rm\(webm,/, "Console showcase must not clean up an obsolete undefined WebM variable");
 checks.push("separate console showcase covers all eight actor-local commands and validates playable audiovisual MP4");
 assert.match(recorder, /waitForFunction\([\s\S]*MAX_RECORDING_MS[\s\S]*time_limit/, "Recorder must stop capture at its time limit without forcing a match result");
 assert.ok(recorder.includes("canvas.captureStream(settings.fps)") && recorder.includes("audioStream.getAudioTracks()") && recorder.includes('audioState.contextState !== "running"') && recorder.includes("ffmpeg") && recorder.includes("ffprobe"), "Recorder must require active game audio, mux it with video, and validate the final MP4");
