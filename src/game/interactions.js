@@ -322,6 +322,10 @@ export function exitLocker(game, s, silent) {
       s.x = locker.x;
       s.y = locker.y + 30;
     }
+    if (s.visualAction?.type === "locker_exit") {
+      s.visualAction.toX = s.x;
+      s.visualAction.toY = s.y;
+    }
   }
   if (!silent) {
     game.audio.vault();
