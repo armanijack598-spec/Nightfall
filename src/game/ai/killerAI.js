@@ -86,6 +86,7 @@ export function updateKillerAI(game, k, dt) {
   if(ai.state==="chase"){ai.chaseTime=(ai.chaseTime||0)+dt;if(ai.chaseTime>=60)ai.bloodlust=Math.min(3,1+Math.floor((ai.chaseTime-60)/30));}
   else {ai.chaseTime=0;ai.bloodlust=0;ai.bloodlustTargetId=null;}
 
+  if(game.hatch?.open&&dist(k.x,k.y,game.hatch.x,game.hatch.y)<210&&hasLOS(game.map,k.x,k.y,game.hatch.x,game.hatch.y))ai.knownHatch={x:game.hatch.x,y:game.hatch.y,t:game.time};
   // ---- perception ----
   let seen = null;
   let bestD = Infinity;
@@ -508,19 +509,14 @@ function act(game, k, dt, seen) {
   }
 
   // Close an open hatch once no immediate chase or carry takes precedence.
-  if (game.hatch?.open) {
-    const hd = dist(k.x, k.y, game.hatch.x, game.hatch.y);
-    if (hd < 48) { game.startKillerAction(k, "close_hatch", { hatchId: game.hatch.id }); return; }
-    moveToward(game, k, game.hatch.x, game.hatch.y, speed, dt, false);
-    return;
-  }
+  if(game.hatch?.open&&ai.knownHatch&&time-(ai.knownHatch.t||0)<20){const hd=dist(k.x,k.y,ai.knownHatch.x,ai.knownHatch.y);if(hd<48){game.startKillerAction(k,"close_hatch",{hatchId:game.hatch.id});return;}moveToward(game,k,ai.knownHatch.x,ai.knownHatch.y,speed,dt,false);return;}
 
   // ---- Patrol ----
   const target = choosePatrolTarget(game, k);
   if (!target) return;
   const d = dist(k.x, k.y, target.x, target.y);
 
-  if(target.type==="gen"&&target.id){const gen=game.generators.find(g=>g.id===target.id);if(gen&&gen.progress>0.5&&d<48&&!gen.repaired&&k.attack.phase==="ready"&&!k.action){game.startKillerAction(k,"kick_gen",{generatorId:gen.id});return;}}
+  if(target.type==="gen"&&target.id){const gen=game.generators.find(g=>g.id===target.id);if(gen&&gen.progress>50&&d<48&&!gen.repaired&&!gen.kickLocked&&k.attack.phase==="ready"&&!k.action){game.startKillerAction(k,"kick_gen",{genId:gen.id});return;}if(d<40){ai.genPatrolledAt=ai.genPatrolledAt||{};ai.genPatrolledAt[target.id]=time;ai.path=null;ai.pathTimer=0;}}
   if(target.type==="gate"&&d<40){k.vx=0;k.vy=0;ai.gatePatrolIndex=((ai.gatePatrolIndex||0)+1)%Math.max(1,game.gates.length);ai.path=null;ai.pathTimer=0;return;}
   if (target.type === "trapspot") {
     if (d < 30) {
@@ -551,7 +547,7 @@ function choosePatrolTarget(game,k){
  const ai=k.ai;
  if(k.type==="trapper"&&k.trapsLeft>0&&ai.trapSpots){const best=ai.trapSpots.filter(s=>!s.placed).map(sp=>({sp,score:dist(k.x,k.y,sp.x,sp.y)+sp.priority*105})).sort((a,b)=>a.score-b.score)[0];if(best&&best.score<260)return{type:"trapspot",x:best.sp.x,y:best.sp.y};}
  if(game.gensDone>=5&&game.gates.length){const g=game.gates[(ai.gatePatrolIndex||0)%game.gates.length];return{type:"gate",gateId:g.id,x:g.side==="left"?70:WORLD_W-70,y:g.y};}
- const candidates=game.generators.filter(g=>!g.repaired&&(g.progress||0)>0.001).map(g=>{const workers=game.survivors.filter(s=>s.repairTargetId===g.id&&!["hooked","downed","carried","escaped","sacrificed"].includes(s.status)).length;const recent=(game.noiseEvents||[]).reduce((v,n)=>Math.max(v,n.type==="repair"&&dist(n.x,n.y,g.x,g.y)<90?Math.max(0,8-(game.time-n.t)):0),0);return{g,score:dist(k.x,k.y,g.x,g.y)-Math.min(95,(g.progress||0)*85)-workers*42-recent*7};}).sort((a,b)=>a.score-b.score);
+ const candidates=game.generators.filter(g=>!g.repaired&&(g.progress||0)>0.001&&game.time-(ai.genPatrolledAt?.[g.id]||-Infinity)>16).map(g=>{const workers=game.survivors.filter(s=>s.repairTargetId===g.id&&!["hooked","downed","carried","escaped","sacrificed"].includes(s.status)).length;const recent=(game.noiseEvents||[]).reduce((v,n)=>Math.max(v,n.type==="repair"&&dist(n.x,n.y,g.x,g.y)<90?Math.max(0,8-(game.time-n.t)):0),0);return{g,score:dist(k.x,k.y,g.x,g.y)-Math.min(95,(g.progress||0)*85)-workers*42-recent*7};}).sort((a,b)=>a.score-b.score);
  const target=candidates[0]?.g;if(target)return{type:"gen",id:target.id,x:target.x,y:target.y};
  if(!ai.wanderPos||dist(k.x,k.y,ai.wanderPos.x,ai.wanderPos.y)<40||game.time>=(ai.wanderRefreshAt||0)){ai.wanderPos=randomFloorNear(game.map,k.x/TILE,k.y/TILE,11,game.getPathOpts());ai.wanderRefreshAt=game.time+4+Math.random()*3;}
  return ai.wanderPos?{type:"wander",...ai.wanderPos}:null;
