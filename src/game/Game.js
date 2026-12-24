@@ -509,7 +509,7 @@ export class Game {
     const channels = { PACE: ["pace", 0.5, 4], GEN: ["generator", 0.25, 5], GATE: ["gate", 0.25, 5], HATCH: ["hatch", 0.25, 5], RECHARGE: ["recharge", 0.25, 5], COOLDOWN: ["cooldown", 0.25, 5], PERK: ["perk", 0, 4] };
     const entry = channels[packet.op];
     if (entry) {
-      if (["GEN", "GATE", "HATCH"].includes(packet.op) && this.mode !== "survivor") return { ok: false, reason: "survivor-only action channel" };
+      if (packet.op === "GATE" && this.mode !== "survivor") return { ok: false, reason: "gate opening is survivor-only" };
       if (["RECHARGE", "COOLDOWN"].includes(packet.op) && this.mode !== "killer") return { ok: false, reason: "killer-only cooldown channel" };
       this.recorderTuning[entry[0]] = clamp(packet.q, entry[1], entry[2]);
       if (packet.op === "PERK") this.refreshRecorderPerkMods();
@@ -2035,7 +2035,7 @@ export class Game {
           const g = this.generators.find((gg) => gg.id === a.genId);
           if (g && !g.repaired && !g.kickLocked && g.regressionEvents < 8 && g.progress > 0 && g.repairingIds.length === 0) {
             const before = g.progress;
-            const damage = Math.min(before, 5 + (mods.kickDamage || 0));
+            const damage = Math.min(before, (5 + (mods.kickDamage || 0)) * this.recorderScale(k, "generator"));
             g.progress = Math.max(0, before - damage);
             if (damage >= 2.5) g.regressionEvents++;
             g.kickLocked = g.progress > 0;
