@@ -11,7 +11,8 @@ const [{ getLoopTestCatalog }, config] = await Promise.all([
 const catalog = getLoopTestCatalog();
 const { TILE, SURVIVOR_BASE, KILLERS } = config;
 const STANDARD_KILLER_SPEED = (KILLERS.stalker.speed + KILLERS.trapper.speed + KILLERS.infector.speed) / 3;
-const STANDARD_ATTACK_RANGE = Math.max(...Object.values(KILLERS).map(k => k.attackRange));
+const STANDARD_ATTACK_RANGE = Object.values(KILLERS).reduce((sum,k)=>sum+k.attackRange,0)/Object.keys(KILLERS).length;
+const STANDARD_ATTACK_WINDUP = Object.values(KILLERS).reduce((sum,k)=>sum+k.attackWindup,0)/Object.keys(KILLERS).length;
 const PAD = 6, DT = 0.1, MAX_CHASE_SECONDS = 60;
 const dirs = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
 const key=(x,y)=>`${x},${y}`;
@@ -93,7 +94,7 @@ function simulateOneChase(grid,route,startIndex,direction,killerOffset){
  let survivorDistance=0;
  const survivorStart=route[startIndex%route.length];
  const killerStart=route[(startIndex+killerOffset)%route.length];
- let killer={x:(killerStart.x+.5)*TILE,y:(killerStart.y+.5)*TILE},survivor={x:(survivorStart.x+.5)*TILE,y:(survivorStart.y+.5)*TILE},elapsed=0;
+ let killer={x:(killerStart.x+.5)*TILE,y:(killerStart.y+.5)*TILE},survivor={x:(survivorStart.x+.5)*TILE,y:(survivorStart.y+.5)*TILE},elapsed=0,attackProgress=0;
  const routeLength=route.length*TILE;
  while(elapsed<MAX_CHASE_SECONDS){
   survivorDistance=(survivorDistance+SURVIVOR_BASE.runSpeed*DT)%routeLength;
@@ -109,7 +110,10 @@ function simulateOneChase(grid,route,startIndex,direction,killerOffset){
   const dx=target.x-killer.x,dy=target.y-killer.y,d=Math.hypot(dx,dy),move=STANDARD_KILLER_SPEED*DT;
   if(d<=move){killer={x:target.x,y:target.y};}else{killer.x+=dx/d*move;killer.y+=dy/d*move;}
   const gap=Math.hypot(killer.x-survivor.x,killer.y-survivor.y);
-  if(gap<=STANDARD_ATTACK_RANGE&&hasLineOfSight(grid,killer,survivor))return elapsed+DT;
+  if(gap<=STANDARD_ATTACK_RANGE&&hasLineOfSight(grid,killer,survivor)){
+   attackProgress+=DT;
+   if(attackProgress>=STANDARD_ATTACK_WINDUP)return elapsed+DT;
+  }else attackProgress=0;
   elapsed+=DT;
  }
  return MAX_CHASE_SECONDS;
@@ -166,7 +170,7 @@ for(const loop of catalog){
 }
 await mkdir("reports/loop-lab",{recursive:true});
 for(const loop of output)await writeFile(`reports/loop-lab/${loop.id}.svg`,svgFor(loop,loop.rotations));
-await writeFile("reports/loop-lab.json",JSON.stringify({standardKiller:{speed:STANDARD_KILLER_SPEED,attackRange:STANDARD_ATTACK_RANGE,perks:[],addons:[]},survivor:{runSpeed:SURVIVOR_BASE.runSpeed,perks:[],addons:[]},loopCount:output.length,redrawCount:redraw.length,loops:output,redrawQueue:redraw},null,2));
+await writeFile("reports/loop-lab.json",JSON.stringify({standardKiller:{speed:STANDARD_KILLER_SPEED,attackRange:STANDARD_ATTACK_RANGE,attackWindup:STANDARD_ATTACK_WINDUP,perks:[],addons:[]},survivor:{runSpeed:SURVIVOR_BASE.runSpeed,perks:[],addons:[]},loopCount:output.length,redrawCount:redraw.length,loops:output,redrawQueue:redraw},null,2));
 const rows=output.map(l=>{
  const best=l.rotations.reduce((a,b)=>a.perfectChase.estimatedLifetimeSeconds>b.perfectChase.estimatedLifetimeSeconds?a:b);
  const worst=l.rotations.reduce((a,b)=>a.perfectChase.estimatedLifetimeSeconds<b.perfectChase.estimatedLifetimeSeconds?a:b);
