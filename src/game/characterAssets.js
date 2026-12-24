@@ -5,7 +5,7 @@ import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 const loader = new GLTFLoader();
 const TARGET_HEIGHT = 52;
 const aliases = {
-  idle: ["idle", "breath"], walk: ["walk", "jog"], run: ["run", "sprint"],
+  idle: ["idle", "breath"], walk: ["walk", "jog"], run: ["run", "jog", "sprint"],
   attack: ["attack", "swing"], stun: ["stun", "stagger"], downed: ["downed", "crawl"],
   carried: ["carried", "carry"], hooked: ["hooked", "hook_idle"],
   repair: ["repair", "work", "generator"], heal: ["heal", "healing"],
@@ -15,10 +15,11 @@ const aliases = {
   search: ["search", "locker_search"], trap: ["trap", "place_trap"]
 };
 
-export function loadCharacterAsset(url, parent) {
+export function loadCharacterAsset(url, parent, role = "survivor") {
   return new Promise((resolve, reject) => {
     loader.load(url, (gltf) => {
       const root = cloneSkinned(gltf.scene);
+      const roleTint = new THREE.Color(role === "killer" ? "#777780" : "#c1d6c9");
       root.traverse((node) => {
         if (node.isMesh) {
           node.castShadow = true;
@@ -26,6 +27,7 @@ export function loadCharacterAsset(url, parent) {
           if (node.material) {
             const materials = Array.isArray(node.material) ? node.material : [node.material];
             for (const material of materials) {
+              if (material.color) material.color.multiply(roleTint);
               if ("roughness" in material) material.roughness = Math.max(0.48, material.roughness ?? 0.7);
             }
           }
