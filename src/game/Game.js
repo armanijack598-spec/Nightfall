@@ -510,7 +510,7 @@ export class Game {
     const entry = channels[packet.op];
     if (entry) {
       if (packet.op === "GATE" && this.mode !== "survivor") return { ok: false, reason: "gate opening is survivor-only" };
-      if (["RECHARGE", "COOLDOWN"].includes(packet.op) && this.mode !== "killer") return { ok: false, reason: "killer-only cooldown channel" };
+      if (packet.op === "RECHARGE" && this.mode !== "killer") return { ok: false, reason: "recharge is killer-only" };
       this.recorderTuning[entry[0]] = clamp(packet.q, entry[1], entry[2]);
       if (packet.op === "PERK") this.refreshRecorderPerkMods();
       return { ok: true, channel: entry[0], value: this.recorderTuning[entry[0]] };
