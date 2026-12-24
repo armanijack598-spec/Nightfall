@@ -6,6 +6,8 @@ const loader = new GLTFLoader();
 const TARGET_HEIGHT = 52;
 const aliases = {
   idle: ["idle", "breath"], walk: ["walk", "jog"], run: ["run", "jog", "sprint"],
+  crouch: ["crouch", "sneak"], crawl: ["crawl", "downed"], jump: ["jump", "vault", "climb"],
+  death: ["death", "dead", "fall"],
   attack: ["attack", "swing"], stun: ["stun", "stagger"], downed: ["downed", "crawl"],
   carried: ["carried", "carry"], hooked: ["hooked", "hook_idle"],
   repair: ["repair", "work", "generator"], heal: ["heal", "healing"],
