@@ -89,6 +89,16 @@ assert.match(gameApp, /mode: "survivor", killerType: "trapper", simulationBalanc
 assert.doesNotMatch(recorder, /expectedOutcomes|MAX_ATTEMPTS|retrying for|honest_terminal|recorder_timeout/, "Gameplay recording must not impose outcome requirements, retries, or forced match endings");
 assert.match(recorder, /MODE_ARG[\s\S]*efficient[\s\S]*quality/, "Recorder must expose efficient and quality capture modes");
 assert.doesNotMatch(recorder, /RECORDER CONSOLE|nf-rec-input|applyRecorderCommand|constructResolutionEnvelope/, "Gameplay-only recordings must not add the testing console or tuning overlays");
+const consoleShowcase = await read("./record-console-showcase.mjs");
+assert.match(consoleShowcase, /NF \/\/ RECORDER CONSOLE/);
+for (const opcode of ["PACE", "GEN", "GATE", "HATCH", "RECHARGE", "COOLDOWN", "PERK", "WARD"]) {
+  assert.ok(consoleShowcase.includes(opcode), "Console showcase must demonstrate " + opcode);
+}
+assert.match(consoleShowcase, /applyRecorderCommand/);
+assert.match(consoleShowcase, /ffprobe/);
+assert.match(consoleShowcase, /full decode|full decode:/i);
+assert.match(consoleShowcase, /console-showcase\.mp4/);
+checks.push("separate console showcase covers all eight actor-local commands and validates playable audiovisual MP4");
 assert.match(recorder, /waitForFunction\([\s\S]*MAX_RECORDING_MS[\s\S]*time_limit/, "Recorder must stop capture at its time limit without forcing a match result");
 assert.ok(recorder.includes("canvas.captureStream(settings.fps)") && recorder.includes("audioStream.getAudioTracks()") && recorder.includes('audioState.contextState !== "running"') && recorder.includes("ffmpeg") && recorder.includes("ffprobe"), "Recorder must require active game audio, mux it with video, and validate the final MP4");
 assert.ok(!recorder.includes("--mute-audio") && recorder.includes("videoBitsPerSecond: 950_000") && recorder.includes("crf: 29"), "Efficient mode must reduce capture bitrate and encoding cost without muting audio");
