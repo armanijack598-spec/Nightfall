@@ -161,7 +161,7 @@ ${rows.join("\n")}
 ## Redraw queue
 ${redraw.length?redraw.map(x=>`- **${x.id}** (${x.type}): ${[...new Set(x.reason)].join(", ")}`).join("\n"):"No automatic redraw flags. Review all four orientation maps before approving."}
 
-Each SVG in `reports/loop-lab/` shows all four rotations with the marked entry/exit test points. Full connectivity, route counts and per-orientation scores are in `reports/loop-lab.json`.
+Each SVG in reports/loop-lab/ shows all four rotations with the marked entry/exit test points. Full connectivity, route counts and per-orientation scores are in reports/loop-lab.json.
 `;
 await writeFile("reports/loop-lab.md",markdown);
 console.log(`Loop Lab tested ${output.length} structures × 4 rotations. ${redraw.length} flagged for redraw.`);
