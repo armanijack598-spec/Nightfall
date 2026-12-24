@@ -7,6 +7,7 @@ export class AudioEngine {
     this.heartbeatTimer = 0;
     this.ambientNodes = null;
     this.lastHeartbeat = 0;
+    this.listenerPosition = { x: 0, y: 0 };
   }
 
   init() {
@@ -25,6 +26,62 @@ export class AudioEngine {
     } catch (e) {
       this.ctx = null;
     }
+  }
+
+  setListenerPosition(x, y) {
+    this.listenerPosition.x = x; this.listenerPosition.y = y;
+  }
+
+  _spatialOutput(source, x, y, volume) {
+    if (!this.ctx || !this.master) return null;
+    const dx = x - this.listenerPosition.x, dy = y - this.listenerPosition.y;
+    const distance = Math.hypot(dx, dy), attenuation = Math.max(0.025, 1 - distance / 1500);
+    const gain = this.ctx.createGain(); gain.gain.value = volume * attenuation;
+    const pan = this.ctx.createStereoPanner ? this.ctx.createStereoPanner() : null;
+    source.connect(gain);
+    if (pan) { pan.pan.value = Math.max(-1, Math.min(1, dx / 620)); gain.connect(pan); pan.connect(this.master); }
+    else gain.connect(this.master);
+    return gain;
+  }
+
+  toneAt(freq, dur, type, vol, slideTo, x, y) {
+    if (!this.ctx || !this.enabled) return;
+    try {
+      const t = this.ctx.currentTime, osc = this.ctx.createOscillator();
+      osc.type = type; osc.frequency.setValueAtTime(freq, t);
+      if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t + dur);
+      const out = this._spatialOutput(osc, x, y, vol);
+      if (out) {
+        const peak = out.gain.value;
+        out.gain.setValueAtTime(0.0001, t);
+        out.gain.exponentialRampToValueAtTime(Math.max(0.0001, peak), t + 0.02);
+        out.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      }
+      osc.start(t); osc.stop(t + dur + 0.02);
+    } catch (e) {}
+  }
+
+  noiseAt(dur, vol, filterFreq, x, y) {
+    if (!this.ctx || !this.enabled) return;
+    try {
+      const t = this.ctx.currentTime, len = Math.floor(this.ctx.sampleRate * dur);
+      const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate), data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+      const src = this.ctx.createBufferSource(), filter = this.ctx.createBiquadFilter();
+      src.buffer = buf; filter.type = "lowpass"; filter.frequency.value = filterFreq;
+      src.connect(filter); this._spatialOutput(filter, x, y, vol); src.start(t);
+    } catch (e) {}
+  }
+
+  gateOpeningAt(x, y) {
+    this.toneAt(118, 0.34, "sawtooth", 0.16, 72, x, y);
+    this.noiseAt(0.32, 0.13, 520, x, y);
+  }
+
+  gateOpenedAt(x, y) {
+    this.toneAt(330, 0.16, "triangle", 0.2, null, x, y);
+    this.toneAt(495, 0.25, "triangle", 0.18, null, x, y);
+    this.toneAt(660, 0.32, "triangle", 0.18, null, x, y);
   }
 
   setEnabled(on) {

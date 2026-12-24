@@ -29,7 +29,7 @@ export const SURVIVOR_BASE = {
   hookStage2: 38,
   struggleTapBonus: 0.4,
   struggleTapCap: 1.6, // max seconds added above remaining (approx)
-  gateOpenTime: 10,
+  gateOpenTime: 20,
   palletDropCooldown: 1.0,
   palletStun: 2.2,
   palletStunRadius: 42,

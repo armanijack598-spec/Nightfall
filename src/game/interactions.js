@@ -146,6 +146,9 @@ export function updateSkillChecks(game, dt) {
 export function dropPallet(game, s, pallet) {
   if (!pallet || pallet.state !== "up" || game.time < pallet.cooldownUntil) return false;
   pallet.state = "down";
+  pallet.dropFromSide = pallet.dir === "h"
+    ? (s.y >= pallet.y ? "south" : "north")
+    : (s.x >= pallet.x ? "east" : "west");
   pallet.cooldownUntil = game.time + 0.8;
   game.audio.palletDrop();
   addClue(game, pallet.x, pallet.y, "pallet");

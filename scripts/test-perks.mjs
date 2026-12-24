@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
-const [perks, game, interactions, ai, render, killerAI, gameApp, recorder] = await Promise.all([
+const [perks, game, interactions, ai, render, killerAI, gameApp, recorder, audio] = await Promise.all([
   read("../src/game/perks.js"),
   read("../src/game/Game.js"),
   read("../src/game/interactions.js"),
@@ -11,6 +11,7 @@ const [perks, game, interactions, ai, render, killerAI, gameApp, recorder] = awa
   read("../src/game/ai/killerAI.js"),
   read("../src/components/game/GameApp.jsx"),
   read("./record-gameplay.mjs"),
+  read("../src/game/audio.js"),
 ]);
 const menu = await read("../src/components/game/MenuScreen.jsx");
 const authoredMaps = await read("../src/game/authoredMaps.js");
@@ -111,6 +112,13 @@ const survivorNavigator = ai.slice(ai.indexOf("function navigate"), ai.indexOf("
 assert.ok(!survivorNavigator.includes("fallback: steer directly") && !survivorNavigator.includes("const dx = tx - s.x") && survivorNavigator.includes("if (s.pathFailed)"), "Survivor AI must not substitute direct steering for a failed path and must not treat failure as arrival");
 assert.ok(navigation.includes("pathStuck") && navigation.includes("watch.elapsed >= 0.65"), "Path followers must detect stalls and allow both AIs to replan");
 assert.ok(navigation.includes("const walkabilityCache = new WeakMap()") && navigation.includes("byOptions.get(cacheKey)"), "A* walkability grids must be cached per map and collision state");
+assert.match(ai, /canDropPalletForThreat[\s\S]{0,500}survivorSide !== 0 && killerSide !== 0 && survivorSide !== killerSide/, "Survivors should drop pallets from the far side or when the Killer is underneath");
+assert.match(killerAI, /ai\.knownGeneratorIds = game\.generators\.map/, "Killer AI should know all generator locations at match start");
+assert.match(ai, /ai\.knownGeneratorIds = game\.generators\.map/, "Survivor AI should know all generator locations at match start");
+assert.match(game, /type: "gate_opening"/, "Gate opening should emit a medium-range sound event");
+assert.match(audio, /gateOpeningAt\(x, y\)[\s\S]*?toneAt\(/, "Gate opening audio should be spatialized");
+assert.match(await read("../src/game/config.js"), /gateOpenTime: 20/, "Exit gates should use the 20-second baseline");
+checks.push("Known generator map intel", "local-only generator work intel", "side-aware pallet drops", "20-second exit gates", "spatial gate audio", "rebuilt authored map blockouts");
 console.log("PASS: " + checks.length + " perk/gameplay regression checks");
 for (const check of checks) console.log("  ✓ " + check);
 

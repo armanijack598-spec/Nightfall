@@ -24,27 +24,30 @@ function define(id,name,theme,description,loopSpecs,pallets,windows,spawns,kille
  return {id,name,theme,description,walls,loops,palletSpots,windowSpots,survivorSpawns:spawns,killerSpawns,gateSpawnSockets:{left:[gateY-16,gateY-8,gateY,gateY+8,gateY+16],right:[gateY-16,gateY-8,gateY,gateY+8,gateY+16]},gates:[{x:0,y:gateY,w:1,h:2,side:"left"},{x:MAP_W-1,y:gateY,w:1,h:2,side:"right"}]};
 }
 const MAPS=[
- define("nightfall-overgrowth","The Overgrowth","Abandoned chapel and reclaimed gardens","A broken chapel anchors the center, with garden walls and open flanking routes.",
- [[17,15,"long_wall"],[46,14,"L"],[78,15,"U"],[17,48,"jungle_gym"],[46,48,"long_wall"],[78,47,"L"],[32,31,"U"],[64,31,"jungle_gym"]],
+ define("nightfall-overgrowth","The Overgrowth","Abandoned chapel and reclaimed gardens","A broken chapel anchors a ring of garden courts, orchard lanes and offset stone paths.",
+ [[17,15,"long_wall"],[46,14,"L"],[78,15,"U"],[17,48,"jungle_gym"],[46,48,"long_wall"],[78,47,"L"],[32,31,"U"],[64,31,"jungle_gym"],[7,30,"L"],[94,30,"U"],[8,55,"long_wall"],[94,55,"jungle_gym"]],
  [[30,25,"v"],[59,25,"v"],[91,25,"v"],[30,62,"v"],[59,62,"v"],[91,62,"v"],[40,43,"h"],[73,43,"h"]],
  [[38,27,"h"],[69,27,"h"],[101,27,"h"],[38,66,"h"],[69,66,"h"],[101,66,"h"]],
  [{x:8,y:8},{x:11,y:8},{x:8,y:11},{x:11,y:11}],
  {stalker:{x:103,y:75},trapper:{x:101,y:72},infector:{x:104,y:69}},39,
- [[50,31,12,1],[50,31,1,9],[61,31,1,9],[50,39,4,1],[56,39,5,1],[54,35,1,2],[58,34,1,3]]),
- define("nightfall-broken-circuit","The Broken Circuit","Derelict power station","Long industrial lanes feed into a damaged transformer hall and offset side routes.",
- [[15,13,"L"],[45,13,"long_wall"],[76,13,"jungle_gym"],[15,48,"U"],[46,48,"L"],[78,47,"long_wall"],[31,30,"jungle_gym"],[64,31,"U"]],
+ [[50,31,12,1],[50,31,1,9],[61,31,1,9],[50,39,4,1],[56,39,5,1],[54,35,1,2],[58,34,1,3],
+ [22,8,7,1],[22,8,1,5],[84,8,8,1],[91,8,1,6],[22,72,8,1],[22,68,1,4],[82,72,8,1],[89,67,1,5],[54,7,1,7],[54,69,1,7],[34,10,1,5],[75,10,1,5],[35,69,1,5],[75,69,1,5]]),
+ define("nightfall-broken-circuit","The Broken Circuit","Derelict power station","A transformer hall divides the site into machine yards, cable trenches and staggered service lanes.",
+ [[15,13,"L"],[45,13,"long_wall"],[76,13,"jungle_gym"],[15,48,"U"],[46,48,"L"],[78,47,"long_wall"],[31,30,"jungle_gym"],[64,31,"U"],[8,30,"U"],[94,30,"long_wall"],[8,55,"jungle_gym"],[94,55,"L"]],
  [[28,24,"v"],[58,24,"v"],[91,24,"v"],[28,63,"v"],[59,63,"v"],[92,63,"v"],[39,44,"h"],[74,44,"h"]],
  [[36,27,"h"],[68,27,"h"],[101,27,"h"],[36,67,"h"],[69,67,"h"],[101,67,"h"]],
  [{x:9,y:72},{x:12,y:72},{x:9,y:75},{x:12,y:75}],
  {stalker:{x:103,y:9},trapper:{x:100,y:12},infector:{x:104,y:15}},41,
- [[45,29,18,1],[45,29,1,12],[62,29,1,12],[45,40,7,1],[56,40,7,1],[51,33,1,3],[58,34,1,3],[8,27,12,1],[92,27,12,1]]),
- define("nightfall-hollow-grounds","The Hollow Grounds","Overgrown cemetery","An open central hollow is ringed by mausoleums, grave rows, and broken stone lanes.",
- [[16,14,"U"],[47,14,"jungle_gym"],[78,14,"L"],[16,49,"long_wall"],[47,49,"U"],[78,48,"jungle_gym"],[31,31,"L"],[64,31,"long_wall"]],
+ [[45,29,18,1],[45,29,1,12],[62,29,1,12],[45,40,7,1],[56,40,7,1],[51,33,1,3],[58,34,1,3],[8,27,12,1],[92,27,12,1],
+ [22,8,10,1],[22,8,1,5],[78,8,12,1],[89,8,1,5],[21,70,10,1],[30,66,1,5],[78,71,10,1],[87,66,1,5],[55,7,1,8],[55,68,1,8],[36,10,1,5],[72,10,1,5],[36,69,1,5],[72,69,1,5]]),
+ define("nightfall-hollow-grounds","The Hollow Grounds","Overgrown cemetery","A sunken central hollow is ringed by mausoleum courts, offset grave rows and broken stone corridors.",
+ [[16,14,"U"],[47,14,"jungle_gym"],[78,14,"L"],[16,49,"long_wall"],[47,49,"U"],[78,48,"jungle_gym"],[31,31,"L"],[64,31,"long_wall"],[8,30,"long_wall"],[94,30,"L"],[8,55,"U"],[94,55,"jungle_gym"]],
  [[29,25,"v"],[60,25,"v"],[92,25,"v"],[29,64,"v"],[60,64,"v"],[92,64,"v"],[40,44,"h"],[75,44,"h"]],
  [[37,27,"h"],[70,27,"h"],[101,27,"h"],[37,68,"h"],[70,68,"h"],[101,68,"h"]],
  [{x:9,y:8},{x:12,y:8},{x:9,y:11},{x:12,y:11}],
  {stalker:{x:102,y:75},trapper:{x:99,y:72},infector:{x:104,y:69}},40,
- [[48,31,16,1],[48,31,1,10],[63,31,1,10],[48,40,6,1],[58,40,5,1],[54,35,1,2],[59,34,1,3],[8,29,8,1],[96,29,8,1],[8,57,8,1],[96,57,8,1]])
+ [[48,31,16,1],[48,31,1,10],[63,31,1,10],[48,40,6,1],[58,40,5,1],[54,35,1,2],[59,34,1,3],[8,29,8,1],[96,29,8,1],[8,57,8,1],[96,57,8,1],
+ [23,8,8,1],[23,8,1,6],[80,8,9,1],[88,8,1,6],[23,70,9,1],[31,66,1,5],[79,70,10,1],[88,65,1,6],[55,8,1,7],[55,68,1,7],[36,10,1,5],[73,10,1,5],[36,69,1,5],[73,69,1,5]])
 ];
 MAPS[0].decorations = [{x:22,y:10,type:"tree"},{x:40,y:9,type:"shrub"},{x:70,y:10,type:"tree"},{x:92,y:12,type:"tree"},{x:11,y:31,type:"shrub"},{x:101,y:34,type:"tree"},{x:24,y:43,type:"stone"},{x:88,y:43,type:"shrub"},{x:15,y:68,type:"tree"},{x:42,y:73,type:"stone"},{x:70,y:75,type:"tree"},{x:95,y:68,type:"shrub"},{x:35,y:20,type:"weed"},{x:76,y:22,type:"weed"},{x:34,y:57,type:"stone"},{x:85,y:57,type:"weed"}];
 MAPS[1].decorations = [{x:22,y:10,type:"barrel"},{x:37,y:9,type:"debris"},{x:69,y:10,type:"barrel"},{x:91,y:12,type:"debris"},{x:10,y:30,type:"cable"},{x:101,y:34,type:"debris"},{x:25,y:44,type:"barrel"},{x:88,y:44,type:"cable"},{x:16,y:66,type:"debris"},{x:40,y:73,type:"barrel"},{x:71,y:75,type:"debris"},{x:95,y:67,type:"cable"},{x:35,y:21,type:"debris"},{x:76,y:22,type:"barrel"},{x:34,y:57,type:"cable"},{x:85,y:57,type:"debris"}];

@@ -11,8 +11,11 @@ import {
 } from "../interactions";
 
 export function initKillerAI(game, k) {
+  k.ai.knownGeneratorIds = game.generators.map((gen) => gen.id);
+  k.ai.generatorIntel = {};
   if (k.type === "trapper") {
     k.ai.trapSpots = buildTrapSpots(game);
+    for (const gen of game.generators) addKnownGeneratorTrapSpots(game, k, gen);
   } else {
     k.ai.trapSpots = [];
   }
@@ -89,8 +92,27 @@ export function updateKillerAI(game, k, dt) {
   if(ai.state==="chase"){ai.chaseTime=(ai.chaseTime||0)+dt;if(ai.chaseTime>=60)ai.bloodlust=Math.min(3,1+Math.floor((ai.chaseTime-60)/30));}
   else {ai.chaseTime=0;ai.bloodlust=0;ai.bloodlustTargetId=null;}
 
-  ai.knownGeneratorIds=ai.knownGeneratorIds||[];ai.knownGateIds=ai.knownGateIds||[];
-  for(const gen of game.generators)if(dist(k.x,k.y,gen.x,gen.y)<280&&hasLOS(game.map,k.x,k.y,gen.x,gen.y)&&!ai.knownGeneratorIds.includes(gen.id)){ai.knownGeneratorIds.push(gen.id);addKnownGeneratorTrapSpots(game,k,gen);}
+  ai.knownGeneratorIds = game.generators.map((gen) => gen.id);
+  ai.knownGateIds=ai.knownGateIds||[];
+  ai.generatorIntel=ai.generatorIntel||{};
+  const hearRange = def.soundRange * ((k.mods && k.mods.clueRange) || 1);
+  for (const gen of game.generators) {
+    const d = dist(k.x, k.y, gen.x, gen.y);
+    const visible = d <= def.visionRange && hasLOS(game.map, k.x, k.y, gen.x, gen.y);
+    const intel = ai.generatorIntel[gen.id] || (ai.generatorIntel[gen.id] = { progress: null, workingUntil: 0, lastSeenAt: 0, lastHeardAt: 0 });
+    if (visible) {
+      intel.progress = gen.progress || 0;
+      intel.lastSeenAt = game.time;
+      if (gen.repairingIds?.length) intel.workingUntil = Math.max(intel.workingUntil, game.time + 2.8);
+    }
+    if (d <= hearRange) {
+      const repairNoise = (game.noiseEvents || []).slice().reverse().find((n) => n.type === "repair" && n.genId === gen.id && game.time - n.t <= 2.8);
+      if (repairNoise) {
+        intel.workingUntil = Math.max(intel.workingUntil, repairNoise.t + 3.2);
+        intel.lastHeardAt = repairNoise.t;
+      }
+    }
+  }
   for(const gate of game.gates)if(dist(k.x,k.y,gate.x,gate.y)<280&&hasLOS(game.map,k.x,k.y,gate.x,gate.y)&&!ai.knownGateIds.includes(gate.id))ai.knownGateIds.push(gate.id);
   if(game.hatch?.open&&dist(k.x,k.y,game.hatch.x,game.hatch.y)<240&&hasLOS(game.map,k.x,k.y,game.hatch.x,game.hatch.y)){ai.knownHatch={x:game.hatch.x,y:game.hatch.y,t:game.time};ai.hatchSearchPoint=null;}
   // ---- perception ----
@@ -580,16 +602,22 @@ function choosePatrolTarget(game,k){
    const best=ai.trapSpots.filter(sp=>!sp.placed).map(sp=>({sp,score:dist(k.x,k.y,sp.x,sp.y)+sp.priority*105})).sort((a,b)=>a.score-b.score)[0];
    if(best&&best.score<260)return{type:"trapspot",x:best.sp.x,y:best.sp.y};
  }
- const candidates=game.generators.filter(g=>!g.repaired&&(g.progress||0)>0.001&&ai.knownGeneratorIds?.includes(g.id)&&game.time-(ai.genPatrolledAt?.[g.id]||-Infinity)>16)
-   .map(g=>{const workers=game.survivors.filter(s=>s.repairTargetId===g.id&&!["hooked","downed","carried","escaped","sacrificed"].includes(s.status)).length;
-     const recent=(game.noiseEvents||[]).reduce((v,n)=>Math.max(v,n.type==="repair"&&dist(n.x,n.y,g.x,g.y)<90?Math.max(0,8-(game.time-n.t)):0),0);
-     return{g,score:dist(k.x,k.y,g.x,g.y)-Math.min(95,(g.progress||0)*85)-workers*42-recent*7};
-   }).sort((a,b)=>a.score-b.score);
+ const candidates=game.generators.filter(g=>{
+   if(g.repaired||game.time-(ai.genPatrolledAt?.[g.id]||-Infinity)<=16)return false;
+   const intel=ai.generatorIntel?.[g.id];if(!intel)return false;
+   const d=dist(k.x,k.y,g.x,g.y);
+   const visibleNearby=d<=Math.min(320,game.killerDef.visionRange)&&hasLOS(game.map,k.x,k.y,g.x,g.y);
+   const activelyWorked=intel.workingUntil>=game.time;
+   const progressedNearby=visibleNearby&&(intel.progress||0)>0.001;
+   return activelyWorked||progressedNearby;
+ }).map(g=>{
+   const intel=ai.generatorIntel[g.id],active=intel.workingUntil>=game.time,progress=intel.progress||0;
+   return{g,score:dist(k.x,k.y,g.x,g.y)-Math.min(105,progress*0.9)-(active?90:0)};
+ }).sort((a,b)=>a.score-b.score);
  const target=candidates[0]?.g;
  if(target){ai.generatorSearchPoint=null;return{type:"gen",id:target.id,x:target.x,y:target.y};}
- if((ai.knownGeneratorIds||[]).length>=game.generators.length)return null;
- if(!ai.generatorSearchPoint)ai.generatorSearchPoint=nextSearchPoint(game,k,ai,"generators",null,game.getPathOpts());
- return{type:"scout",...ai.generatorSearchPoint};
+ ai.generatorSearchPoint=null;
+ return null;
 }
 
 function hasDirectRoute(game, k, tx, ty, dt) {

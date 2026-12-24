@@ -780,6 +780,11 @@ export class Renderer {
           }
           ctx.fillStyle = "#475569"; ctx.fillRect(x - 9, y - 12, 18, 3); ctx.fillRect(x - 9, y + 9, 18, 3);
         }
+        if (p.dropFromSide) {
+          ctx.fillStyle = "rgba(254,240,138,0.8)";
+          if (p.dir === "h") ctx.fillRect(x - 14, p.dropFromSide === "south" ? y + 7 : y - 9, 28, 2);
+          else ctx.fillRect(p.dropFromSide === "east" ? x + 7 : x - 9, y - 14, 2, 28);
+        }
         ctx.strokeStyle = "#fbbf24";
         ctx.globalAlpha = 0.65;
         ctx.lineWidth = 1.5;

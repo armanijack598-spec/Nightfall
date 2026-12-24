@@ -15,6 +15,18 @@ import {
 
 const TAU = Math.PI * 2;
 
+function palletSide(pallet, x, y) {
+  const value = pallet.dir === "h" ? y - pallet.y : x - pallet.x;
+  return value > 5 ? 1 : value < -5 ? -1 : 0;
+}
+function canDropPalletForThreat(pallet, survivor, killer) {
+  if (!killer) return false;
+  if (dist(killer.x, killer.y, pallet.x, pallet.y) <= 34) return true;
+  const survivorSide = palletSide(pallet, survivor.x, survivor.y);
+  const killerSide = palletSide(pallet, killer.x, killer.y);
+  return survivorSide !== 0 && killerSide !== 0 && survivorSide !== killerSide;
+}
+
 const DBD_UNITS_PER_METER = 28;
 const DBD_CHASE_END_DISTANCE = 18 * DBD_UNITS_PER_METER;
 const DBD_LOST_SIGHT_SECONDS = 8;
@@ -53,8 +65,8 @@ export function updateSurvivorAI(game, s, dt) {
   }
 
   // ---- perception: only what this survivor can see/hear, plus team callouts ----
-  ai.knownGeneratorIds=ai.knownGeneratorIds||[];ai.knownGateIds=ai.knownGateIds||[];
-  for(const gen of game.generators)if(dist(s.x,s.y,gen.x,gen.y)<280&&hasLOS(game.map,s.x,s.y,gen.x,gen.y)&&!ai.knownGeneratorIds.includes(gen.id))ai.knownGeneratorIds.push(gen.id);
+  ai.knownGeneratorIds = game.generators.map((gen) => gen.id);
+  ai.knownGateIds=ai.knownGateIds||[];
   for(const gate of game.gates)if(dist(s.x,s.y,gate.x,gate.y)<280&&hasLOS(game.map,s.x,s.y,gate.x,gate.y)&&!ai.knownGateIds.includes(gate.id))ai.knownGateIds.push(gate.id);
   if(game.hatch?.open&&dist(s.x,s.y,game.hatch.x,game.hatch.y)<240&&hasLOS(game.map,s.x,s.y,game.hatch.x,game.hatch.y))ai.knownHatch={x:game.hatch.x,y:game.hatch.y,t:game.time};
   const killer = game.killer;
@@ -677,16 +689,16 @@ function executeFlee(game, s, dt, opts) {
       let pal = null;
       let palD = 125;
       for (const pl of game.pallets) {
-        if (pl.state !== "up") continue;
+        if (pl.state !== "up" || !canDropPalletForThreat(pl, s, kk)) continue;
         const d = dist(s.x, s.y, pl.x, pl.y);
-        if (d < palD && dist(kk.x, kk.y, pl.x, pl.y) < 130) {
+        if (d < palD && dist(kk.x, kk.y, pl.x, pl.y) < 155) {
           palD = d;
           pal = pl;
         }
       }
       if (pal) {
         if (palD <= 42) {
-          if (dist(kk.x, kk.y, pal.x, pal.y) < 86) {
+          if (canDropPalletForThreat(pal, s, kk) && dist(kk.x, kk.y, pal.x, pal.y) < 155) {
             dropPallet(game, s, pal);
             ai.path = null;
             ai.pathTimer = 0;
@@ -700,9 +712,10 @@ function executeFlee(game, s, dt, opts) {
     }
     // drop a standing pallet when the killer is right on top of us
     const palletUp = game.pallets.find(
-      (pl) => pl.state === "up" && dist(s.x, s.y, pl.x, pl.y) < 46 && dist(kk.x, kk.y, pl.x, pl.y) < 64
+      (pl) => pl.state === "up" && dist(s.x, s.y, pl.x, pl.y) < 46 &&
+        dist(kk.x, kk.y, pl.x, pl.y) < 155 && canDropPalletForThreat(pl, s, kk)
     );
-    if (palletUp && kd < 110) {
+    if (palletUp && kd < 150) {
       dropPallet(game, s, palletUp);
       ai.path = null;
       ai.pathTimer = 0;

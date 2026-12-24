@@ -939,6 +939,11 @@ export class Game {
     if (this.noiseEvents.length > 0 && t - this.noiseEvents[0].t > 10) {
       this.noiseEvents = this.noiseEvents.filter((n) => t - n.t <= 10);
     }
+    // Stereo positional audio follows the locally controlled character.
+    if (this.audio?.setListenerPosition) {
+      const listener = this.mode === "killer" ? this.killer : (this.playerSurvivor || this.killer);
+      if (listener) this.audio.setListenerPosition(listener.x, listener.y);
+    }
     // heartbeat audio for the survivor player
     if (this.mode === "survivor" && this.playerSurvivor && this.audio) {
       const ps = this.playerSurvivor;
@@ -1629,12 +1634,18 @@ export class Game {
         if (g && !g.open && I.dist(s.x, s.y, g.x, g.y) < 68 && (s.status === "healthy" || s.status === "injured")) {
           g.progress += dt / (SURVIVOR_BASE.gateOpenTime * (this.killer.mods?.gateSlow || 1)) * (mods.gateSpeed || 1) * (mods.allActionSpeed || 1) * resilienceMultiplier * (s.hasImplant ? 0.5 * (this.killer.mods?.implantActionMult || 1) : 1);
           g.opening = true;
+          if (!g.nextNoiseAt || this.time >= g.nextNoiseAt) {
+            g.nextNoiseAt = this.time + 2.4;
+            this.noiseEvents.push({ x: g.x, y: g.y, type: "gate_opening", t: this.time, gateId: g.id });
+            this.audio.gateOpeningAt?.(g.x, g.y);
+          }
           if (g.progress >= 1) {
             g.progress = 1;
             g.open = true;
             g.opening = false;
             this._opts = null;
-            this.audio.escape();
+            if (this.audio.gateOpenedAt) this.audio.gateOpenedAt(g.x, g.y);
+            else this.audio.escape();
             this.pushMessage(`${g.side === "left" ? "West" : "East"} gate opened!`);
             this.spawnBurst(g.x, g.y, "#22c55e", 10);
             I.addClue(this, g.x, g.y, "gate");
@@ -1644,6 +1655,12 @@ export class Game {
       }
     }
 
+    for (const gate of this.gates) {
+      if (!gate.open && !this.survivors.some((sv) => sv.openingGateId === gate.id)) {
+        gate.opening = false;
+        gate.nextNoiseAt = 0;
+      }
+    }
     // decay interrupted rescue/revive progress
     for (const t of this.survivors) {
       if (t.status === "hooked") {
@@ -1679,6 +1696,10 @@ export class Game {
         if (this.cheats.fastGens && this.mode === "survivor") rate *= 4;
         gen.progress = Math.min(100, gen.progress + rate * dt);
         gen.regressing = false;
+        if (!gen.nextRepairNoiseAt || this.time >= gen.nextRepairNoiseAt) {
+          gen.nextRepairNoiseAt = this.time + 2.4;
+          this.noiseEvents.push({ x: gen.x, y: gen.y, type: "repair", t: this.time, genId: gen.id });
+        }
         gen.power = Math.min(1, gen.power + dt * 2.5);
 
         // skill checks
