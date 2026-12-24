@@ -32,7 +32,8 @@ assert.ok(permanentMaps.every((map) =>
 ), "Permanent maps must pass asymmetrical topology, route-choice, and objective-distribution checks");
 const STEP = 1 / 30;
 const MATCHES = 5;
-const MAX_SECONDS = 360;
+// Five-match CI coverage; longer browser captures are produced separately.
+const MAX_SECONDS = 180;
 const killerTypes = ["stalker", "trapper", "infector"];
 const results = [];
 const replays = [];
