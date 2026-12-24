@@ -90,8 +90,8 @@ export function updateKillerAI(game, k, dt) {
   else {ai.chaseTime=0;ai.bloodlust=0;ai.bloodlustTargetId=null;}
 
   ai.knownGeneratorIds=ai.knownGeneratorIds||[];ai.knownGateIds=ai.knownGateIds||[];
-  for(const gen of game.generators)if(dist(k.x,k.y,gen.x,gen.y)<240&&hasLOS(game.map,k.x,k.y,gen.x,gen.y)&&!ai.knownGeneratorIds.includes(gen.id)){ai.knownGeneratorIds.push(gen.id);addKnownGeneratorTrapSpots(game,k,gen);}
-  for(const gate of game.gates)if(dist(k.x,k.y,gate.x,gate.y)<230&&hasLOS(game.map,k.x,k.y,gate.x,gate.y)&&!ai.knownGateIds.includes(gate.id))ai.knownGateIds.push(gate.id);
+  for(const gen of game.generators)if(dist(k.x,k.y,gen.x,gen.y)<280&&hasLOS(game.map,k.x,k.y,gen.x,gen.y)&&!ai.knownGeneratorIds.includes(gen.id)){ai.knownGeneratorIds.push(gen.id);addKnownGeneratorTrapSpots(game,k,gen);}
+  for(const gate of game.gates)if(dist(k.x,k.y,gate.x,gate.y)<280&&hasLOS(game.map,k.x,k.y,gate.x,gate.y)&&!ai.knownGateIds.includes(gate.id))ai.knownGateIds.push(gate.id);
   if(game.hatch?.open&&dist(k.x,k.y,game.hatch.x,game.hatch.y)<240&&hasLOS(game.map,k.x,k.y,game.hatch.x,game.hatch.y)){ai.knownHatch={x:game.hatch.x,y:game.hatch.y,t:game.time};ai.hatchSearchPoint=null;}
   // ---- perception ----
   let seen = null;
@@ -273,10 +273,12 @@ function think(game, k, seen) {
     }
     // Public DBD chase-end rules: break pursuit beyond 18m or after 8s
     // without line of sight. A chase is not abandoned just because no hit landed.
-    const chaseEndDistance = 18 * 28;
+    const baseChaseDistance = 18 * 28;
+    const stateDistance = target.status === "downed" ? Infinity : target.status === "injured" ? baseChaseDistance * 1.35 : baseChaseDistance;
+    const recentHit = ai.lastHitTargetId === target.id && time - (ai.lastHitAt || -Infinity) < 4.5;
     const lostLOSFor = time - (ai.targetLastLOSTAt ?? ai.targetSeenAt ?? time);
     const targetDistance = dist(k.x, k.y, target.x, target.y);
-    if (targetDistance > chaseEndDistance || (!hasTargetLOS && lostLOSFor >= 8)) {
+    if ((!recentHit && targetDistance > stateDistance) || (!recentHit && target.status !== "downed" && !hasTargetLOS && lostLOSFor >= 8)) {
       ai.state = "search";
       ai.searchTimer = Math.max(def.ai.searchTime, 5);
       ai.lastKnown = { x: target.x, y: target.y, t: time };
@@ -598,7 +600,14 @@ function moveToward(game, k, tx, ty, speed, dt, direct) {
     k.vy = 0;
     return;
   }
-  const canDirect = pathClear(game.map, k.x, k.y, tx, ty, opts);
+  const targetCellX = Math.floor(tx / TILE), targetCellY = Math.floor(ty / TILE);
+  ai.directRouteTimer = (ai.directRouteTimer || 0) - dt;
+  if (ai.directRouteTimer <= 0 || ai.directRouteCellX !== targetCellX || ai.directRouteCellY !== targetCellY) {
+    ai.directRouteClear = pathClear(game.map, k.x, k.y, tx, ty, opts);
+    ai.directRouteTimer = 0.12;
+    ai.directRouteCellX = targetCellX; ai.directRouteCellY = targetCellY;
+  }
+  const canDirect = ai.directRouteClear;
   if (canDirect) {
     const ang = Math.atan2(ty - k.y, tx - k.x);
     k.facing = ang;

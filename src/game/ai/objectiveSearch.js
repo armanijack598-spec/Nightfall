@@ -17,14 +17,15 @@ function getPoints(game,channel,sideFilter,opts){
     const points=[],worldW=game.worldW||width*TILE;
     for(const side of ["left","right"]){
       if(sideFilter&&side!==sideFilter)continue;
-      const authored=game.layout?.gateSpawnSockets?.[side];
-      const ys=Array.isArray(authored)&&authored.length?authored:Array.from({length:Math.ceil((height-10)/4)},(_,i)=>5+i*4).filter(y=>y<height-5);
-      for(const ty of ys)points.push({id:`${side}:${ty}`,side,x:side==="left"?52:worldW-52,y:(ty+1)*TILE});
+      const authored=game.layout?.gateSpawnSockets?.[side]||[];
+      const ty=authored.length?Math.round(authored.reduce((sum,v)=>sum+v,0)/authored.length):Math.floor(height/2);
+      points.push({id:`${side}:sweep`,side,x:side==="left"?52:worldW-52,y:(ty+1)*TILE});
     }
     return points;
   }
   const points=[],used=new Set();
-  for(let ty=6;ty<height-6;ty+=9)for(let tx=6;tx<width-6;tx+=9){
+  // Coarse, overlapping search zones reduce redundant travel across the map.
+  for(let ty=8;ty<height-6;ty+=11)for(let tx=8;tx<width-6;tx+=11){
     const p=nearestFloor(game.map,tx,ty,opts);if(!p)continue;
     const id=`${Math.round(p.x/TILE)}:${Math.round(p.y/TILE)}`;
     if(used.has(id))continue;used.add(id);points.push({id,x:p.x,y:p.y});

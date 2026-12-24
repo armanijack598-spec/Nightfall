@@ -161,16 +161,27 @@ export function hasLOS(map, x1, y1, x2, y2) {
 }
 
 // ---- PathFinding.js A* with agent-clearance inflation ----
+const clearanceOffsetCache = new Map();
 function clearanceOffsets(radius) {
+  const key = Math.max(0, radius || 0);
+  if (clearanceOffsetCache.has(key)) return clearanceOffsetCache.get(key);
   const offsets = [[0, 0]];
   for (let i = 0; i < 16; i++) {
     const angle = (Math.PI * 2 * i) / 16;
-    offsets.push([Math.cos(angle) * radius, Math.sin(angle) * radius]);
+    offsets.push([Math.cos(angle) * key, Math.sin(angle) * key]);
   }
+  clearanceOffsetCache.set(key, offsets);
   return offsets;
 }
+const walkabilityCache = new WeakMap();
+const noPathOptions = {};
 function buildWalkabilityGrid(map, opts) {
   const radius = Math.max(0, opts?.radius ?? 11);
+  const cacheKey = opts && typeof opts === "object" ? opts : noPathOptions;
+  let byOptions = walkabilityCache.get(map);
+  if (!byOptions) { byOptions = new WeakMap(); walkabilityCache.set(map, byOptions); }
+  const cached = byOptions.get(cacheKey);
+  if (cached && cached.radius === radius) return cached.matrix;
   const offsets = clearanceOffsets(radius);
   const matrix = [];
   for (let y=0;y<MAP_H;y++) {
@@ -181,6 +192,7 @@ function buildWalkabilityGrid(map, opts) {
     }
     matrix.push(row);
   }
+  byOptions.set(cacheKey, { radius, matrix });
   return matrix;
 }
 function nearestWalkable(matrix, tx, ty) {
@@ -225,7 +237,7 @@ export function findPath(map,sx,sy,gx,gy,opts) {
 }
 
 export function pathClear(map,x1,y1,x2,y2,opts){
-  const dx=x2-x1,dy=y2-y1,d=Math.hypot(dx,dy),steps=Math.max(1,Math.ceil(d/6)),r=opts?.radius||11;
+  const dx=x2-x1,dy=y2-y1,d=Math.hypot(dx,dy),steps=Math.max(1,Math.ceil(d/9)),r=opts?.radius||11;
   const offsets=clearanceOffsets(r);
   for(let i=0;i<=steps;i++){const x=x1+dx*i/steps,y=y1+dy*i/steps;for(const [ox,oy] of offsets)if(map.isSolidAt(x+ox,y+oy,opts))return false;}return true;
 }

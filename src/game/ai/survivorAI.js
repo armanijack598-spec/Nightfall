@@ -54,8 +54,8 @@ export function updateSurvivorAI(game, s, dt) {
 
   // ---- perception: only what this survivor can see/hear, plus team callouts ----
   ai.knownGeneratorIds=ai.knownGeneratorIds||[];ai.knownGateIds=ai.knownGateIds||[];
-  for(const gen of game.generators)if(dist(s.x,s.y,gen.x,gen.y)<240&&hasLOS(game.map,s.x,s.y,gen.x,gen.y)&&!ai.knownGeneratorIds.includes(gen.id))ai.knownGeneratorIds.push(gen.id);
-  for(const gate of game.gates)if(dist(s.x,s.y,gate.x,gate.y)<230&&hasLOS(game.map,s.x,s.y,gate.x,gate.y)&&!ai.knownGateIds.includes(gate.id))ai.knownGateIds.push(gate.id);
+  for(const gen of game.generators)if(dist(s.x,s.y,gen.x,gen.y)<280&&hasLOS(game.map,s.x,s.y,gen.x,gen.y)&&!ai.knownGeneratorIds.includes(gen.id))ai.knownGeneratorIds.push(gen.id);
+  for(const gate of game.gates)if(dist(s.x,s.y,gate.x,gate.y)<280&&hasLOS(game.map,s.x,s.y,gate.x,gate.y)&&!ai.knownGateIds.includes(gate.id))ai.knownGateIds.push(gate.id);
   if(game.hatch?.open&&dist(s.x,s.y,game.hatch.x,game.hatch.y)<240&&hasLOS(game.map,s.x,s.y,game.hatch.x,game.hatch.y))ai.knownHatch={x:game.hatch.x,y:game.hatch.y,t:game.time};
   const killer = game.killer;
   if (killer) {
@@ -336,7 +336,7 @@ function decide(game, s) {
   const committedGen=gens.find(g=>g.id===ai.repairGenId);
   const committedWorkers=committedGen?game.survivors.filter(o=>activeWorker(o)&&o.repairTargetId===committedGen.id).length:0;
   const committed=!!(committedGen&&ai.action==="repair"&&!danger&&(committedWorkers<1||committedGen.progress>=72));
-  if(gens.length===0||(unknownGens.length>0&&allKnownStaffed&&!committed)){
+  if(unknownGens.length>0&&(gens.length===0||(allKnownStaffed&&!committed))){
     if(!ai.generatorSearchPoint)ai.generatorSearchPoint=nextSearchPoint(game,s,ai,"generators",null,game.getPathOpts());
     ai.action="search_generator";return;
   }

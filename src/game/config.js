@@ -7,11 +7,11 @@ export const WORLD_H = MAP_H * TILE;
 
 export const SURVIVOR_BASE = {
   radius: 11,
-  walkSpeed: 96,
-  runSpeed: 124,
+  walkSpeed: 100,
+  runSpeed: 130,
   crawlSpeed: 32,
   vaultTime: 0.55,
-  repairRate: 2.4, // % per second, solo
+  repairRate: 1.8, // % per second, solo; slower pacing gives the Killer time to contest objectives
   repairStack: [1, 0.82, 0.68, 0.58], // per-survivor multiplier by number repairing
   skillIntervalMin: 5.0,
   skillIntervalMax: 9.0,
@@ -46,7 +46,7 @@ export const KILLERS = {
     color: "#e5484d",
     accent: "#ff8a8a",
     radius: 12,
-    speed: 130,
+    speed: 136,
     carryingSpeedMult: 0.86,
     attackRange: 58,
     attackArc: 1.15,
@@ -82,7 +82,7 @@ export const KILLERS = {
     color: "#b45309",
     accent: "#fbbf24",
     radius: 12,
-    speed: 126,
+    speed: 132,
     carryingSpeedMult: 0.84,
     attackRange: 58,
     attackArc: 1.15,
@@ -113,7 +113,7 @@ export const KILLERS = {
   },
   infector: {
     id: "infector", name: "The Infector", title: "The Sporebound", description: "Spray an aimable stream of spores to build infection. The power uses a limited tank that recharges after it is emptied. Survivors can let infection fade or search a Removal Station after it reaches full strength.",
-    color: "#65a30d", accent: "#bef264", radius: 12, speed: 128, carryingSpeedMult: 0.85,
+    color: "#65a30d", accent: "#bef264", radius: 12, speed: 134, carryingSpeedMult: 0.85,
     attackRange: 58, attackArc: 1.15, attackWindup: 0.38, attackCooldown: 1.65, attackMissSlow: 0.38,
     vaultTime: 0.88, palletBreakTime: 2.5, visionRange: 360, visionHalfAngle: 1.2, hearingRange: 150, clueDuration: 5, soundRange: 500,
     ability: { name: "Spore Stream", description: "• Hold to spray an aimable stream of spores.\n• The stream steadily infects Survivors in its path.\n• The tank lasts 5 seconds and takes 8 seconds to recharge when empty.\n• An implanted Survivor rescued from a Hook is Hindered (8s), Oblivious (18s), and Broken (14s).", tankSeconds: 5, rechargeTime: 8, streamRange: 190, streamWidth: 29, infectionPerSecond: 38, chargeDrainPerSecond: 20 },
