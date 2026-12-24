@@ -267,9 +267,34 @@ export class Renderer3D {
     for (const gen of game.generators || []) {
       if (gen._mesh3d) gen._mesh3d.children[0].material = gen.repaired ? materials.green : materials.generator;
     }
-    this.scene.fog.near = 420;
-    this.scene.fog.far = 2200;
+    if (!this.particlePool) this._buildParticlePool();
+    const particles = game.particles || [];
+    for (let i = 0; i < this.particlePool.length; i++) {
+      const mesh = this.particlePool[i];
+      const particle = particles[i];
+      mesh.visible = !!particle;
+      if (!particle) continue;
+      const life = Math.max(0, particle.life / (particle.maxLife || 0.6));
+      mesh.position.set(particle.x, 6 + (1 - life) * 18, particle.y);
+      mesh.scale.setScalar(Math.max(0.35, (particle.size || 3) * (0.35 + life * 0.65)));
+      mesh.material.opacity = Math.min(1, life * 1.8);
+      mesh.material.color.set(particle.color || "#fbbf24");
+    }
+    this.scene.fog.near = 700;
+    this.scene.fog.far = 4200;
     this.webgl.render(this.scene, this.camera);
+  }
+
+  _buildParticlePool() {
+    this.particlePool = [];
+    const geometry = new THREE.SphereGeometry(1, 7, 6);
+    for (let i = 0; i < 90; i++) {
+      const material = new THREE.MeshBasicMaterial({ color: "#fbbf24", transparent: true, opacity: 0, depthWrite: false });
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.visible = false;
+      this.dynamic.add(mesh);
+      this.particlePool.push(mesh);
+    }
   }
 
   dispose() {
