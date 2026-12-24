@@ -1,6 +1,7 @@
 // AI killer state machines for The Stalker and The Trapper
 import { KILLERS, MAP_DEF, TILE, WORLD_W } from "../config";
 import { findPath, followPath, setPath, hasLOS, pathClear, tileCenter, randomFloorNear } from "../navigation";
+import { nextSearchPoint, markSearchPoint } from "./objectiveSearch";
 import { createMemorySystem, rememberEntity, recallEntity, scoreKillerTarget } from "./yukaTactics";
 import {
   dist,
@@ -256,7 +257,7 @@ function think(game, k, seen) {
       const alternateScore = dist(k.x, k.y, seen.x, seen.y) - (seen.status === "downed" ? 90 : seen.status === "injured" ? 28 : 0);
       const currentScore = dist(k.x, k.y, target.x, target.y) - (target.status === "downed" ? 90 : target.status === "injured" ? 28 : 0);
       if (alternateScore + 72 < currentScore && time >= (seen.recentlyUnhookedUntil || 0)) {
-        ai.targetId = seen.id;
+        ai.targetId = seen.id;ai.chaseTime=0;ai.bloodlust=0;ai.bloodlustTargetId=seen.id;
         ai.lastKnown = { x: seen.x, y: seen.y, t: time };
         ai.lastSeenAt = time;
         ai.targetLastLOSTAt = time;
@@ -338,7 +339,7 @@ function act(game, k, dt, seen) {
   const def = game.killerDef;
   const time = game.time;
   const mods = k.mods || game.emptyMods;
-  const speed = k.speed * (ai.state === "chase" ? (mods.chaseSpeed || 1) : 1);
+  const speed = k.speed * (ai.state === "chase" ? (mods.chaseSpeed || 1) * (1 + Math.min(0.15,(ai.bloodlust||0)*0.05)) : 1);
 
   if(ai.state==="wander"){const p=ai.wanderPos||randomFloorNear(game.map,k.x/TILE,k.y/TILE,8,game.getPathOpts());if(dist(k.x,k.y,p.x,p.y)<34){k.vx=0;k.vy=0;if(time>=(ai.wanderRefreshAt||0)){ai.wanderPos=randomFloorNear(game.map,k.x/TILE,k.y/TILE,9,game.getPathOpts());ai.wanderRefreshAt=time+3.5+Math.random()*2.5;ai.path=null;ai.pathTimer=0;}}else moveToward(game,k,p.x,p.y,speed,dt,false);return;}
   if (ai.state === "chase" || ai.state === "pickup") {
@@ -513,6 +514,12 @@ function act(game, k, dt, seen) {
 
   // Close an open hatch once no immediate chase or carry takes precedence.
   if(game.hatch?.open&&ai.knownHatch&&time-(ai.knownHatch.t||0)<20){const hd=dist(k.x,k.y,ai.knownHatch.x,ai.knownHatch.y);if(hd<48){game.startKillerAction(k,"close_hatch",{hatchId:game.hatch.id});return;}moveToward(game,k,ai.knownHatch.x,ai.knownHatch.y,speed,dt,false);return;}
+  if(game.hatch?.open&&!ai.knownHatch){
+    const point=nextSearchPoint(game,k,ai,"hatch",null,game.getPathOpts());
+    if(dist(k.x,k.y,point.x,point.y)<30)markSearchPoint(ai,"hatch",point);
+    else moveToward(game,k,point.x,point.y,speed,dt,false);
+    return;
+  }
 
   // ---- Patrol ----
   const target = choosePatrolTarget(game, k);
@@ -520,7 +527,14 @@ function act(game, k, dt, seen) {
   const d = dist(k.x, k.y, target.x, target.y);
 
   if(target.type==="gen"&&target.id){const gen=game.generators.find(g=>g.id===target.id);if(gen&&gen.progress>50&&d<48&&!gen.repaired&&!gen.kickLocked&&k.attack.phase==="ready"&&!k.action){game.startKillerAction(k,"kick_gen",{genId:gen.id});return;}if(d<40){ai.genPatrolledAt=ai.genPatrolledAt||{};ai.genPatrolledAt[target.id]=time;ai.path=null;ai.pathTimer=0;}}
-  if(target.type==="gate"&&d<40){k.vx=0;k.vy=0;ai.gatePatrolIndex=((ai.gatePatrolIndex||0)+1)%Math.max(1,game.gates.length);ai.path=null;ai.pathTimer=0;return;}
+  if(target.type==="gate_search"&&d<30){markSearchPoint(ai,"gates",target);k.vx=0;k.vy=0;ai.path=null;ai.pathTimer=0;return;}
+  if(target.type==="scout"&&d<30){markSearchPoint(ai,"generators",target);k.vx=0;k.vy=0;ai.path=null;ai.pathTimer=0;return;}
+  if(target.type==="gate"&&d<40){
+    k.vx=0;k.vy=0;k.facing+=dt*0.65;
+    if(!ai.gatePatrolArrived){ai.gatePatrolArrived=true;ai.gatePatrolHoldUntil=time+3;}
+    if(time>=ai.gatePatrolHoldUntil){ai.gatePatrolArrived=false;ai.gatePatrolCurrentId=null;ai.gatePatrolIndex=((ai.gatePatrolIndex||0)+1)%Math.max(1,game.gates.filter(g=>ai.knownGateIds?.includes(g.id)).length);}
+    return;
+  }
   if (target.type === "trapspot") {
     if (d < 30) {
       if (k.trapsLeft > 0 && k.abilityCooldown <= 0 && k.attack.phase === "ready") {
@@ -548,120 +562,27 @@ function act(game, k, dt, seen) {
 
 function choosePatrolTarget(game,k){
  const ai=k.ai;
- if(k.type==="trapper"&&k.trapsLeft>0&&ai.trapSpots){const best=ai.trapSpots.filter(s=>!s.placed).map(sp=>({sp,score:dist(k.x,k.y,sp.x,sp.y)+sp.priority*105})).sort((a,b)=>a.score-b.score)[0];if(best&&best.score<260)return{type:"trapspot",x:best.sp.x,y:best.sp.y};}
- if(game.gensDone>=5&&game.gates.length){const g=game.gates[(ai.gatePatrolIndex||0)%game.gates.length];return{type:"gate",gateId:g.id,x:g.side==="left"?70:WORLD_W-70,y:g.y};}
- const candidates=game.generators.filter(g=>!g.repaired&&(g.progress||0)>0.001&&ai.knownGeneratorIds?.includes(g.id)&&game.time-(ai.genPatrolledAt?.[g.id]||-Infinity)>16).map(g=>{const workers=game.survivors.filter(s=>s.repairTargetId===g.id&&!["hooked","downed","carried","escaped","sacrificed"].includes(s.status)).length;const recent=(game.noiseEvents||[]).reduce((v,n)=>Math.max(v,n.type==="repair"&&dist(n.x,n.y,g.x,g.y)<90?Math.max(0,8-(game.time-n.t)):0),0);return{g,score:dist(k.x,k.y,g.x,g.y)-Math.min(95,(g.progress||0)*85)-workers*42-recent*7};}).sort((a,b)=>a.score-b.score);
- const target=candidates[0]?.g;if(target)return{type:"gen",id:target.id,x:target.x,y:target.y};
- if(!ai.wanderPos||dist(k.x,k.y,ai.wanderPos.x,ai.wanderPos.y)<40||game.time>=(ai.wanderRefreshAt||0)){ai.wanderPos=randomFloorNear(game.map,k.x/TILE,k.y/TILE,11,game.getPathOpts());ai.wanderRefreshAt=game.time+4+Math.random()*3;}
- return ai.wanderPos?{type:"wander",...ai.wanderPos}:null;
-}
-
-function moveToward(game, k, tx, ty, speed, dt, direct) {
-  const ai = k.ai;
-  const opts = game.getPathOpts();
-  const d = dist(k.x, k.y, tx, ty);
-  if (d < 4) {
-    k.vx = 0;
-    k.vy = 0;
-    return;
-  }
-  const canDirect = pathClear(game.map, k.x, k.y, tx, ty, opts);
-  if (canDirect) {
-    const ang = Math.atan2(ty - k.y, tx - k.x);
-    k.facing = ang;
-    game.moveEntity(k, Math.cos(ang) * speed, Math.sin(ang) * speed, dt);
-    return;
-  }
-  ai.pathTimer = (ai.pathTimer || 0) - dt;
-  const targetChanged = !k.pathTarget || dist(k.pathTarget.x, k.pathTarget.y, tx, ty) > 26;
-  if (ai.pathTimer <= 0 || targetChanged || !k.path) {
-    setPath(k, game.map, tx, ty, opts);
-    ai.pathTimer = 0.55 + Math.random() * 0.2;
-  }
-  const v = followPath(k, speed, dt);
-  if (v.stuck) {
-    k.vx = 0;
-    k.vy = 0;
-    ai.pathTimer = 0.1;
-    k.path = null;
-    return;
-  }
-  if (v.arrived) {
-    k.vx = 0;
-    k.vy = 0;
-    if (k.pathFailed) { ai.pathTimer = 0.15; k.path = null; }
-    return;
-  }
-  if (v.x !== 0 || v.y !== 0) {
-    if (v.dirX !== undefined) k.facing = Math.atan2(v.dirY, v.dirX);
-    game.moveEntity(k, v.x, v.y, dt);
-  } else {
-    // A failed route is not permission to walk through an obstacle. Stop and replan.
-    k.vx = 0;
-    k.vy = 0;
-    if (k.pathFailed) { ai.pathTimer = 0.15; k.path = null; }
-  }
-}
-
-function checkPalletBlock(game, k, target) {
-  for (const p of game.pallets) {
-    if (p.state !== "down") continue;
-    if (dist(k.x, k.y, p.x, p.y) > 46) continue;
-    if (dist(k.x, k.y, target.x, target.y) > 190) continue;
-    let opposite;
-    if (p.dir === "h") opposite = (k.y - p.y) * (target.y - p.y) < 0;
-    else opposite = (k.x - p.x) * (target.x - p.x) < 0;
-    if (!opposite) continue;
-    if (k.attack.phase !== "ready" || k.abilityState) return false;
-    game.startKillerAction(k, "break_pallet", { palletId: p.id });
-    return true;
-  }
-  return false;
-}
-
-function checkWindowVault(game, k, target, dt) {
-  if (k.attack.phase !== "ready" || k.carryingId || k.vault || k.action) return false;
-  for (const w of game.windows) {
-    const axis = w.axis === "v" ? "y" : "x";
-    const killerSide = k[axis] - w[axis];
-    const targetSide = target[axis] - w[axis];
-    if (killerSide * targetSide >= 0) continue;
-    if (dist(target.x, target.y, w.x, w.y) > 175) continue;
-    const d = dist(k.x, k.y, w.x, w.y);
-    if (d > 210) continue;
-    if (d <= 44) {
-      if (startVault(game, k, "window", w)) return true;
-      continue;
-    }
-    const approach = { x: w.x, y: w.y };
-    if (axis === "y") approach.y += Math.sign(killerSide || 1) * 28;
-    else approach.x += Math.sign(killerSide || 1) * 28;
-    if (!pathClear(game.map, k.x, k.y, approach.x, approach.y, game.getPathOpts())) continue;
-    moveToward(game, k, approach.x, approach.y, k.speed, dt, true);
-    return true;
-  }
-  return false;
-}
-
-function nearUnplacedSpot(k, x, y, r) {
-  if (!k.ai.trapSpots) return false;
-  for (const sp of k.ai.trapSpots) {
-    if (!sp.placed && dist(x, y, sp.x, sp.y) <= r) return sp;
-  }
-  return false;
-}
-
-function findBestHook(game, k) {
-  let best = null;
-  let bestD = Infinity;
-  for (const h of game.hooks) {
-    if (h.survivorId) continue;
-    if (game.time < h.cooldownUntil) continue;
-    const d = dist(k.x, k.y, h.x, h.y);
-    if (d < bestD) {
-      bestD = d;
-      best = h;
-    }
-  }
-  return best;
+ if(game.gensDone>=5){
+   const known=game.gates.filter(g=>ai.knownGateIds?.includes(g.id));
+   if(known.length>=2){
+     let gate=known.find(g=>g.id===ai.gatePatrolCurrentId);
+     if(!gate){gate=known[(ai.gatePatrolIndex||0)%known.length];ai.gatePatrolCurrentId=gate.id;ai.gatePatrolArrived=false;}
+     return{type:"gate",gateId:gate.id,x:gate.side==="left"?52:WORLD_W-52,y:gate.y};
+   }
+   const point=nextSearchPoint(game,k,ai,"gates",null,game.getPathOpts());
+   return{type:"gate_search",...point};
+ }
+ if(k.type==="trapper"&&k.trapsLeft>0&&ai.trapSpots){
+   const best=ai.trapSpots.filter(sp=>!sp.placed).map(sp=>({sp,score:dist(k.x,k.y,sp.x,sp.y)+sp.priority*105})).sort((a,b)=>a.score-b.score)[0];
+   if(best&&best.score<260)return{type:"trapspot",x:best.sp.x,y:best.sp.y};
+ }
+ const candidates=game.generators.filter(g=>!g.repaired&&(g.progress||0)>0.001&&ai.knownGeneratorIds?.includes(g.id)&&game.time-(ai.genPatrolledAt?.[g.id]||-Infinity)>16)
+   .map(g=>{const workers=game.survivors.filter(s=>s.repairTargetId===g.id&&!["hooked","downed","carried","escaped","sacrificed"].includes(s.status)).length;
+     const recent=(game.noiseEvents||[]).reduce((v,n)=>Math.max(v,n.type==="repair"&&dist(n.x,n.y,g.x,g.y)<90?Math.max(0,8-(game.time-n.t)):0),0);
+     return{g,score:dist(k.x,k.y,g.x,g.y)-Math.min(95,(g.progress||0)*85)-workers*42-recent*7};
+   }).sort((a,b)=>a.score-b.score);
+ const target=candidates[0]?.g;
+ if(target)return{type:"gen",id:target.id,x:target.x,y:target.y};
+ const point=nextSearchPoint(game,k,ai,"generators",null,game.getPathOpts());
+ return{type:"scout",...point};
 }
