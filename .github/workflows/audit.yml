@@ -5,6 +5,11 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
+      run_loop_tests:
+        description: "Run the slower loop viability laboratory"
+        required: false
+        type: boolean
+        default: false
       record_gameplay:
         description: "Record gameplay videos for this manual run"
         required: false
@@ -63,6 +68,7 @@ jobs:
       - name: Run five-match simulation audit
         run: node scripts/test-matches.mjs
       - name: Run isolated loop viability laboratory
+        if: github.event_name == 'workflow_dispatch' && inputs.run_loop_tests == true
         run: npm run test:loops
       - name: Record five gameplay videos and validate playable MP4 output
         if: github.event_name == 'workflow_dispatch' && inputs.record_gameplay == true
