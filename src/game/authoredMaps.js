@@ -58,6 +58,7 @@ export function getSpawnReachableTiles(map,layout,radius=0){
  return seen;
 }
 function spread(candidates,count,occupied,gap,rng){const pool=shuffle(candidates,rng),out=[],counts=Array(9).fill(0),covered=new Set(),target=Math.min(count,5);for(const p of pool){const s=sector(p);if(covered.has(s)||!far(p,occupied.concat(out),gap))continue;out.push(p);counts[s]++;covered.add(s);if(out.length===target)break;}for(const p of pool){const s=sector(p);if(out.includes(p)||counts[s]>=Math.ceil(count/3)||!far(p,occupied.concat(out),gap))continue;out.push(p);counts[s]++;if(out.length===count)break;}if(out.length<count){for(const p of pool){if(out.includes(p)||!far(p,occupied.concat(out),1.1))continue;out.push(p);if(out.length===count)break;}}return out;}
+function pickDistinct(candidates,count,blocked,rng){const used=new Set(blocked.map(p=>id(p.x,p.y))),out=[];for(const p of shuffle(candidates,rng)){const k=id(p.x,p.y);if(used.has(k))continue;used.add(k);out.push(p);if(out.length===count)break;}return out;}
 function validPallet(map,p){return p.dir==="v"?map.tileAt(p.x,p.y)===0&&map.tileAt(p.x,p.y-1)===1&&map.tileAt(p.x,p.y+1)===1&&map.tileAt(p.x-1,p.y)===0&&map.tileAt(p.x+1,p.y)===0:map.tileAt(p.x,p.y)===0&&map.tileAt(p.x-1,p.y)===1&&map.tileAt(p.x+1,p.y)===1&&map.tileAt(p.x,p.y-1)===0&&map.tileAt(p.x,p.y+1)===0;}
 function validWindow(map,p){return p.axis==="h"?map.tileAt(p.x,p.y)===1&&map.tileAt(p.x,p.y-1)===1&&map.tileAt(p.x,p.y+1)===1&&map.tileAt(p.x-1,p.y)===0&&map.tileAt(p.x+1,p.y)===0:map.tileAt(p.x,p.y)===1&&map.tileAt(p.x-1,p.y)===1&&map.tileAt(p.x+1,p.y)===1&&map.tileAt(p.x,p.y-1)===0&&map.tileAt(p.x,p.y+1)===0;}
 const coverage=points=>new Set(points.map(sector)).size;
@@ -76,8 +77,8 @@ export function createArenaLayout(){
  const generators=spread(floor,7,occupied,7,rng);if(generators.length!==7)throw new Error("Unable to place seven generators.");
  layout.generators=generators.map(p=>({...p}));
  const hooks=spread(floor,9,occupied.concat(generators),4.5,rng);if(hooks.length!==9)throw new Error("Unable to place nine hooks.");layout.hooks=hooks.map(p=>({...p}));
- const lockers=spread(floor,4,occupied.concat(generators,hooks),2.8,rng);if(lockers.length!==4)throw new Error("Unable to place four lockers.");layout.lockers=lockers.map(p=>({...p}));
- const stations=spread(floor,4,occupied.concat(generators,hooks,lockers),3.2,rng);if(stations.length!==4)throw new Error("Unable to place four removal stations.");layout.removalStations=stations.map(p=>({...p}));
+ const lockers=pickDistinct(floor,4,occupied.concat(generators,hooks),rng);if(lockers.length!==4)throw new Error("Unable to place four lockers.");layout.lockers=lockers.map(p=>({...p}));
+ const stations=pickDistinct(floor,4,occupied.concat(generators,hooks,lockers),rng);if(stations.length!==4)throw new Error("Unable to place four removal stations.");layout.removalStations=stations.map(p=>({...p}));
  const finalMap=buildMap(layout),finalReach=getSpawnReachableTiles(finalMap,layout);
  layout.spawnConnectivity=layout.survivorSpawns.concat(Object.values(layout.killerSpawns)).every(p=>finalReach.has(id(p.x,p.y)));
  if(!layout.spawnConnectivity)throw new Error(`A spawn is disconnected on ${base.name}.`);
