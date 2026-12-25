@@ -86,9 +86,9 @@ function snapshot() {
     const known = ai.knownGateIds?.includes(gate.id) || false;
     obs.push(known ? (gate.x - k.x) / w : 0, known ? (gate.y - k.y) / h : 0, known ? 1 : 0);
   }
-  const mapIds = ["nightfall-overgrowth", "nightfall-broken-circuit", "nightfall-hollow-grounds"];
+  const mapIds = ["nightfall-overgrowth", "nightfall-broken-circuit", "nightfall-hollow-grounds", "nightfall-mothers-dwelling"];
   for (const id of mapIds) obs.push(game.layout.mapId === id ? 1 : 0);
-  if (obs.length !== 74) throw new Error("Observation contract mismatch: expected 74, got " + obs.length);
+  if (obs.length !== 75) throw new Error("Observation contract mismatch: expected 75, got " + obs.length);
   return obs.map((value) => Math.max(-1, Math.min(1, Number(value) || 0)));
 }
 
