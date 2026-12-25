@@ -55,6 +55,34 @@ const MAPS=[
  {stalker:{x:102,y:75},trapper:{x:99,y:72},infector:{x:104,y:69}},40,
  [[48,31,16,1],[48,31,1,10],[63,31,1,10],[48,40,6,1],[58,40,5,1],[54,35,1,2],[59,34,1,3],[8,29,8,1],[96,29,8,1],[8,57,8,1],[96,57,8,1],
  [23,8,8,1],[23,8,1,6],[80,8,9,1],[88,8,1,6],[23,70,9,1],[31,66,1,5],[79,70,10,1],[88,65,1,6],[55,8,1,7],[55,68,1,7],[36,10,1,5],[73,10,1,5],[36,69,1,5],[73,69,1,5]])
+,
+ define("nightfall-mothers-dwelling","Mother's Dwelling","Fogbound rural homestead","A sprawling, irregular homestead built around a central house, with a detached smoke house, twelve numbered loop sites and distinct upper and lower middle lanes.",
+ [[10,18,"L"],[32,3,"corner"],[64,17,"U"],[91,17,"long_wall"],[101,28,"L"],[101,43,"corner"],[84,54,"U"],[59,66,"long_wall"],[31,66,"L"],[14,66,"U"],[14,35,"double_wall"],[29,35,"T"]],
+ [[27,24,"v"],[55,22,"v"],[88,24,"v"],[101,39,"v"],[79,52,"v"],[54,62,"v"],[25,62,"v"],[18,39,"h"]],
+ [[34,26,"h"],[62,23,"h"],[95,25,"h"],[95,47,"h"],[72,56,"h"],[45,64,"h"]],
+ [{x:18,y:71},{x:22,y:71},{x:18,y:75},{x:22,y:75}],
+ {stalker:{x:105,y:40},trapper:{x:103,y:37},infector:{x:106,y:44}},40,
+ [
+ // Irregular perimeter: a raised northern wing, broad main body, east projection,
+ // and a southwest lower wing. These blocks leave the interior connected.
+ [0,0,14,14],[0,35,14,49],
+ [14,0,18,14],[14,81,18,3],
+ [32,81,28,3],
+ [60,0,8,14],[60,81,8,3],
+ [68,0,32,14],[68,69,32,15],
+ [100,0,12,25],[100,55,12,29],
+ // Central Mother's Dwelling footprint.
+ [45,29,18,1],[45,29,1,12],[62,29,1,12],
+ [45,40,7,1],[56,40,7,1],[51,33,1,3],[58,34,1,3],
+ // Detached smoke house in the lower-left court.
+ [34,55,7,1],[34,55,1,5],[40,55,1,5],[34,59,5,1]
+ ])];
+MAPS[3].decorations = [
+ {x:51,y:26,type:"tree"},{x:42,y:25,type:"shrub"},{x:68,y:28,type:"tree"},
+ {x:16,y:27,type:"shrub"},{x:27,y:47,type:"stone"},{x:75,y:43,type:"tree"},
+ {x:91,y:35,type:"shrub"},{x:94,y:59,type:"tree"},{x:74,y:65,type:"stone"},
+ {x:48,y:72,type:"shrub"},{x:25,y:57,type:"tree"},{x:16,y:48,type:"weed"},
+ {x:40,y:16,type:"weed"},{x:83,y:20,type:"shrub"}
 ];
 MAPS[0].decorations = [{x:22,y:10,type:"tree"},{x:40,y:9,type:"shrub"},{x:70,y:10,type:"tree"},{x:92,y:12,type:"tree"},{x:11,y:31,type:"shrub"},{x:101,y:34,type:"tree"},{x:24,y:43,type:"stone"},{x:88,y:43,type:"shrub"},{x:15,y:68,type:"tree"},{x:42,y:73,type:"stone"},{x:70,y:75,type:"tree"},{x:95,y:68,type:"shrub"},{x:35,y:20,type:"weed"},{x:76,y:22,type:"weed"},{x:34,y:57,type:"stone"},{x:85,y:57,type:"weed"}];
 MAPS[1].decorations = [{x:22,y:10,type:"barrel"},{x:37,y:9,type:"debris"},{x:69,y:10,type:"barrel"},{x:91,y:12,type:"debris"},{x:10,y:30,type:"cable"},{x:101,y:34,type:"debris"},{x:25,y:44,type:"barrel"},{x:88,y:44,type:"cable"},{x:16,y:66,type:"debris"},{x:40,y:73,type:"barrel"},{x:71,y:75,type:"debris"},{x:95,y:67,type:"cable"},{x:35,y:21,type:"debris"},{x:76,y:22,type:"barrel"},{x:34,y:57,type:"cable"},{x:85,y:57,type:"debris"}];
