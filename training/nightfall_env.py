@@ -34,6 +34,7 @@ class NightfallKillerEnv(gym.Env):
         self.action_space = spaces.Discrete(8)
         self.observation_space = spaces.Box(-1.0, 1.0, shape=(OBSERVATION_SIZE,), dtype=np.float32)
         self.process: subprocess.Popen[str] | None = None
+        self.training_episode_index = 0
 
     def _start_bridge(self) -> None:
         if self.process and self.process.poll() is None:
@@ -61,14 +62,19 @@ class NightfallKillerEnv(gym.Env):
         chosen_seed = int(seed if seed is not None else self.np_random.integers(1, 2**31 - 1))
         options = options or {}
         map_id = options.get("map_id")
-        if map_id is not None and map_id not in MAP_IDS:
+        if map_id is None:
+            # Deterministic round-robin sampling guarantees equal map exposure
+            # over every complete block of three training episodes.
+            map_id = MAP_IDS[self.training_episode_index % len(MAP_IDS)]
+            self.training_episode_index += 1
+        if map_id not in MAP_IDS:
             raise ValueError(f"Unknown Nightfall map_id: {map_id}")
         result = self._request({
             "type": "reset", "seed": chosen_seed, "mapId": map_id,
             "killerType": self.killer_type, "episodeSeconds": self.episode_seconds,
         })
         info = result.get("info", {})
-        if map_id is not None and info.get("mapId") != map_id:
+        if info.get("mapId") != map_id:
             raise RuntimeError(f"Requested map {map_id}, but simulation loaded {info.get('mapId')}.")
         return np.asarray(result["observation"], dtype=np.float32), info
 
