@@ -11,7 +11,7 @@ const MODE = MODE_ARG;
 const SETTINGS = MODE === "efficient"
   ? { width: 720, height: 405, fps: 20, videoBitsPerSecond: 950_000, audioBitsPerSecond: 96_000, crf: 29 }
   : { width: 960, height: 540, fps: 30, videoBitsPerSecond: 2_200_000, audioBitsPerSecond: 160_000, crf: 23 };
-const MAX_RECORDING_MS = Number(process.env.NIGHTFALL_MAX_RECORDING_MS || 300_000);
+const MAX_RECORDING_MS = Number(process.env.NIGHTFALL_MAX_RECORDING_MS || 600_000);
 const BASE_URL = "http://127.0.0.1:4173/";
 const outputDir = "reports/gameplay";
 await rm(outputDir, { recursive: true, force: true });
@@ -189,6 +189,10 @@ try {
     await context.close();
   }
   console.log("Gameplay recordings complete: " + JSON.stringify(matchSummaries));
+  const incomplete = matchSummaries.filter(summary => summary.status !== "completed");
+  if (incomplete.length) {
+    throw new Error("Every gameplay recording must reach a natural match end within " + MAX_RECORDING_MS + "ms. Incomplete matches: " + incomplete.map(summary => summary.match + " (" + summary.status + ")").join(", "));
+  }
 } finally {
   if (browser) await browser.close();
   server.kill("SIGTERM");
