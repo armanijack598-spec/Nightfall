@@ -332,6 +332,9 @@ export class Renderer {
       ctx.globalAlpha = 1;
     }
 
+    // Aura targets outside the camera are represented by screen-edge direction cues.
+    this._drawAuraIndicators(ctx, game, w, h);
+
     // heartbeat vignette
     if (game.mode === "survivor" && ps && this.heartGrad) {
       const d = dist(ps.x, ps.y, game.killer.x, game.killer.y);
@@ -353,6 +356,112 @@ export class Renderer {
     // trap pin / struggle prompts handled by HUD; draw "!" for killer nearby
     if (game.mode === "survivor" && ps && (ps.status === "hooked" || ps.status === "carried")) {
       // nothing extra
+    }
+  }
+
+  _drawAuraIndicators(ctx, game, w, h) {
+    const ps = game.playerSurvivor;
+    const cam = this.cam;
+    if (!cam?.init) return;
+    const centerX = w / 2;
+    const centerY = h / 2;
+    const margin = 30;
+    const candidates = [];
+    const add = (target, label, color, origin, priority = 0) => {
+      if (!target || !Number.isFinite(target.x) || !Number.isFinite(target.y)) return;
+      const distance = origin ? dist(origin.x, origin.y, target.x, target.y) : 0;
+      const sx = centerX + (target.x - cam.x) * cam.scale;
+      const sy = centerY + (target.y - cam.y) * cam.scale;
+      if (sx >= margin && sx <= w - margin && sy >= margin && sy <= h - margin) return;
+      candidates.push({ sx, sy, label, color, distance, priority });
+    };
+
+    if (game.mode === "survivor" && ps && ps.status !== "escaped" && ps.status !== "sacrificed") {
+      const mods = game.playerMods || {};
+      if (mods.showPalletAuras) {
+        for (const p of game.pallets || []) if (p.state !== "broken") add(p, "PALLET", "#7dd3fc", ps);
+        for (const win of game.windows || []) add(win, "WINDOW", "#7dd3fc", ps);
+      }
+      if (mods.showHookAuras) {
+        for (const hook of game.hooks || []) add(hook, "HOOK", game.killerType === "infector" ? "#a3e635" : "#fca5a5", ps);
+      }
+      const unfinished = (game.generators || []).filter((g) => !g.repaired);
+      const nearest = mods.nearestGeneratorAura
+        ? unfinished.reduce((best, gen) => !best || dist(gen.x, gen.y, game.killer.x, game.killer.y) < dist(best.x, best.y, game.killer.x, game.killer.y) ? gen : best, null)
+        : null;
+      for (const gen of game.generators || []) {
+        if ((mods.showStartedGenerators && gen.progress > 0) || (nearest && nearest.id === gen.id)) {
+          add(gen, nearest?.id === gen.id ? "NEAREST GEN" : "WORKED GEN", nearest?.id === gen.id ? "#7dd3fc" : "#86efac", ps, nearest?.id === gen.id ? 2 : 1);
+        }
+      }
+      const auraRange = ps.statusEffects?.blindness || ps.statusEffects?.oblivious ? 0 : (mods.survivorAuraRange || 0);
+      if (auraRange > 0 && dist(ps.x, ps.y, game.killer.x, game.killer.y) < auraRange) {
+        add(game.killer, "KILLER", "#7dd3fc", ps, 3);
+      }
+    } else if (game.mode === "killer") {
+      const killer = game.killer;
+      const mods = killer?.mods || game.emptyMods || {};
+      for (const s of game.survivors || []) {
+        if (s.status === "escaped" || s.status === "sacrificed" || s.inLockerId) continue;
+        const d = dist(killer.x, killer.y, s.x, s.y);
+        const auraRange = (mods.auraRange || 0) > d || (s.hasImplant && (mods.implantAuraRangeBonus || 0) > d);
+        if (auraRange) add(s, s.status === "hooked" ? "HOOKED" : "SURVIVOR", "#fda4af", killer, 3);
+      }
+    }
+
+    if (!candidates.length) return;
+    // Keep the edge readable when several revealed objects are beyond the same side.
+    candidates.sort((a, b) => b.priority - a.priority || a.distance - b.distance);
+    const shown = [];
+    for (const item of candidates) {
+      const dx = item.sx - centerX;
+      const dy = item.sy - centerY;
+      const angle = Math.atan2(dy, dx);
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      const tx = cos === 0 ? Infinity : ((w / 2 - margin) / Math.abs(cos));
+      const ty = sin === 0 ? Infinity : ((h / 2 - margin) / Math.abs(sin));
+      const radius = Math.min(tx, ty);
+      const x = centerX + cos * radius;
+      const y = centerY + sin * radius;
+      if (shown.some((p) => Math.hypot(p.x - x, p.y - y) < 34)) continue;
+      shown.push({ x, y });
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.fillStyle = "rgba(2,6,23,0.88)";
+      ctx.beginPath();
+      ctx.roundRect(-13, -13, 26, 26, 8);
+      ctx.fill();
+      ctx.strokeStyle = item.color;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = item.color;
+      ctx.beginPath();
+      ctx.moveTo(10, 0);
+      ctx.lineTo(-3, -7);
+      ctx.lineTo(-3, 7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      const labelX = x - cos * 25;
+      const labelY = y - sin * 25;
+      const distanceText = item.distance > 0 ? `${Math.max(1, Math.round(item.distance / TILE))} T` : "";
+      ctx.save();
+      ctx.font = "bold 8px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      const text = distanceText ? `${item.label} · ${distanceText}` : item.label;
+      const width = ctx.measureText(text).width + 12;
+      ctx.fillStyle = "rgba(2,6,23,0.9)";
+      ctx.fillRect(labelX - width / 2, labelY - 7, width, 14);
+      ctx.strokeStyle = item.color;
+      ctx.globalAlpha = 0.8;
+      ctx.strokeRect(labelX - width / 2, labelY - 7, width, 14);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillText(text, labelX, labelY + 3);
+      ctx.restore();
     }
   }
 
