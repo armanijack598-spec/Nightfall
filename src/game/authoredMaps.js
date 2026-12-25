@@ -57,7 +57,7 @@ const MAPS=[
  [23,8,8,1],[23,8,1,6],[80,8,9,1],[88,8,1,6],[23,70,9,1],[31,66,1,5],[79,70,10,1],[88,65,1,6],[55,8,1,7],[55,68,1,7],[36,10,1,5],[73,10,1,5],[36,69,1,5],[73,69,1,5]])
 ,
  define("nightfall-mothers-dwelling","Mother's Dwelling","Fogbound rural homestead","A sprawling, irregular homestead built around a central house, with a detached smoke house, twelve numbered loop sites and distinct upper and lower middle lanes.",
- [[10,18,"L"],[32,3,"corner"],[64,17,"U"],[91,17,"long_wall"],[101,28,"L"],[101,43,"corner"],[84,54,"U"],[59,66,"long_wall"],[31,66,"L"],[14,66,"U"],[14,35,"double_wall"],[29,35,"T"]],
+ [[10,18,"L"],[32,3,"corner"],[64,17,"U"],[91,17,"long_wall"],[101,28,"L"],[101,43,"corner"],[84,54,"U"],[59,66,"long_wall"],[31,66,"L"],[14,66,"U"],[14,35,"double_wall"],[29,35,"jungle_gym"]],
  [[27,24,"v"],[55,22,"v"],[88,24,"v"],[101,39,"v"],[79,52,"v"],[54,62,"v"],[25,62,"v"],[18,39,"h"],[47,12,"v"],[72,37,"v"],[47,53,"v"]],
  [[34,26,"h"],[62,23,"h"],[95,25,"h"],[95,47,"h"],[72,56,"h"],[45,64,"h"]],
  [{x:24,y:72},{x:27,y:72},{x:24,y:75},{x:27,y:75}],
