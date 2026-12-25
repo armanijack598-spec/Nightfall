@@ -17,7 +17,7 @@ assert.ok(permanentMaps.every((map) => map.authored && map.theme && map.descript
 const STEP = 1 / 30;
 const MATCHES = 5;
 // Five-match CI coverage; longer browser captures are produced separately.
-const MAX_SECONDS = 180;
+const MAX_SECONDS = 300;
 const killerTypes = ["stalker", "trapper", "infector"];
 const results = [];
 const replays = [];
@@ -245,4 +245,5 @@ if (process.env.GITHUB_STEP_SUMMARY) {
   await appendFile(process.env.GITHUB_STEP_SUMMARY, report + "\n");
 }
 assert.equal(results.length, MATCHES, "All 5 match records must be generated");
+assert.equal(completed, MATCHES, `All ${MATCHES} simulated matches must reach a normal end state within ${MAX_SECONDS}s; ${MATCHES - completed} timed out`);
 await vite.close();
