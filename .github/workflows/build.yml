@@ -28,6 +28,8 @@ jobs:
         run: npm install
       - name: Run perk and AI regression tests
         run: npm test
+      - name: Run essential authored map integrity checks
+        run: npm run test:maps
       - name: Build production website
         run: npm run build
       - name: Configure GitHub Pages
