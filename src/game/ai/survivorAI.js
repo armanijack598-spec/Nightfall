@@ -155,7 +155,34 @@ function decide(game, s) {
     return;
   }
 
+  // Endgame escape is the default once a locally known open gate is available.
+  // Status effects (including infection/implants), archetype, and optional
+  // objectives must not delay an otherwise viable escape.
   const kk = freshKnown(game, s);
+  if (game.gensDone >= 5) {
+    const openGates = game.gates.filter((gate) =>
+      gate.open && ai.knownGateIds?.includes(gate.id)
+    );
+    if (openGates.length) {
+      const gate = openGates.slice().sort((a, b) => {
+        const score = (g) => {
+          const survivorDistance = dist(s.x, s.y, g.x, g.y);
+          const killerDistance = kk ? dist(g.x, g.y, kk.x, kk.y) : 500;
+          // Prefer a reachable nearby gate, with a meaningful bonus for
+          // gates farther from the last known Killer position.
+          return survivorDistance - Math.min(260, Math.max(0, killerDistance - 120)) * 0.42;
+        };
+        return score(a) - score(b);
+      })[0];
+      ai.gateSearchPoint = null;
+      ai.gateSearchSide = null;
+      ai.action = "escape";
+      ai.targetId = gate.id;
+      ai.target = { type: "gate", id: gate.id };
+      ai.escapeCommittedAt = time;
+      return;
+    }
+  }
   let threatDist = kk ? dist(s.x, s.y, kk.x, kk.y) : Infinity;
   const killer = game.killer;
   if (killer && killer.carryingId) threatDist += 170; // carrying survivors can't attack
