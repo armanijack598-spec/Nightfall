@@ -57,7 +57,10 @@ export default function GameApp() {
   const [showSettings, setShowSettings] = useState(false);
   const [paused, setPaused] = useState(false);
   const [showLoadout, setShowLoadout] = useState(false);
-  const [showCheats, setShowCheats] = useState(false);\n  const [showcaseIndex, setShowcaseIndex] = useState(0);\n  const [showcaseAuto, setShowcaseAuto] = useState(false);\n  const [showcasePace, setShowcasePace] = useState(9000);
+  const [showCheats, setShowCheats] = useState(false);
+  const [showcaseIndex, setShowcaseIndex] = useState(0);
+  const [showcaseAuto, setShowcaseAuto] = useState(false);
+  const [showcasePace, setShowcasePace] = useState(9000);
   const [cheatFlags, setCheatFlags] = useState({});
   const [ready, setReady] = useState(false);
   const [gameError, setGameError] = useState("");
