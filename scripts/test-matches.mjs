@@ -15,8 +15,8 @@ const permanentMaps = getAuthoredMapCatalog();
 assert.ok(permanentMaps.length > 0, `The authored map catalog must contain at least one map; found ${permanentMaps.length}`);
 assert.ok(permanentMaps.every((map) => map.authored && map.theme && map.description), "Each arena must have a fixed authored identity and theme");
 const STEP = 1 / 30;
-const MATCHES = 5;
-// Five-match CI coverage; longer browser captures are produced separately.
+const MATCHES = Math.max(5, permanentMaps.length);
+// Guarantee every authored map is exercised at least once in the CI simulation.
 const MAX_SECONDS = 300;
 const killerTypes = ["stalker", "trapper", "infector"];
 const results = [];
@@ -30,7 +30,7 @@ for (let i = 0; i < MATCHES; i++) {
   const started = performance.now();
   const game = new Game({
     canvas: null,
-    config: { mode, killerType, perks: [], addons: [], killerAddons: [], simulationAI: true },
+    config: { mode, killerType, mapId: permanentMaps[i % permanentMaps.length].id, perks: [], addons: [], killerAddons: [], simulationAI: true },
     input,
     audio,
     settings: { sound: false, debug: false },
