@@ -15,6 +15,21 @@ import { ALL_PERKS, ADDON_CATALOGUE, KILLER_ADDONS } from "@/game/perks";
 
 const DEFAULT_CONFIG = { mode: "survivor", killerType: "stalker", perks: [], addons: [] };
 const DEFAULT_SETTINGS = { sound: true, debug: false };
+const SHOWCASE_COMMANDS = [
+  { id:"godMode", name:"God mode", syntax:"god_mode on", description:"Survivor damage is ignored. Watch the player remain protected while the trial continues.", before:"Normal survivor damage rules", after:"Survivor is immune to hits", magnitude:5, scope:"Player survivability", mode:"survivor" },
+  { id:"speedBoost", name:"Turbo movement", syntax:"speed_boost on", description:"Raises movement speed by 45%. Compare the player’s movement against the baseline arena.", before:"Standard movement speed", after:"45% faster movement", magnitude:3, scope:"Player movement", mode:"survivor" },
+  { id:"superSpeed", name:"Hyper speed", syntax:"super_speed on", description:"Raises movement to 2.25× normal speed for a dramatic movement comparison.", before:"Standard movement speed", after:"2.25× movement speed", magnitude:5, scope:"Player movement", mode:"survivor" },
+  { id:"oneHitDown", name:"One-hit downs", syntax:"one_hit_down on", description:"The player-controlled Killer downs healthy Survivors with one successful hit.", before:"Normal hit and health-state rules", after:"One hit downs healthy Survivors", magnitude:5, scope:"Killer attacks", mode:"killer" },
+  { id:"instantActions", name:"Instant actions", syntax:"instant_actions on", description:"Greatly accelerates repairs, healing, rescues, vaults and gate actions.", before:"Normal interaction durations", after:"Interactions complete much faster", magnitude:5, scope:"All player interactions", mode:"survivor" },
+  { id:"fastGens", name:"Overclocked generators", syntax:"fast_gens on", description:"Multiplies survivor generator repair speed by four while preserving the normal skill-check flow.", before:"Normal generator repair rate", after:"4× generator repair speed", magnitude:4, scope:"Generator repair", mode:"survivor" },
+  { id:"noSkillChecks", name:"Skip skill checks", syntax:"no_skill_checks on", description:"Automatically passes generator skill checks so repair progress is not interrupted by timing prompts.", before:"Skill checks can interrupt repairs", after:"Skill checks automatically pass", magnitude:3, scope:"Generator skill checks", mode:"survivor" },
+  { id:"revealAll", name:"Reveal the Killer", syntax:"reveal_all on", description:"Keeps the Killer visible through walls while playing Survivor, exposing the information advantage.", before:"Normal line-of-sight visibility", after:"Killer remains visible through walls", magnitude:4, scope:"Survivor information", mode:"survivor" },
+  { id:"revealSurvivors", name:"Survivor radar", syntax:"reveal_survivors on", description:"Reveals all Survivors through walls while playing Killer.", before:"Normal Killer information", after:"All Survivors revealed through walls", magnitude:4, scope:"Killer information", mode:"killer" },
+  { id:"noCooldowns", name:"No cooldowns", syntax:"no_cooldowns on", description:"Removes Killer attack and power cooldowns, allowing repeated ability use.", before:"Normal attack and power cooldowns", after:"Attacks and powers immediately reusable", magnitude:5, scope:"Killer abilities", mode:"killer" },
+  { id:"noHookTimer", name:"Pause hook timers", syntax:"no_hook_timer on", description:"Stops hook timers from draining, demonstrating a match-wide timer override.", before:"Hook timers count down", after:"Hook timers stop draining", magnitude:4, scope:"All hooked Survivors", mode:"killer" },
+  { id:"longReach", name:"Extended hitbox", syntax:"long_reach on", description:"Increases Killer strike reach and width to demonstrate a larger attack area.", before:"Standard strike reach and width", after:"Extended strike reach and width", magnitude:4, scope:"Killer attack range", mode:"killer" },
+  { id:"instantGens", name:"Complete all generators", syntax:"instant_gens", description:"Instantly completes every generator and powers the exit gates. This is a one-shot world-state command.", before:"Generators incomplete; gates unpowered", after:"All generators complete; gates powered", magnitude:5, scope:"Entire objective phase", mode:"survivor" },
+];
 const CHEATS = [
   ["godMode", "God mode", "Ignore hits as survivor."],
   ["speedBoost", "Turbo movement", "Move 45% faster in either role."],
@@ -42,7 +57,7 @@ export default function GameApp() {
   const [showSettings, setShowSettings] = useState(false);
   const [paused, setPaused] = useState(false);
   const [showLoadout, setShowLoadout] = useState(false);
-  const [showCheats, setShowCheats] = useState(false);
+  const [showCheats, setShowCheats] = useState(false);\n  const [showcaseIndex, setShowcaseIndex] = useState(0);\n  const [showcaseAuto, setShowcaseAuto] = useState(false);\n  const [showcasePace, setShowcasePace] = useState(9000);
   const [cheatFlags, setCheatFlags] = useState({});
   const [ready, setReady] = useState(false);
   const [gameError, setGameError] = useState("");
@@ -94,7 +109,7 @@ export default function GameApp() {
 
   // Start directly from the prebuilt permanent-map catalogue; no loading state or overlay.
   useEffect(() => {
-    if (screen !== "game") return;
+    if (screen !== "game" && screen !== "showcase") return;
     const canvas = canvasRef.current;
     const input = inputRef.current;
     const audio = audioRef.current;
@@ -150,7 +165,7 @@ export default function GameApp() {
       if (gameRef.current === game) gameRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [screen, runId]);
+  }, [screen, runId, showcaseIndex]);
 
   // live settings
   useEffect(() => {
@@ -221,6 +236,35 @@ export default function GameApp() {
     startMatch({ ...plan, perks: [], addons: [], killerAddons: [], simulationAI: true, recorderTesting: true });
   }, [ready, startMatch]);
 
+  const launchShowcase = useCallback(() => {
+    const first = SHOWCASE_COMMANDS[0];
+    setShowcaseIndex(0);
+    setShowcaseAuto(false);
+    setCheatFlags({});
+    setMatchConfig({ mode:first.mode, killerType:config.killerType || "stalker", perks:[], addons:[], killerAddons:[], simulationAI:true });
+    setSnapshot(null); setResult(null); setPaused(false); setShowSettings(false); setShowTutorial(false);
+    setScreen("showcase"); setRunId((r)=>r+1);
+  }, [config.killerType]);
+
+  const selectShowcaseCommand = useCallback((nextIndex) => {
+    const safeIndex = Math.max(0, Math.min(SHOWCASE_COMMANDS.length - 1, nextIndex));
+    const demo = SHOWCASE_COMMANDS[safeIndex];
+    setShowcaseIndex(safeIndex);
+    setCheatFlags({});
+    setSnapshot(null); setResult(null); setPaused(false);
+    setMatchConfig({ mode:demo.mode, killerType:config.killerType || "stalker", perks:[], addons:[], killerAddons:[], simulationAI:true });
+    setRunId((r)=>r+1);
+  }, [config.killerType]);
+
+  useEffect(() => {
+    if (screen !== "showcase" || !showcaseAuto) return;
+    const timer = window.setTimeout(() => {
+      if (showcaseIndex >= SHOWCASE_COMMANDS.length - 1) setShowcaseAuto(false);
+      else selectShowcaseCommand(showcaseIndex + 1);
+    }, showcasePace);
+    return () => window.clearTimeout(timer);
+  }, [screen, showcaseAuto, showcaseIndex, showcasePace, selectShowcaseCommand]);
+
   const quitToMenu = useCallback(() => {
     setScreen("menu");
     setPaused(false);
@@ -255,7 +299,7 @@ export default function GameApp() {
             </div>
             <div className="mt-5 flex flex-wrap justify-center gap-2">
               <button onClick={() => replayFileRef.current?.click()} className="rounded-xl border border-amber-400/50 bg-amber-400/10 px-4 py-3 text-xs font-black uppercase tracking-wider text-amber-200">Import match replays</button>
-              {replayData && <button onClick={() => setScreen("replay-list")} className="rounded-xl border border-slate-700 px-4 py-3 text-xs font-bold text-slate-200">Open replay library</button>}
+              <button onClick={launchShowcase} className="rounded-xl border border-fuchsia-400/50 bg-fuchsia-500/10 px-4 py-3 text-xs font-black uppercase tracking-wider text-fuchsia-200">Command showcase / Debug world</button>\n              {replayData && <button onClick={() => setScreen("replay-list")} className="rounded-xl border border-slate-700 px-4 py-3 text-xs font-bold text-slate-200">Open replay library</button>}
               <input ref={replayFileRef} type="file" accept=".json,application/json" multiple className="hidden" onChange={async (event) => {
                 const files = Array.from(event.target.files || []);
                 if (!files.length) return;
@@ -322,6 +366,30 @@ export default function GameApp() {
             className="absolute inset-0 block h-full w-full touch-none select-none"
             style={{ touchAction: "none" }}
           />
+          {screen === "showcase" && <div className="absolute inset-0 z-40 pointer-events-none flex flex-col justify-between p-3 sm:p-5">
+            <div className="pointer-events-auto flex items-start justify-between gap-3">
+              <div className="rounded-xl border border-fuchsia-400/40 bg-slate-950/90 p-3 shadow-xl backdrop-blur-md max-w-[min(620px,78vw)]">
+                <div className="text-[9px] font-black uppercase tracking-[.28em] text-fuchsia-300">NIGHTFALL · ISOLATED DEBUG WORLD</div>
+                <div className="mt-1 text-xl font-black uppercase tracking-wider text-white sm:text-2xl">{SHOWCASE_COMMANDS[showcaseIndex].name}</div>
+                <code className="mt-1 inline-block rounded bg-slate-800 px-2 py-1 text-[10px] text-fuchsia-200">{SHOWCASE_COMMANDS[showcaseIndex].syntax}</code>
+                <p className="mt-2 text-[10px] leading-relaxed text-slate-300 sm:text-xs">{SHOWCASE_COMMANDS[showcaseIndex].description}</p>
+              </div>
+              <button onClick={quitToMenu} className="rounded-lg border border-slate-500/60 bg-slate-950/90 px-3 py-2 text-[10px] font-black uppercase tracking-wider text-slate-100">Exit lab</button>
+            </div>
+            <div className="pointer-events-auto mx-auto w-full max-w-3xl rounded-xl border border-slate-600/60 bg-slate-950/95 p-3 shadow-2xl backdrop-blur-md">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div><div className="text-[9px] uppercase tracking-widest text-slate-400">COMMAND {String(showcaseIndex+1).padStart(2,"0")} / {SHOWCASE_COMMANDS.length} · CLEAN RESET PER DEMO</div><div className="mt-1 text-xs font-bold text-white">Before: <span className="font-normal text-slate-300">{SHOWCASE_COMMANDS[showcaseIndex].before}</span></div><div className="mt-1 text-xs font-bold text-fuchsia-200">After: <span className="font-normal text-slate-200">{SHOWCASE_COMMANDS[showcaseIndex].after}</span></div></div>
+                <div className="min-w-32"><div className="text-[9px] uppercase tracking-widest text-slate-400">Change magnitude</div><div className="mt-1 flex gap-1">{[1,2,3,4,5].map(n=><i key={n} className={`h-2 flex-1 rounded-sm ${n<=SHOWCASE_COMMANDS[showcaseIndex].magnitude?"bg-fuchsia-400":"bg-slate-700"}`}/>)}</div><div className="mt-1 text-[10px] text-slate-400">{SHOWCASE_COMMANDS[showcaseIndex].magnitude}/5 · {SHOWCASE_COMMANDS[showcaseIndex].scope}</div></div>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-800 pt-3">
+                <button disabled={showcaseIndex===0} onClick={()=>selectShowcaseCommand(showcaseIndex-1)} className="rounded border border-slate-700 px-3 py-2 text-[10px] font-bold text-slate-200 disabled:opacity-30">← PREVIOUS</button>
+                <button onClick={()=>setShowcaseAuto(v=>!v)} className="rounded border border-fuchsia-400/60 bg-fuchsia-500/15 px-3 py-2 text-[10px] font-black text-fuchsia-100">{showcaseAuto?"PAUSE":"SLOW AUTO-PLAY"}</button>
+                <button disabled={showcaseIndex===SHOWCASE_COMMANDS.length-1} onClick={()=>selectShowcaseCommand(showcaseIndex+1)} className="rounded border border-slate-700 px-3 py-2 text-[10px] font-bold text-slate-200 disabled:opacity-30">NEXT COMMAND →</button>
+                <label className="ml-auto text-[9px] uppercase tracking-wider text-slate-400">Pace <select value={showcasePace} onChange={e=>setShowcasePace(Number(e.target.value))} className="ml-2 rounded border border-slate-700 bg-slate-900 px-2 py-2 text-slate-100"><option value={14000}>Very slow</option><option value={9000}>Slow</option><option value={5000}>Normal</option></select></label>
+              </div>
+              <div className="mt-3 h-1 overflow-hidden rounded bg-slate-800"><div className="h-full bg-fuchsia-400 transition-all" style={{width:`${(showcaseIndex+1)/SHOWCASE_COMMANDS.length*100}%`}}/></div>
+            </div>
+          </div>}
           {gameError && (
             <div className="absolute inset-0 z-[80] flex items-center justify-center bg-slate-950/90 p-6 text-center">
               <div className="max-w-sm rounded-2xl border border-red-500/40 bg-slate-900/95 p-6 shadow-2xl">
@@ -339,12 +407,12 @@ export default function GameApp() {
             onToggleDebug={() => updateSettings({ debug: !settings.debug })}
             onCheats={() => setShowCheats((v) => !v)}
           />
-          {ready && inputRef.current && snapshot && (
+          {screen === "game" && ready && inputRef.current && snapshot && (
             <TouchControls input={inputRef.current} snapshot={snapshot} />
           )}
-          {showCheats && <div className="absolute inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/70 p-4" onClick={() => setShowCheats(false)}><div className="w-full max-w-md rounded-xl border border-fuchsia-500/40 bg-slate-950/95 p-4 shadow-2xl" onClick={(e) => e.stopPropagation()}><div className="mb-3 flex items-center justify-between"><div><h2 className="text-sm font-black uppercase tracking-widest text-fuchsia-300">NIGHTFALL cheat console</h2><p className="mt-1 text-[10px] text-slate-500">Local match modifiers · no effect on other players</p></div><button onClick={() => setShowCheats(false)} className="rounded border border-slate-700 px-3 py-1 text-xs">Close</button></div><div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{CHEATS.map(([id, name, desc]) => <button key={id} onClick={() => { const next = !cheatFlags[id]; setCheatFlags((prev) => ({ ...prev, [id]: next })); gameRef.current?.setCheat(id, next); }} className={`rounded-lg border p-2 text-left transition ${cheatFlags[id] ? "border-fuchsia-400/70 bg-fuchsia-500/15" : "border-slate-800 bg-slate-900/80"}`}><div className="flex items-center justify-between gap-2"><span className="text-xs font-bold text-slate-100">{name}</span><span className={`rounded px-1.5 py-0.5 text-[9px] font-black ${cheatFlags[id] ? "bg-fuchsia-400 text-slate-950" : "bg-slate-800 text-slate-400"}`}>{cheatFlags[id] ? "ON" : "OFF"}</span></div><p className="mt-1 text-[10px] leading-relaxed text-slate-400">{desc}</p></button>)}</div><button onClick={() => { gameRef.current?.setCheat("instantGens", true); }} className="mt-3 w-full rounded-lg border border-amber-400/50 bg-amber-500/10 px-3 py-2 text-xs font-black uppercase tracking-wider text-amber-200">Complete all generators + power gates</button><button onClick={() => { CHEATS.forEach(([id]) => gameRef.current?.setCheat(id, false)); setCheatFlags({}); }} className="mt-2 w-full rounded-lg border border-slate-700 px-3 py-2 text-xs font-bold text-slate-300">Disable all toggles</button></div></div>}
-          {showLoadout && <div className="absolute inset-0 z-40 flex items-start justify-center overflow-y-auto bg-slate-950/75 p-4 pt-16" onClick={() => setShowLoadout(false)}><div className="w-full max-w-lg rounded-xl border border-amber-400/40 bg-slate-950/95 p-4 shadow-2xl" onClick={(e) => e.stopPropagation()}><div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-black uppercase tracking-widest text-amber-300">Loadout reference</h2><button onClick={() => setShowLoadout(false)} className="rounded border border-slate-700 px-3 py-1 text-xs">Close</button></div><div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{(matchConfig?.perks || []).map((id) => { const p = ALL_PERKS.find((x) => x.id === id); return p ? <div key={id} className="rounded-lg border border-slate-800 bg-slate-900/80 p-2"><div className="text-xs font-bold text-slate-100">{p.name}</div><p className="mt-1 whitespace-pre-line text-[10px] leading-relaxed text-slate-400">{p.description}</p></div> : null; })}{(matchConfig?.addons || []).map((id) => { const a = ADDON_CATALOGUE.find((x) => x.id === id); return a ? <div key={id} className="rounded-lg border border-cyan-900/70 bg-slate-900/80 p-2"><div className="text-xs font-bold text-cyan-200">{a.name}</div><p className="mt-1 whitespace-pre-line text-[10px] leading-relaxed text-slate-400">{a.description}</p></div> : null; })}{(matchConfig?.killerAddons || []).map((id) => { const a = KILLER_ADDONS.find((x) => x.id === id); return a ? <div key={id} className="rounded-lg border border-cyan-900/70 bg-slate-900/80 p-2"><div className="text-xs font-bold text-cyan-200">{a.name}</div><p className="mt-1 whitespace-pre-line text-[10px] leading-relaxed text-slate-400">{a.description}</p></div> : null; })}</div><p className="mt-3 text-[9px] text-slate-500">The match continues while this reference is open.</p></div></div>}
-          {paused && !showSettings && !showTutorial && (
+          {screen === "game" && showCheats && <div className="absolute inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/70 p-4" onClick={() => setShowCheats(false)}><div className="w-full max-w-md rounded-xl border border-fuchsia-500/40 bg-slate-950/95 p-4 shadow-2xl" onClick={(e) => e.stopPropagation()}><div className="mb-3 flex items-center justify-between"><div><h2 className="text-sm font-black uppercase tracking-widest text-fuchsia-300">NIGHTFALL cheat console</h2><p className="mt-1 text-[10px] text-slate-500">Local match modifiers · no effect on other players</p></div><button onClick={() => setShowCheats(false)} className="rounded border border-slate-700 px-3 py-1 text-xs">Close</button></div><div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{CHEATS.map(([id, name, desc]) => <button key={id} onClick={() => { const next = !cheatFlags[id]; setCheatFlags((prev) => ({ ...prev, [id]: next })); gameRef.current?.setCheat(id, next); }} className={`rounded-lg border p-2 text-left transition ${cheatFlags[id] ? "border-fuchsia-400/70 bg-fuchsia-500/15" : "border-slate-800 bg-slate-900/80"}`}><div className="flex items-center justify-between gap-2"><span className="text-xs font-bold text-slate-100">{name}</span><span className={`rounded px-1.5 py-0.5 text-[9px] font-black ${cheatFlags[id] ? "bg-fuchsia-400 text-slate-950" : "bg-slate-800 text-slate-400"}`}>{cheatFlags[id] ? "ON" : "OFF"}</span></div><p className="mt-1 text-[10px] leading-relaxed text-slate-400">{desc}</p></button>)}</div><button onClick={() => { gameRef.current?.setCheat("instantGens", true); }} className="mt-3 w-full rounded-lg border border-amber-400/50 bg-amber-500/10 px-3 py-2 text-xs font-black uppercase tracking-wider text-amber-200">Complete all generators + power gates</button><button onClick={() => { CHEATS.forEach(([id]) => gameRef.current?.setCheat(id, false)); setCheatFlags({}); }} className="mt-2 w-full rounded-lg border border-slate-700 px-3 py-2 text-xs font-bold text-slate-300">Disable all toggles</button></div></div>}
+          {screen === "game" && showLoadout && <div className="absolute inset-0 z-40 flex items-start justify-center overflow-y-auto bg-slate-950/75 p-4 pt-16" onClick={() => setShowLoadout(false)}><div className="w-full max-w-lg rounded-xl border border-amber-400/40 bg-slate-950/95 p-4 shadow-2xl" onClick={(e) => e.stopPropagation()}><div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-black uppercase tracking-widest text-amber-300">Loadout reference</h2><button onClick={() => setShowLoadout(false)} className="rounded border border-slate-700 px-3 py-1 text-xs">Close</button></div><div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{(matchConfig?.perks || []).map((id) => { const p = ALL_PERKS.find((x) => x.id === id); return p ? <div key={id} className="rounded-lg border border-slate-800 bg-slate-900/80 p-2"><div className="text-xs font-bold text-slate-100">{p.name}</div><p className="mt-1 whitespace-pre-line text-[10px] leading-relaxed text-slate-400">{p.description}</p></div> : null; })}{(matchConfig?.addons || []).map((id) => { const a = ADDON_CATALOGUE.find((x) => x.id === id); return a ? <div key={id} className="rounded-lg border border-cyan-900/70 bg-slate-900/80 p-2"><div className="text-xs font-bold text-cyan-200">{a.name}</div><p className="mt-1 whitespace-pre-line text-[10px] leading-relaxed text-slate-400">{a.description}</p></div> : null; })}{(matchConfig?.killerAddons || []).map((id) => { const a = KILLER_ADDONS.find((x) => x.id === id); return a ? <div key={id} className="rounded-lg border border-cyan-900/70 bg-slate-900/80 p-2"><div className="text-xs font-bold text-cyan-200">{a.name}</div><p className="mt-1 whitespace-pre-line text-[10px] leading-relaxed text-slate-400">{a.description}</p></div> : null; })}</div><p className="mt-3 text-[9px] text-slate-500">The match continues while this reference is open.</p></div></div>}
+          {screen === "game" && paused && !showSettings && !showTutorial && (
             <PauseMenu
               onResume={() => setPaused(false)}
               onRestart={() => startMatch(matchConfig)}
@@ -370,7 +438,7 @@ export default function GameApp() {
             setShowSettings(false);
             setShowTutorial(true);
           }}
-          inGame={screen === "game"}
+          inGame={screen === "game" || screen === "showcase"}
         />
       )}
 
