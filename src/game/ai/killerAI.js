@@ -657,8 +657,13 @@ function choosePatrolTarget(game,k){
  }).sort((a,b)=>a.score-b.score);
  const target=candidates[0]?.g;
  if(target){ai.generatorSearchPoint=null;return{type:"gen",id:target.id,x:target.x,y:target.y};}
- ai.generatorSearchPoint=null;
- return null;
+ // No fresh generator clue? Continue a map-wide sweep instead of idling.
+ // Keep the current point until reached; objectiveSearch rotates through unvisited
+ // zones and resets only after the full set has been covered.
+ if(!ai.generatorSearchPoint){
+   ai.generatorSearchPoint=nextSearchPoint(game,k,ai,"generators",null,game.getPathOpts());
+ }
+ return ai.generatorSearchPoint?{type:"scout",...ai.generatorSearchPoint}:null;
 }
 
 function hasDirectRoute(game, k, tx, ty, dt) {
