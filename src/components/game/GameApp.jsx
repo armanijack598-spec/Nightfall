@@ -133,7 +133,7 @@ export default function GameApp() {
           if (window.__NIGHTFALL_CI__) { window.__NIGHTFALL_RESULT__ = res; window.__NIGHTFALL_DONE__ = true; }
           setResult(res);
           setPaused(false);
-          setScreen("ended");
+          if (screen !== "showcase") setScreen("ended");
         },
       });
       gameRef.current = game;
