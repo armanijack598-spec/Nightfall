@@ -114,7 +114,7 @@ for (const map of MAPS) {
  // Add separated two-wall supports on open lanes; each pair creates one valid pallet
  // socket while leaving the center tile and its side approaches walkable.
  if(map.id==="nightfall-mothers-dwelling"){
-  const supportCenters=[[19,13],[39,13],[58,11],[84,13],[8,45],[37,48],[58,49],[84,46],[20,60],[44,62],[70,61],[91,59]];
+  const supportCenters=[[19,13],[39,13],[58,11],[84,13],[8,45],[37,48],[58,49],[84,46],[7,60],[44,62],[70,61],[91,59]];
   for(const [x,y] of supportCenters){
    map.walls.push({x1:x,y1:y-1,x2:x,y2:y-1},{x1:x,y1:y+1,x2:x,y2:y+1});
   }
