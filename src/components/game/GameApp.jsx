@@ -303,7 +303,8 @@ export default function GameApp() {
             </div>
             <div className="mt-5 flex flex-wrap justify-center gap-2">
               <button onClick={() => replayFileRef.current?.click()} className="rounded-xl border border-amber-400/50 bg-amber-400/10 px-4 py-3 text-xs font-black uppercase tracking-wider text-amber-200">Import match replays</button>
-              <button onClick={launchShowcase} className="rounded-xl border border-fuchsia-400/50 bg-fuchsia-500/10 px-4 py-3 text-xs font-black uppercase tracking-wider text-fuchsia-200">Command showcase / Debug world</button>\n              {replayData && <button onClick={() => setScreen("replay-list")} className="rounded-xl border border-slate-700 px-4 py-3 text-xs font-bold text-slate-200">Open replay library</button>}
+              <button onClick={launchShowcase} className="rounded-xl border border-fuchsia-400/50 bg-fuchsia-500/10 px-4 py-3 text-xs font-black uppercase tracking-wider text-fuchsia-200">Command showcase / Debug world</button>
+              {replayData && <button onClick={() => setScreen("replay-list")} className="rounded-xl border border-slate-700 px-4 py-3 text-xs font-bold text-slate-200">Open replay library</button>}
               <input ref={replayFileRef} type="file" accept=".json,application/json" multiple className="hidden" onChange={async (event) => {
                 const files = Array.from(event.target.files || []);
                 if (!files.length) return;
@@ -403,14 +404,14 @@ export default function GameApp() {
               </div>
             </div>
           )}
-          <Hud
+          {screen === "game" && <Hud
             snapshot={snapshot}
             settings={settings}
             onPause={() => setPaused(true)}
             onLoadout={() => setShowLoadout((v) => !v)}
             onToggleDebug={() => updateSettings({ debug: !settings.debug })}
             onCheats={() => setShowCheats((v) => !v)}
-          />
+          />}
           {screen === "game" && ready && inputRef.current && snapshot && (
             <TouchControls input={inputRef.current} snapshot={snapshot} />
           )}
