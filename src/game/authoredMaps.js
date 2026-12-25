@@ -63,14 +63,9 @@ const MAPS=[
  [{x:24,y:72},{x:27,y:72},{x:24,y:75},{x:27,y:75}],
  {stalker:{x:105,y:40},trapper:{x:103,y:37},infector:{x:106,y:44}},40,
  [
- // Irregular perimeter: a raised northern wing, broad main body, east projection,
- // and a southwest lower wing. These blocks leave the interior connected.
- [0,0,14,14],[0,35,14,49],
- [14,0,18,14],[14,81,18,3],
- [32,81,28,3],
- [60,0,8,14],[60,81,8,3],
- [68,0,32,14],[68,69,32,15],
- [100,0,12,25],[100,55,12,29],
+ // The arena's irregular outline is represented by its loop clusters and
+ // edge clearings. Keep the playable interior open; the shared map border
+ // supplies the hard boundary and avoids splitting the spawn-connected floor.
  // Central Mother's Dwelling footprint.
  [45,29,18,1],[45,29,1,12],[62,29,1,12],
  [45,40,7,1],[56,40,7,1],[51,33,1,3],[58,34,1,3],
