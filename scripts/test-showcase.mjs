@@ -11,7 +11,7 @@ const commands = [...commandBlock[1].matchAll(/\{ id:"([^"]+)"[^}]*mode:"(surviv
 assert.equal(commands.length, 13, "The showcase must contain all thirteen commands");
 assert.equal(new Set(commands.map((command) => command.id)).size, 13, "Showcase command IDs must be unique");
 
-const vite = await createServer({ configFile: "./vite.config.js", server: { middlewareMode: true }, appType: "custom" });
+const vite = await createServer({ configFile: "./vite.config.js", optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true }, appType: "custom" });
 try {
   const { Game } = await vite.ssrLoadModule("/src/game/Game.js");
   const expected = [
@@ -25,7 +25,7 @@ try {
     const game = new Game({
       canvas: null,
       config: { mode: command.mode, killerType: "stalker", perks: [], addons: [], killerAddons: [] },
-      input: null,
+      input: { autoHit: false },
       audio: null,
       settings: { sound: false, debug: false },
       onSnapshot: () => {},
