@@ -197,7 +197,7 @@ export function createArenaLayout(mapId=null){
  const targetPallets=base.id==="nightfall-mothers-dwelling"?16:6;
  const targetWindows=base.id==="nightfall-mothers-dwelling"?10:4;
  const pallets=chooseSpread(palletCandidates,targetPallets,4.5);
- const windows=chooseSpread(windowCandidates,targetWindows,5.5);
+ const windows=chooseSpread(windowCandidates,targetWindows,7);
  if(pallets.length<targetPallets||windows.length<targetWindows)throw new Error(`Authored map ${base.name} has insufficient distributed chase resources: ${pallets.length}/${targetPallets} pallets, ${windows.length}/${targetWindows} windows.`);
  layout.pallets=pallets.map(p=>({...p}));layout.windows=windows.map(p=>({...p}));
  const occupied=layout.survivorSpawns.concat(Object.values(layout.killerSpawns),layout.pallets,layout.windows);
