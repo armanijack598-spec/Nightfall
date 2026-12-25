@@ -1,0 +1,74 @@
+name: Train Nightfall Killer PPO
+
+on:
+  workflow_dispatch:
+    inputs:
+      timesteps:
+        description: "PPO training timesteps (start with 25000; increase after reviewing results)"
+        required: true
+        default: "25000"
+        type: choice
+        options:
+          - "25000"
+          - "50000"
+          - "100000"
+          - "250000"
+      resume:
+        description: "Resume from the latest saved model artifact when available"
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightfall-killer-ppo-training
+  cancel-in-progress: false
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Check out Nightfall
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: training/requirements.txt
+      - name: Install JavaScript dependencies
+        run: npm ci
+      - name: Install PPO dependencies
+        run: python -m pip install -r training/requirements.txt
+      - name: Download previous model when resuming
+        if: inputs.resume == true
+        uses: dawidd6/action-download-artifact@v6
+        with:
+          workflow: train-killer.yml
+          name: nightfall-stalker-ppo
+          path: training/models
+          if_no_artifact_found: warn
+      - name: Train PPO policy
+        run: |
+          if [ "${{ inputs.resume }}" = "true" ] && [ -f training/models/nightfall-stalker-ppo.zip ]; then
+            python training/train_killer.py --resume --timesteps "${{ inputs.timesteps }}"
+          else
+            python training/train_killer.py --timesteps "${{ inputs.timesteps }}"
+          fi
+      - name: Upload trained model and logs
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightfall-stalker-ppo
+          path: |
+            training/models/nightfall-stalker-ppo.zip
+            training/logs/**
+          if-no-files-found: error
+          retention-days: 30
