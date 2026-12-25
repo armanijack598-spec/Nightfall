@@ -13,6 +13,11 @@ from gymnasium import spaces
 ROOT = Path(__file__).resolve().parents[1]
 BRIDGE = ROOT / "scripts" / "rl-training-bridge.mjs"
 OBSERVATION_SIZE = 74
+MAP_IDS = (
+    "nightfall-overgrowth",
+    "nightfall-broken-circuit",
+    "nightfall-hollow-grounds",
+)
 
 
 class NightfallKillerEnv(gym.Env):
@@ -26,7 +31,7 @@ class NightfallKillerEnv(gym.Env):
             raise ValueError("The first training baseline is The Stalker; expand after validation.")
         self.killer_type = killer_type
         self.episode_seconds = int(episode_seconds)
-        self.action_space = spaces.Discrete(8)  # 0 = normal AI, 1..7 = generator slot
+        self.action_space = spaces.Discrete(8)
         self.observation_space = spaces.Box(-1.0, 1.0, shape=(OBSERVATION_SIZE,), dtype=np.float32)
         self.process: subprocess.Popen[str] | None = None
 
@@ -54,11 +59,18 @@ class NightfallKillerEnv(gym.Env):
     def reset(self, *, seed: int | None = None, options: dict | None = None):
         super().reset(seed=seed)
         chosen_seed = int(seed if seed is not None else self.np_random.integers(1, 2**31 - 1))
+        options = options or {}
+        map_id = options.get("map_id")
+        if map_id is not None and map_id not in MAP_IDS:
+            raise ValueError(f"Unknown Nightfall map_id: {map_id}")
         result = self._request({
-            "type": "reset", "seed": chosen_seed,
+            "type": "reset", "seed": chosen_seed, "mapId": map_id,
             "killerType": self.killer_type, "episodeSeconds": self.episode_seconds,
         })
-        return np.asarray(result["observation"], dtype=np.float32), result.get("info", {})
+        info = result.get("info", {})
+        if map_id is not None and info.get("mapId") != map_id:
+            raise RuntimeError(f"Requested map {map_id}, but simulation loaded {info.get('mapId')}.")
+        return np.asarray(result["observation"], dtype=np.float32), info
 
     def step(self, action: int):
         result = self._request({"type": "step", "action": int(action)})
