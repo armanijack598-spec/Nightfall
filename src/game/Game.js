@@ -123,7 +123,7 @@ export class Game {
   }
 
   _randomizeLayout() {
-    return createArenaLayout();
+    return createArenaLayout(this.config.mapId || null);
   }
 
   _setupEntities() {
