@@ -136,7 +136,7 @@ export default function GameApp() {
           if (screen !== "showcase") setScreen("ended");
         },
       });
-      gameRef.current = game;
+      gameRef.current = game;\n      if (screen === "showcase") {\n        const demo = SHOWCASE_COMMANDS[showcaseIndex];\n        if (demo?.id) game.setCheat(demo.id, true);\n      }
       if (window.__NIGHTFALL_CI__ && window.__NIGHTFALL_RECORDER_INVINCIBILITY_REQUESTED__) {
         game.cheats.godMode = true;
         game.recorderInvincibilityActive = true;
@@ -359,7 +359,7 @@ export default function GameApp() {
         />
       )}
 
-      {screen === "game" && (
+      {(screen === "game" || screen === "showcase") && (
         <div className="relative h-full w-full overflow-hidden">
           <canvas
             ref={canvasRef}
