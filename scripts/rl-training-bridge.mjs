@@ -1,5 +1,6 @@
 // JSON-lines bridge: PPO controls a real headless Nightfall match.
 import { createServer } from "vite";
+import { createArenaLayout } from "../src/game/authoredMaps.js";
 import { createInterface } from "node:readline";
 
 if (!globalThis.navigator) {
@@ -94,6 +95,7 @@ function info() {
   return {
     time: Number(game.time.toFixed(2)),
     map: game.layout.mapName,
+    mapId: game.layout.mapId,
     killerState: game.killer.ai.state,
     gensDone: game.gensDone,
     hits: game.killer.stats.hits,
@@ -110,6 +112,7 @@ function reset(message) {
   episodeSeconds = Math.max(60, Math.min(600, Number(message.episodeSeconds) || 240));
   game = new Game({
     canvas: null,
+    layout: message.mapId ? createArenaLayout(message.mapId) : undefined,
     config: {
       mode: "killer",
       killerType: "stalker",
