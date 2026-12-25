@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       episodes:
-        description: "Matched deterministic episodes per AI (start with 12)"
+        description: "Total matched episodes per AI, split evenly across all 3 maps"
         required: true
         default: "12"
         type: choice
@@ -58,10 +58,38 @@ jobs:
           import json
           from pathlib import Path
           report = json.loads(Path("training/evaluation-report.json").read_text())
-          lines = ["# Nightfall Killer PPO evaluation", "", f"Matched seeds: {report['seed_start']}–{report['seed_start'] + report['episodes_per_mode'] - 1}", ""]
+          lines = [
+              "# Nightfall Killer PPO evaluation",
+              "",
+              f"Matched seeds: {report['seed_start']}–{report['seed_start'] + report['episodes_per_mode'] - 1}",
+              f"Map coverage: {report['episodes_per_map']} matched episodes on each of {len(report['map_ids'])} authored maps",
+              "",
+          ]
           for label, key in [("Native AI", "native_ai"), ("PPO policy", "ppo_policy")]:
               summary = report[key]["summary"]
-              lines += [f"## {label}", "", f"- Completed matches: {summary['completed_matches']}/{summary['episodes']}", f"- Average hits: {summary['averages']['hits']}", f"- Average downs: {summary['averages']['downs']}", f"- Average hooks: {summary['averages']['hooks']}", f"- Average sacrifices: {summary['averages']['sacrifices']}", f"- Average escapes: {summary['averages']['escapes']}", f"- Average generators completed: {summary['averages']['gens_done']}", f"- Average reward: {summary['averages']['reward']}", f"- Map distribution: {summary['maps']}", ""]
+              lines += [
+                  f"## {label}", "",
+                  f"- Completed matches: {summary['completed_matches']}/{summary['episodes']}",
+                  f"- Average hits: {summary['averages']['hits']}",
+                  f"- Average downs: {summary['averages']['downs']}",
+                  f"- Average hooks: {summary['averages']['hooks']}",
+                  f"- Average sacrifices: {summary['averages']['sacrifices']}",
+                  f"- Average escapes: {summary['averages']['escapes']}",
+                  f"- Average generators completed: {summary['averages']['gens_done']}",
+                  f"- Average reward: {summary['averages']['reward']}", "",
+                  "### Per-map results", "",
+                  "| Map | Matches | Completed | Hits | Downs | Hooks | Escapes | Gens | Reward |",
+                  "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+              ]
+              for map_id, map_result in summary["maps"].items():
+                  averages = map_result["averages"]
+                  lines.append(
+                      f"| {map_result['map_name']} | {map_result['episodes']} | "
+                      f"{map_result['completed_matches']}/{map_result['episodes']} | "
+                      f"{averages['hits']} | {averages['downs']} | {averages['hooks']} | "
+                      f"{averages['escapes']} | {averages['gens_done']} | {averages['reward']} |"
+                  )
+              lines.append("")
           Path("evaluation-summary.md").write_text("\n".join(lines))
           Path(__import__("os").environ["GITHUB_STEP_SUMMARY"]).write_text("\n".join(lines))
           print("\n".join(lines))
