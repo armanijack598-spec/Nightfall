@@ -136,7 +136,11 @@ export default function GameApp() {
           if (screen !== "showcase") setScreen("ended");
         },
       });
-      gameRef.current = game;\n      if (screen === "showcase") {\n        const demo = SHOWCASE_COMMANDS[showcaseIndex];\n        if (demo?.id) game.setCheat(demo.id, true);\n      }
+      gameRef.current = game;
+      if (screen === "showcase") {
+        const demo = SHOWCASE_COMMANDS[showcaseIndex];
+        if (demo?.id) game.setCheat(demo.id, true);
+      }
       if (window.__NIGHTFALL_CI__ && window.__NIGHTFALL_RECORDER_INVINCIBILITY_REQUESTED__) {
         game.cheats.godMode = true;
         game.recorderInvincibilityActive = true;
