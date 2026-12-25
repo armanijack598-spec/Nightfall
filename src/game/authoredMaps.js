@@ -142,8 +142,10 @@ function validPallet(map,p){return p.dir==="v"?map.tileAt(p.x,p.y)===0&&map.tile
 function validWindow(map,p){return p.axis==="h"?map.tileAt(p.x,p.y)===1&&map.tileAt(p.x,p.y-1)===1&&map.tileAt(p.x,p.y+1)===1&&map.tileAt(p.x-1,p.y)===0&&map.tileAt(p.x+1,p.y)===0:map.tileAt(p.x,p.y)===1&&map.tileAt(p.x-1,p.y)===1&&map.tileAt(p.x+1,p.y)===1&&map.tileAt(p.x,p.y-1)===0&&map.tileAt(p.x,p.y+1)===0;}
 const coverage=points=>new Set(points.map(sector)).size;
 export function getAuthoredMapCatalog(){return MAPS.map(({id,name,theme,description})=>({id,name,theme,description,authored:true}));}
-export function createArenaLayout(){
- const base=MAPS[Math.floor(Math.random()*MAPS.length)],seed=(Math.random()*0xffffffff)>>>0,rng=rngFor(seed);
+export function createArenaLayout(mapId=null){
+ const base=mapId?MAPS.find(map=>map.id===mapId):MAPS[Math.floor(Math.random()*MAPS.length)];
+ if(!base)throw new Error(`Unknown authored map: ${mapId}`);
+ const seed=(Math.random()*0xffffffff)>>>0,rng=rngFor(seed);
  const layout={...MAP_DEF,mapId:base.id,mapName:base.name,mapTheme:base.theme,mapDescription:base.description,decorations:(base.decorations||[]).map(p=>({...p})),wallRects:base.walls.map(p=>({...p})),gaps:[],windows:[],crates:[],loopTiles:base.loops.map(p=>({...p})),pallets:[],generators:[],hooks:[],lockers:[],removalStations:[],survivorSpawns:base.survivorSpawns.map(p=>({...p})),killerSpawns:Object.fromEntries(Object.entries(base.killerSpawns).map(([k,p])=>[k,{...p}])),gateSpawnSockets:{left:[...base.gateSpawnSockets.left],right:[...base.gateSpawnSockets.right]},
    gates:base.gates.map(g=>({...g,y:base.gateSpawnSockets[g.side][Math.floor(rng()*base.gateSpawnSockets[g.side].length)]})),mapSeed:seed};
  const structural=buildMap({...layout,gates:[],windows:[]}),reachable=getSpawnReachableTiles(structural,layout),floor=[];
