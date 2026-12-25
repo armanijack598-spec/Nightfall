@@ -4,14 +4,15 @@ on:
   workflow_dispatch:
     inputs:
       episodes:
-        description: "Total matched episodes per AI, split evenly across all 3 maps"
+        description: "Total matched episodes per AI, split evenly across all 4 maps"
         required: true
-        default: "12"
+        default: "32"
         type: choice
         options:
-          - "6"
-          - "12"
+          - "8"
+          - "16"
           - "24"
+          - "32"
 
 permissions:
   contents: read
