@@ -67,14 +67,14 @@ def summarize(rows: list[dict]) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--episodes", type=int, default=12, help="Total episodes per AI; must divide evenly across 3 maps.")
+    parser.add_argument("--episodes", type=int, default=12, help="Total episodes per AI; must divide evenly across all authored maps.")
     parser.add_argument("--seed-start", type=int, default=81000)
     parser.add_argument("--episode-seconds", type=int, default=240)
     parser.add_argument("--mode", choices=("both", "baseline", "policy"), default="both")
     parser.add_argument("--model", type=Path, default=DEFAULT_MODEL)
     args = parser.parse_args()
-    if args.episodes < 3 or args.episodes % len(MAP_IDS) != 0:
-        parser.error("--episodes must be at least 3 and divisible by 3 for equal map coverage.")
+    if args.episodes < len(MAP_IDS) or args.episodes % len(MAP_IDS) != 0:
+        parser.error(f"--episodes must be at least {len(MAP_IDS)} and divisible by {len(MAP_IDS)} for equal map coverage.")
 
     model = None
     if args.mode in ("both", "policy"):
