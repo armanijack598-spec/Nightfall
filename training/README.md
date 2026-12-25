@@ -35,6 +35,18 @@ python training/train_killer.py --resume --timesteps 100000
 
 The model is saved locally to `training/models/nightfall-stalker-ppo.zip`; TensorBoard logs go to `training/logs`. Generated model files are intentionally not committed. PPO uses CPU by default, so no GPU or paid service is required. Runtime depends on your computer and simulation throughput.
 
+## Evaluate before integrating
+
+After training a model, compare it with the native Killer AI on the same deterministic episode seeds:
+
+```bash
+python training/evaluate_killer.py --episodes 12 --mode both
+```
+
+The report includes per-episode map/outcome data and averages for hits, downs, hooks, sacrifices, escapes, generator completions, and reward. It runs the native baseline and PPO policy in separate fresh simulations using matching seeds. Use more episodes before drawing conclusions; a small run is only a smoke comparison, not proof that the policy is better.
+
+You can run only one side with `--mode baseline` or `--mode policy`, and change the matched seed range with `--seed-start`.
+
 ## Integration boundary
 
 Training is separate from normal gameplay and never runs during a match. The RL action hook is enabled only when `config.rlTraining` is true. The trained model is **not automatically loaded into the deployed game**. First compare it against the normal AI on all three maps and multiple seeds; only then should a compact inference export be connected to live Killer AI.
