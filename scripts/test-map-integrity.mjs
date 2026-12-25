@@ -9,13 +9,15 @@ const vite = await createServer({
 });
 
 try {
-  const [{ Game }, { getSpawnReachableTiles, getAuthoredMapCatalog }] = await Promise.all([
+  const [{ Game }, { Input }, { getSpawnReachableTiles, getAuthoredMapCatalog }] = await Promise.all([
     vite.ssrLoadModule("/src/game/Game.js"),
+    vite.ssrLoadModule("/src/game/input.js"),
     vite.ssrLoadModule("/src/game/authoredMaps.js"),
   ]);
   const maps = getAuthoredMapCatalog();
   assert.ok(maps.length > 0, "At least one authored map must be registered");
 
+  const input = new Input();
   const audio = new Proxy({}, {
     get: (_target, key) => key === "ctx" || key === "ambientNodes" ? null : () => {},
   });
@@ -32,7 +34,7 @@ try {
         killerAddons: [],
         simulationAI: true,
       },
-      input: null,
+      input,
       audio,
       settings: { sound: false, debug: false },
       onSnapshot: () => {},
