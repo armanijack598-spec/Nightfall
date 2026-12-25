@@ -1,6 +1,5 @@
 // JSON-lines bridge: PPO controls a real headless Nightfall match.
 import { createServer } from "vite";
-import { createArenaLayout } from "../src/game/authoredMaps.js";
 import { createInterface } from "node:readline";
 
 if (!globalThis.navigator) {
@@ -16,11 +15,13 @@ const vite = await createServer({
   appType: "custom",
   logLevel: "silent",
 });
-const [{ Game }, interactions] = await Promise.all([
+const [{ Game }, interactions, authoredMaps] = await Promise.all([
   vite.ssrLoadModule("/src/game/Game.js"),
   vite.ssrLoadModule("/src/game/interactions.js"),
+  vite.ssrLoadModule("/src/game/authoredMaps.js"),
 ]);
 const { killerSight } = interactions;
+const { createArenaLayout } = authoredMaps;
 const audio = new Proxy({}, { get: (_target, key) => key === "ctx" ? null : () => {} });
 const input = {
   aimDirection: null,
