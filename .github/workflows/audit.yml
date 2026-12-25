@@ -71,7 +71,7 @@ jobs:
         if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.run_loop_tests == true)
         run: npm run test:loops
       - name: Record five gameplay videos and validate playable MP4 output
-        if: github.event_name == 'workflow_dispatch' && inputs.record_gameplay == true
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.record_gameplay == true)
         env:
           NIGHTFALL_RECORDING_MODE: ${{ inputs.recording_mode || 'efficient' }}
         run: node scripts/record-gameplay.mjs --mode=${{ inputs.recording_mode || 'efficient' }}
