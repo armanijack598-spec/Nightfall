@@ -110,6 +110,15 @@ for (const map of MAPS) {
  };
  map.gates = map.gates.map(g => ({...g,x:g.side==="left"?0:MAP_W-1,y:scaleY(g.y)}));
  map.decorations = (map.decorations||[]).map(p=>({...p,x:scaleX(p.x),y:scaleY(p.y)}));
+ // Mother's Dwelling needs more real pallet structures than its original loops provide.
+ // Add separated two-wall supports on open lanes; each pair creates one valid pallet
+ // socket while leaving the center tile and its side approaches walkable.
+ if(map.id==="nightfall-mothers-dwelling"){
+  const supportCenters=[[19,13],[39,13],[58,11],[84,13],[8,45],[37,48],[58,49],[84,46],[20,60],[44,62],[70,61],[91,59]];
+  for(const [x,y] of supportCenters){
+   map.walls.push({x1:x,y1:y-1,x2:x,y2:y-1},{x1:x,y1:y+1,x2:x,y2:y+1});
+  }
+ }
  const socketMap = buildMap({...MAP_DEF,wallRects:map.walls,gaps:[],windows:[],crates:[],gates:[]});
  const findSockets = (targets, valid, used, orientationKey, alternate) => targets.map(target => {
   const orientations = [target[orientationKey], alternate(target[orientationKey])];
