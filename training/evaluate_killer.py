@@ -1,4 +1,4 @@
-"""Compare the learned Killer policy against Nightfall's native AI on identical seeds."""
+"""Compare native Killer AI and PPO on identical seeds across every authored map."""
 from __future__ import annotations
 
 import argparse
@@ -8,19 +8,22 @@ from statistics import mean
 
 from stable_baselines3 import PPO
 
-from nightfall_env import NightfallKillerEnv
+from nightfall_env import MAP_IDS, NightfallKillerEnv
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_MODEL = ROOT / "training" / "models" / "nightfall-stalker-ppo.zip"
+METRICS = ("time", "hits", "downs", "hooks", "sacrifices", "escapes", "gens_done", "reward")
 
 
-def run_episode(env: NightfallKillerEnv, seed: int, model: PPO | None) -> dict:
-    observation, info = env.reset(seed=seed)
+def run_episode(env: NightfallKillerEnv, seed: int, map_id: str, model: PPO | None) -> dict:
+    observation, info = env.reset(seed=seed, options={"map_id": map_id})
+    if info.get("mapId") != map_id:
+        raise RuntimeError(f"Map mismatch for seed {seed}: expected {map_id}, got {info.get('mapId')}")
     total_reward = 0.0
     terminated = truncated = False
     while not (terminated or truncated):
         if model is None:
-            action = 0  # Native Killer AI baseline.
+            action = 0
         else:
             action, _ = model.predict(observation, deterministic=True)
             action = int(action)
@@ -28,6 +31,7 @@ def run_episode(env: NightfallKillerEnv, seed: int, model: PPO | None) -> dict:
         total_reward += float(reward)
     return {
         "seed": seed,
+        "map_id": map_id,
         "map": info.get("map"),
         "time": info.get("time"),
         "hits": info.get("hits", 0),
@@ -42,25 +46,35 @@ def run_episode(env: NightfallKillerEnv, seed: int, model: PPO | None) -> dict:
 
 
 def summarize(rows: list[dict]) -> dict:
-    numeric = ("time", "hits", "downs", "hooks", "sacrifices", "escapes", "gens_done", "reward")
     return {
         "episodes": len(rows),
-        "averages": {key: round(mean(float(row[key] or 0) for row in rows), 3) for key in numeric},
+        "averages": {key: round(mean(float(row[key] or 0) for row in rows), 3) for key in METRICS},
         "completed_matches": sum(bool(row["ended"]) for row in rows),
-        "maps": {name: sum(row["map"] == name for row in rows) for name in sorted({row["map"] for row in rows})},
+        "maps": {
+            map_id: {
+                "episodes": sum(row["map_id"] == map_id for row in rows),
+                "map_name": next((row["map"] for row in rows if row["map_id"] == map_id), None),
+                "completed_matches": sum(bool(row["ended"]) for row in rows if row["map_id"] == map_id),
+                "averages": {
+                    key: round(mean(float(row[key] or 0) for row in rows if row["map_id"] == map_id), 3)
+                    for key in METRICS
+                },
+            }
+            for map_id in MAP_IDS
+        },
     }
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--episodes", type=int, default=12)
+    parser.add_argument("--episodes", type=int, default=12, help="Total episodes per AI; must divide evenly across 3 maps.")
     parser.add_argument("--seed-start", type=int, default=81000)
     parser.add_argument("--episode-seconds", type=int, default=240)
     parser.add_argument("--mode", choices=("both", "baseline", "policy"), default="both")
     parser.add_argument("--model", type=Path, default=DEFAULT_MODEL)
     args = parser.parse_args()
-    if args.episodes < 1:
-        parser.error("--episodes must be at least 1")
+    if args.episodes < 3 or args.episodes % len(MAP_IDS) != 0:
+        parser.error("--episodes must be at least 3 and divisible by 3 for equal map coverage.")
 
     model = None
     if args.mode in ("both", "policy"):
@@ -68,22 +82,29 @@ def main() -> None:
             parser.error(f"Trained model not found: {args.model}. Train one first.")
         model = PPO.load(str(args.model), device="cpu")
 
+    cases = [
+        (args.seed_start + i, MAP_IDS[i % len(MAP_IDS)])
+        for i in range(args.episodes)
+    ]
     report: dict[str, object] = {
         "seed_start": args.seed_start,
         "episode_seconds": args.episode_seconds,
         "episodes_per_mode": args.episodes,
+        "map_ids": list(MAP_IDS),
+        "episodes_per_map": args.episodes // len(MAP_IDS),
+        "matched_cases": [{"seed": seed, "map_id": map_id} for seed, map_id in cases],
     }
     if args.mode in ("both", "baseline"):
         env = NightfallKillerEnv(episode_seconds=args.episode_seconds)
         try:
-            rows = [run_episode(env, args.seed_start + i, None) for i in range(args.episodes)]
+            rows = [run_episode(env, seed, map_id, None) for seed, map_id in cases]
             report["native_ai"] = {"summary": summarize(rows), "episodes": rows}
         finally:
             env.close()
     if args.mode in ("both", "policy"):
         env = NightfallKillerEnv(episode_seconds=args.episode_seconds)
         try:
-            rows = [run_episode(env, args.seed_start + i, model) for i in range(args.episodes)]
+            rows = [run_episode(env, seed, map_id, model) for seed, map_id in cases]
             report["ppo_policy"] = {"summary": summarize(rows), "episodes": rows}
         finally:
             env.close()
