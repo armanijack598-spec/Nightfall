@@ -174,10 +174,23 @@ export function createArenaLayout(mapId=null){
  const structural=buildMap({...layout,gates:[],windows:[]}),reachable=getSpawnReachableTiles(structural,layout),floor=[];
  for(let y=2;y<MAP_H-2;y++)for(let x=2;x<MAP_W-2;x++)if(reachable.has(id(x,y))&&clear(structural,x,y))floor.push({x,y});
  if(reachable.size<4500||floor.length<2500)throw new Error(`Authored map ${base.name} has insufficient connected walkable area.`);
- const pallets=base.palletSpots.filter(p=>validPallet(structural,p)&&reachable.has(id(p.x,p.y)));
- const windows=base.windowSpots.filter(p=>validWindow(structural,p)&&(p.axis==="h"?reachable.has(id(p.x-1,p.y))&&reachable.has(id(p.x+1,p.y)):reachable.has(id(p.x,p.y-1))&&reachable.has(id(p.x,p.y+1))));
- if(pallets.length<6||windows.length<4)throw new Error(`Authored map ${base.name} has invalid pallet/window sockets.`);
- layout.pallets=shuffle(pallets,rng).slice(0,6).map(p=>({...p}));layout.windows=shuffle(windows,rng).slice(0,4).map(p=>({...p}));
+ const palletCandidates=[];
+ const windowCandidates=[];
+ for(let y=2;y<MAP_H-2;y++)for(let x=2;x<MAP_W-2;x++){
+  for(const dir of ["v","h"]){const p={x,y,dir};if(validPallet(structural,p)&&reachable.has(id(x,y)))palletCandidates.push(p);}
+  for(const axis of ["h","v"]){const p={x,y,axis};if(validWindow(structural,p)&&(axis==="h"?reachable.has(id(x-1,y))&&reachable.has(id(x+1,y)):reachable.has(id(x,y-1))&&reachable.has(id(x,y+1))))windowCandidates.push(p);}
+ }
+ const chooseSpread=(candidates,count,gap)=>{
+  const ordered=shuffle(candidates,rng),chosen=[];
+  for(const p of ordered){if(chosen.every(q=>dist(p,q)>=gap)){chosen.push(p);if(chosen.length===count)break;}}
+  return chosen;
+ };
+ const targetPallets=base.id==="nightfall-mothers-dwelling"?16:6;
+ const targetWindows=base.id==="nightfall-mothers-dwelling"?10:4;
+ const pallets=chooseSpread(palletCandidates,targetPallets,4.5);
+ const windows=chooseSpread(windowCandidates,targetWindows,5.5);
+ if(pallets.length<targetPallets||windows.length<targetWindows)throw new Error(`Authored map ${base.name} has insufficient distributed chase resources: ${pallets.length}/${targetPallets} pallets, ${windows.length}/${targetWindows} windows.`);
+ layout.pallets=pallets.map(p=>({...p}));layout.windows=windows.map(p=>({...p}));
  const occupied=layout.survivorSpawns.concat(Object.values(layout.killerSpawns),layout.pallets,layout.windows);
  const generators=spread(floor,7,occupied,7,rng);if(generators.length!==7)throw new Error("Unable to place seven generators.");
  layout.generators=generators.map(p=>({...p}));
