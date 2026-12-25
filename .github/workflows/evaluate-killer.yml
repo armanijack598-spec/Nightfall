@@ -1,0 +1,77 @@
+name: Evaluate Nightfall Killer PPO
+
+on:
+  workflow_dispatch:
+    inputs:
+      episodes:
+        description: "Matched deterministic episodes per AI (start with 12)"
+        required: true
+        default: "12"
+        type: choice
+        options:
+          - "6"
+          - "12"
+          - "24"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: nightfall-killer-ppo-evaluation
+  cancel-in-progress: false
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Check out Nightfall
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: training/requirements.txt
+      - name: Install JavaScript dependencies
+        run: npm install
+      - name: Install PPO dependencies
+        run: python -m pip install -r training/requirements.txt
+      - name: Download latest trained Stalker model
+        uses: dawidd6/action-download-artifact@v6
+        with:
+          workflow: train-killer.yml
+          branch: main
+          name: nightfall-stalker-ppo
+          path: training
+          if_no_artifact_found: fail
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Compare native AI and PPO on matching seeds
+        run: |
+          python training/evaluate_killer.py --episodes "${{ inputs.episodes }}" --mode both --seed-start 81000 > training/evaluation-report.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("training/evaluation-report.json").read_text())
+          lines = ["# Nightfall Killer PPO evaluation", "", f"Matched seeds: {report['seed_start']}–{report['seed_start'] + report['episodes_per_mode'] - 1}", ""]
+          for label, key in [("Native AI", "native_ai"), ("PPO policy", "ppo_policy")]:
+              summary = report[key]["summary"]
+              lines += [f"## {label}", "", f"- Completed matches: {summary['completed_matches']}/{summary['episodes']}", f"- Average hits: {summary['averages']['hits']}", f"- Average downs: {summary['averages']['downs']}", f"- Average hooks: {summary['averages']['hooks']}", f"- Average sacrifices: {summary['averages']['sacrifices']}", f"- Average escapes: {summary['averages']['escapes']}", f"- Average generators completed: {summary['averages']['gens_done']}", f"- Average reward: {summary['averages']['reward']}", f"- Map distribution: {summary['maps']}", ""]
+          Path("evaluation-summary.md").write_text("\n".join(lines))
+          Path(__import__("os").environ["GITHUB_STEP_SUMMARY"]).write_text("\n".join(lines))
+          print("\n".join(lines))
+          PY
+      - name: Upload evaluation report
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightfall-stalker-ppo-evaluation
+          path: |
+            training/evaluation-report.json
+            evaluation-summary.md
+          if-no-files-found: error
+          retention-days: 30
