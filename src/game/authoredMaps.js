@@ -118,7 +118,7 @@ for (const map of MAPS) {
  const socketMap = buildMap({...MAP_DEF,wallRects:map.walls,gaps:[],windows:[],crates:[],gates:[]});
  const findSockets = (targets, valid, used, orientationKey, alternate) => targets.map(target => {
   const orientations = [target[orientationKey], alternate(target[orientationKey])];
-  for(let radius=0;radius<=14;radius++) {
+  for(let radius=0;radius<=24;radius++) {
    for(let dy=-radius;dy<=radius;dy++) for(let dx=-radius;dx<=radius;dx++) {
     if(Math.abs(dx)+Math.abs(dy)!==radius) continue;
     for(const orientation of orientations) {
