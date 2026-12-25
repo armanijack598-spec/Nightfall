@@ -19,6 +19,7 @@ import {
   Download,
 } from "lucide-react";
 import { KILLERS } from "@/game/config";
+import { getAuthoredMapCatalog } from "@/game/authoredMaps";
 import { downloadGameFiles } from "@/game/downloadSource";
 import { SURVIVOR_PERKS, KILLER_PERKS, ADDON_CATALOGUE, KILLER_ADDONS } from "@/game/perks";
 
@@ -66,6 +67,8 @@ export default function MenuScreen({ config, setConfig, onStart, onTutorial, onS
   const isSurvivor = config.mode === "survivor";
   const perks = isSurvivor ? SURVIVOR_PERKS : KILLER_PERKS;
   const selectedKiller = KILLERS[config.killerType];
+  const mapCatalog = getAuthoredMapCatalog();
+  const selectedMap = mapCatalog.find((map) => map.id === config.mapId);
   const [perkPage, setPerkPage] = useState(0);
   const [addonPage, setAddonPage] = useState(0);
   const [detail, setDetail] = useState(null);
@@ -210,6 +213,14 @@ export default function MenuScreen({ config, setConfig, onStart, onTutorial, onS
               </button>
             </div>
 
+            <div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-950/20 p-2.5">
+              <label htmlFor="nightfall-map-select" className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.2em] text-amber-300">Arena map</label>
+              <select id="nightfall-map-select" value={config.mapId || ""} onChange={(event) => setConfig({ ...config, mapId: event.target.value || null })} className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-semibold text-slate-100 outline-none focus:border-amber-400">
+                <option value="">Random map</option>
+                {mapCatalog.map((map) => <option key={map.id} value={map.id}>{map.name}</option>)}
+              </select>
+              <p className="mt-1.5 text-[10px] leading-relaxed text-slate-400">{selectedMap ? selectedMap.description : "Choose a specific arena or let Nightfall select one at random."}</p>
+            </div>
             <div className="mt-3 space-y-1.5 rounded-lg border border-slate-800 bg-slate-950/50 p-2.5 text-[10px] leading-relaxed text-slate-400">
               <p className="flex items-center gap-1.5 text-slate-300">
                 <Clock className="h-3.5 w-3.5 text-amber-400" />
