@@ -6,11 +6,37 @@ from pathlib import Path
 
 from stable_baselines3 import PPO
 from stable_baselines3.common.monitor import Monitor
+from stable_baselines3.common.callbacks import BaseCallback
 
 from nightfall_env import NightfallKillerEnv
 
 ROOT = Path(__file__).resolve().parents[1]
 MODEL_DIR = ROOT / "training" / "models"
+
+
+class MapRewardCallback(BaseCallback):
+    """Log cumulative episode reward and episode count separately for each map."""
+
+    def __init__(self):
+        super().__init__(verbose=0)
+        self.reward_totals = {map_id: 0.0 for map_id in NightfallKillerEnv.__module__ and __import__("nightfall_env").MAP_IDS}
+        self.episode_counts = {map_id: 0 for map_id in self.reward_totals}
+
+    def _on_step(self) -> bool:
+        for info in self.locals.get("infos", []):
+            episode = info.get("episode")
+            map_id = info.get("mapId")
+            if episode is None or map_id not in self.reward_totals:
+                continue
+            self.reward_totals[map_id] += float(episode["r"])
+            self.episode_counts[map_id] += 1
+            count = self.episode_counts[map_id]
+            self.logger.record(f"maps/{map_id}/episodes", count)
+            self.logger.record(
+                f"maps/{map_id}/mean_episode_reward",
+                self.reward_totals[map_id] / count,
+            )
+        return True
 
 
 def main() -> None:
@@ -37,12 +63,18 @@ def main() -> None:
         reset_steps = True
 
     try:
+        map_callback = MapRewardCallback()
         model.learn(
             total_timesteps=max(1, args.timesteps),
             reset_num_timesteps=reset_steps,
             progress_bar=False,
+            callback=map_callback,
         )
         model.save(str(model_path))
+        print("Training episodes by map:")
+        for map_id, count in map_callback.episode_counts.items():
+            average = map_callback.reward_totals[map_id] / count if count else 0.0
+            print(f"  {map_id}: {count} episodes, mean reward {average:.3f}")
         print(f"Saved trained policy: {model_path}")
     finally:
         env.close()
