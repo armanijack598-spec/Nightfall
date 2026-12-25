@@ -7,7 +7,7 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "test": "node scripts/test-perks.mjs",
+    "test": "node scripts/test-perks.mjs && node scripts/test-showcase.mjs",
     "test:loops": "node scripts/test-loops.mjs",
     "test:rl": "node scripts/test-rl-training.mjs"
   },
