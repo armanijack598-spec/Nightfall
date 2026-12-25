@@ -58,7 +58,7 @@ const MAPS=[
 ,
  define("nightfall-mothers-dwelling","Mother's Dwelling","Fogbound rural homestead","A sprawling, irregular homestead built around a central house, with a detached smoke house, twelve numbered loop sites and distinct upper and lower middle lanes.",
  [[10,18,"L"],[32,3,"corner"],[64,17,"U"],[91,17,"long_wall"],[101,28,"L"],[101,43,"corner"],[84,54,"U"],[59,66,"long_wall"],[31,66,"L"],[14,66,"U"],[14,35,"double_wall"],[29,35,"T"]],
- [[27,24,"v"],[55,22,"v"],[88,24,"v"],[101,39,"v"],[79,52,"v"],[54,62,"v"],[25,62,"v"],[18,39,"h"]],
+ [[27,24,"v"],[55,22,"v"],[88,24,"v"],[101,39,"v"],[79,52,"v"],[54,62,"v"],[25,62,"v"],[18,39,"h"],[47,12,"v"],[72,37,"v"],[47,53,"v"]],
  [[34,26,"h"],[62,23,"h"],[95,25,"h"],[95,47,"h"],[72,56,"h"],[45,64,"h"]],
  [{x:24,y:72},{x:27,y:72},{x:24,y:75},{x:27,y:75}],
  {stalker:{x:105,y:40},trapper:{x:103,y:37},infector:{x:106,y:44}},40,
