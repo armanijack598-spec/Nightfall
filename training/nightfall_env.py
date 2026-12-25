@@ -12,11 +12,12 @@ from gymnasium import spaces
 
 ROOT = Path(__file__).resolve().parents[1]
 BRIDGE = ROOT / "scripts" / "rl-training-bridge.mjs"
-OBSERVATION_SIZE = 74
+OBSERVATION_SIZE = 75
 MAP_IDS = (
     "nightfall-overgrowth",
     "nightfall-broken-circuit",
     "nightfall-hollow-grounds",
+    "nightfall-mothers-dwelling",
 )
 
 
@@ -64,7 +65,7 @@ class NightfallKillerEnv(gym.Env):
         map_id = options.get("map_id")
         if map_id is None:
             # Deterministic round-robin sampling guarantees equal map exposure
-            # over every complete block of three training episodes.
+            # over every complete block of four training episodes.
             map_id = MAP_IDS[self.training_episode_index % len(MAP_IDS)]
             self.training_episode_index += 1
         if map_id not in MAP_IDS:
