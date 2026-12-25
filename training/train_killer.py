@@ -8,7 +8,7 @@ from stable_baselines3 import PPO
 from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.callbacks import BaseCallback
 
-from nightfall_env import NightfallKillerEnv
+from nightfall_env import MAP_IDS, NightfallKillerEnv
 
 ROOT = Path(__file__).resolve().parents[1]
 MODEL_DIR = ROOT / "training" / "models"
@@ -19,7 +19,7 @@ class MapRewardCallback(BaseCallback):
 
     def __init__(self):
         super().__init__(verbose=0)
-        self.reward_totals = {map_id: 0.0 for map_id in NightfallKillerEnv.__module__ and __import__("nightfall_env").MAP_IDS}
+        self.reward_totals = {map_id: 0.0 for map_id in MAP_IDS}
         self.episode_counts = {map_id: 0 for map_id in self.reward_totals}
 
     def _on_step(self) -> bool:
