@@ -52,7 +52,7 @@ jobs:
       - name: Install dependencies
         run: npm install
       - name: Install Chromium and FFmpeg for requested gameplay capture
-        if: github.event_name == 'workflow_dispatch' && (inputs.record_gameplay == true || inputs.record_console_showcase == true)
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && (inputs.record_gameplay == true || inputs.record_console_showcase == true))
         run: |
           npx playwright install --with-deps chromium
           sudo apt-get update
@@ -68,7 +68,7 @@ jobs:
       - name: Run five-match simulation audit
         run: node scripts/test-matches.mjs
       - name: Run isolated loop viability laboratory
-        if: github.event_name == 'workflow_dispatch' && inputs.run_loop_tests == true
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.run_loop_tests == true)
         run: npm run test:loops
       - name: Record five gameplay videos and validate playable MP4 output
         if: github.event_name == 'workflow_dispatch' && inputs.record_gameplay == true
@@ -76,7 +76,7 @@ jobs:
           NIGHTFALL_RECORDING_MODE: ${{ inputs.recording_mode || 'efficient' }}
         run: node scripts/record-gameplay.mjs --mode=${{ inputs.recording_mode || 'efficient' }}
       - name: Record the separate recorder-console command showcase
-        if: github.event_name == 'workflow_dispatch' && inputs.record_console_showcase == true
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.record_console_showcase == true)
         run: node scripts/record-console-showcase.mjs
       - name: Upload downloadable match metrics and requested videos
         if: always()
