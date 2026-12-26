@@ -245,7 +245,7 @@ export function updateVault(game, entity, dt) {
       entity.status = "idle";
     } else {
       const mods = getMods(game, entity);
-      if (mods.postVaultHaste > 0 && game.time >= (entity.postVaultReadyAt || 0) && !game.hasStatusEffect?.(entity, "exhausted")) {
+      if (mods.postVaultHaste > 0 && (!mods.exhaustOnVault || v.type === "window") && game.time >= (entity.postVaultReadyAt || 0) && !game.hasStatusEffect?.(entity, "exhausted")) {
         entity.hasteUntil = game.time + (mods.postVaultHasteTime || 2);
         entity.hasteMult = mods.postVaultHaste;
         game.applyStatusEffect?.(entity, "haste", mods.postVaultHasteTime || 2);
