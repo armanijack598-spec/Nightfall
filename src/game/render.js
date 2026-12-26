@@ -432,7 +432,7 @@ export class Renderer {
         if (s.status === "escaped" || s.status === "sacrificed" || s.inLockerId) continue;
         const d = dist(killer.x, killer.y, s.x, s.y);
         const auraRange = (mods.auraRange || 0) > d || (s.hasImplant && (mods.implantAuraRangeBonus || 0) > d);
-        const healingAura = (mods.healingAuraRange || 0) > d && (s.selfHealing || s.healProgress > 0);
+        const healingAura = (mods.healingAuraRange || 0) > d && (s.selfHealing || s.healingTargetId || s.healProgress > 0);
         if (auraRange || healingAura) add(s, healingAura ? "HEALING" : (s.status === "hooked" ? "HOOKED" : "SURVIVOR"), healingAura ? "#86efac" : "#fda4af", killer, 3);
       }
       if (mods.gearhead && game.time < (killer.gearheadActiveUntil || 0)) {
