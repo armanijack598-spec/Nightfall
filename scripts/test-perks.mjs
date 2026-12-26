@@ -159,3 +159,10 @@ assert.match(perks, /sprint_burst: \{[\s\S]*?implemented: true, effects: \{ chas
 assert.match(perks, /lithe: \{[\s\S]*?implemented: true, effects: \{ postVaultHaste: 1\.5, postVaultHasteTime: 3, postVaultCooldown: 40, exhaustOnVault: true \} \}/, "Lithe must use its 50% three-second post-vault Haste and Exhausted cooldown");
 assert.match(game, /running && moving && !s\.wasRunning[\s\S]{0,350}applyStatusEffect\(s, "exhausted", 40\)/, "Sprint Burst must trigger when running begins");
 assert.match(interactions, /!game\.hasStatusEffect\?\.\(entity, "exhausted"\)[\s\S]{0,350}if \(mods\.exhaustOnVault\) game\.applyStatusEffect\?\.\(entity, "exhausted", 40\)/, "Lithe must respect and apply Exhausted after a successful vault");
+
+
+assert.match(perks, /adrenaline_rush: \{ name: "Adrenaline"[\s\S]*?implemented: true, effects: \{ endgameHaste: 1\.5, endgameHasteTime: 4 \} \}/, "Adrenaline must map its 50% four-second Haste");
+assert.match(game, /activateAdrenaline\(s\)[\s\S]{0,1100}applyStatusEffect\(s, "exhausted", 40\)/, "Adrenaline must heal one health state, apply Haste and Exhausted, and work while Exhausted");
+assert.match(game, /for \(const survivor of this\.survivors\) this\.activateAdrenaline\(survivor\)/, "Adrenaline must activate for every eligible Survivor when gates are powered");
+assert.match(interactions, /target\.adrenalinePending\) game\.activateAdrenaline\?\.\(target\)/, "Pending Adrenaline must activate after unhooking");
+assert.match(interactions, /s\.adrenalinePending\) game\.activateAdrenaline\?\.\(s\)/, "Pending Adrenaline must activate after the Killer drops a carried Survivor");
