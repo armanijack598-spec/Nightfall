@@ -76,7 +76,7 @@ assert.match(perks, /unhookEnduranceTime: 10, unhookHaste: 1\.1, unhookHasteTime
 assert.match(interactions, /target\.enduranceUntil = game\.time \+ targetMods\.unhookEnduranceTime[\s\S]{0,100}target\.enduranceAvailable = true/, "Borrowed Time Endurance must arm on unhook");
 assert.match(interactions, /if \(s\.enduranceAvailable && game\.time < \(s\.enduranceUntil \|\| 0\)\)[\s\S]{0,650}s\.enduranceAvailable = false/, "Endurance must absorb one hit during its active window");
 assert.match(interactions, /targetMods\.unhookHaste > 1 \? targetMods\.unhookHaste : 1\.18/, "Borrowed Time must apply its Haste modifier after unhook");
-assert.match(interactions, /target\.mods\?\.unhookProtectionTime/, "AI survivors must receive perk-based unhook protection");
+assert.match(interactions, /const targetMods = getMods\(game, target\)[\s\S]{0,220}target\.unhookProtectionUntil = game\.time \+ protectionTime/, "Player and AI survivors must use their own perk modifiers for unhook protection");
 assert.match(killerAI, /function checkWindowVault[\s\S]{0,1100}startVault\(game, k, "window", w\)/, "Killer AI must be able to vault windows to follow a survivor");
 assert.match(killerAI, /moveToward\(game, k, approach\.x, approach\.y/, "Killer AI must path to the correct side of a window before vaulting");
 assert.match(killerAI, /baseChaseDistance = 18 \* 28[\s\S]{0,700}lostLOSFor >= 8/, "Killer chase termination must use state-aware DBD distance and sight thresholds");
