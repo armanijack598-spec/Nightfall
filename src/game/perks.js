@@ -544,18 +544,18 @@ const DBD_SURVIVOR_REFERENCE = {
   hyperfocus: { description: "Great Skill Checks while repairing or healing grant up to 6 tokens. Each token increases Skill Check frequency and needle speed by 4%, and increases Great Skill Check bonus progress by 30% of its base value. Tokens are lost after a Good or failed check, or when the action ends.", implemented: true, effects: { hyperfocus: true } },
   technician: { description: "A failed Generator Skill Check creates no Loud Noise Notification, but causes 50% more Generator regression.", implemented: true, effects: { silentSkillFail: true, skillFailPenaltyMult: 1.5 } },
   second_wind: { description: "After you finish healing another Survivor, Second Wind activates. After you are unhooked, you become Broken; after 20 seconds, you automatically heal one Health State. The effect is cancelled if you are put into the Dying State first.", implemented: true, effects: { secondWind: true } },
-  windows_opp: { description: "Reveal the Auras of Windows within 24 metres. Vault Windows 10% faster. After vaulting a Window, the perk has a 30-second cooldown.", implemented: false },
-  empathy: { description: "Reveal the Auras of injured and dying Survivors within 128 metres.", implemented: false },
+  windows_opp: { description: "Reveal the Auras of Pallets and Windows within 24 metres. Vault Windows 10% faster. After vaulting a Window, the perk has a 30-second cooldown.", implemented: true, effects: { showPalletAuras: true, showWindowAuras: true, palletAuraRange: 24 * 28, windowAuraRange: 24 * 28, vaultSpeed: 1.1, windowVaultCooldown: 30 } },
+  empathy: { description: "Reveal the Auras of injured and dying Survivors within 128 metres.", implemented: true, effects: { injuredSurvivorAuraRange: 128 * 28 } },
   spine_chill: { description: "When the Killer looks at you from within 40 metres, receive a warning, become unable to scream for 12 seconds, and vault 10% faster for 12 seconds. Then the perk has a 30-second cooldown.", implemented: false },
   shadowborn: { description: "Increases your Field of View by 15 degrees.", implemented: false },
   saboteur: { description: "While the Killer is carrying a Survivor, reveal Hook Auras within 56 metres of the carried Survivor. You can sabotage Hooks without a Toolbox; sabotage speed is increased by 50%, with a 90-second cooldown.", implemented: false },
   wiretap: { description: "After completing 50% worth of Generator repairs, install a Wiretap on a Generator. For 120 seconds, Survivors within 14 metres of that Generator see the Killer's Aura. The Killer can disable the Wiretap by damaging the Generator.", implemented: false },
   blood_pact: { description: "When you or the Obsession is injured, you see each other's Auras. Healing one another grants both of you 7% Haste while you remain within 16 metres. If you are the Obsession and are hooked, another Survivor becomes the Obsession.", implemented: false },
-  kindred: { description: "While you are hooked, all Survivors see one another's Auras; they also see the Killer's Aura when the Killer is within 16 metres of you. While another Survivor is hooked, you see the other Survivors' Auras and the Killer's Aura within 16 metres of the hooked Survivor.", implemented: false },
+  kindred: { description: "While you are hooked, all Survivors see one another's Auras; they also see the Killer's Aura when the Killer is within 16 metres of you. While another Survivor is hooked, you see the other Survivors' Auras and the Killer's Aura within 16 metres of the hooked Survivor.", implemented: true, effects: { kindred: true } },
   borrowed_time: { description: "Survivors you unhook retain their Endurance for an additional 10 seconds and their Haste for an additional 10 seconds.", implemented: false },
   wells_make_it: { description: "After unhooking a Survivor, your altruistic healing speed is increased by 100% for 90 seconds.", implemented: true, effects: { wellMakeIt: true } },
   hope: { description: "When the Exit Gates are powered, gain 9% Haste for the remainder of the Trial.", implemented: true, effects: { endgameRunSpeed: 1.09 } },
-  wake_up: { description: "After all Generators are completed, reveal Exit Gate Switch Auras. Open Exit Gates 10% faster, plus 20% faster for each other living Survivor.", implemented: false },
+  wake_up: { description: "After all Generators are completed, reveal Exit Gate Switch Auras. Open Exit Gates 10% faster, plus 20% faster for each other living Survivor.", implemented: true, effects: { wakeUp: true, showGateAuras: true } },
   low_profile: { description: "When you are the last Survivor remaining, suppress your Scratch Marks, Pools of Blood, and Grunts of Pain for 90 seconds.", implemented: false },
   overcome: { description: "When you lose a Health State from full health, extend the resulting sprint burst by 2 seconds. Then become Exhausted for 40 seconds.", implemented: true, effects: { overcome: true } },
   fixated: { description: "Increase your Walking speed by 20% and gain the ability to see your own Scratch Marks.", implemented: false },
@@ -592,7 +592,7 @@ const DBD_KILLER_REFERENCE = {
   overwhelming: { name: "Overwhelming Presence", description: "Survivors within your Terror Radius consume Item charges 150% faster.", implemented: false },
   unnerving: { name: "Unnerving Presence", description: "While Survivors are within your Terror Radius, Skill Checks occur 10% more often and their success zones are reduced by 60%.", implemented: true, effects: { unnervingPresence: true } },
   thanatophobia: { description: "For each injured, dying, or hooked Survivor, all Survivors repair, heal, and sabotage 3% slower, up to 12%.", implemented: true, effects: { thanatophobia: true } },
-  nurses_calling: { name: "A Nurse's Calling", description: "Reveal the Auras of Survivors who are healing or being healed within 32 metres.", implemented: false },
+  nurses_calling: { name: "A Nurse's Calling", description: "Reveal the Auras of Survivors who are healing or being healed within 32 metres.", implemented: true, effects: { healingAuraRange: 32 * 28 } },
   play_food: { name: "Play With Your Food", description: "Losing the Obsession in a chase grants a token, up to 3. Each token grants 5% Haste. Performing a Basic or Special Attack consumes one token.", implemented: false },
   fire_up: { description: "Gain one token whenever a Generator is completed, up to 5. Each token increases your Pallet and Breakable Wall breaking, Generator damaging, Survivor pickup/drop, and Window vaulting speeds by 8%.", implemented: true, effects: { fireUp: true } },
   hex_devour: { description: "A Hex that gains a token whenever a Survivor is unhooked at least 24 metres away. At 2 tokens, gain 5% Haste for 10 seconds after hooking a Survivor; at 3 tokens, all Survivors become Exposed; at 5 tokens, you can kill dying Survivors by your own hand. Effects end when the Hex Totem is cleansed or blessed.", implemented: false },
@@ -740,7 +740,16 @@ export function emptyModifiers() {
     quietFootsteps: false,
     survivorAuraRange: 0,
     showPalletAuras: false,
+    showWindowAuras: false,
+    showGateAuras: false,
     showHookAuras: false,
+    palletAuraRange: 0,
+    windowAuraRange: 0,
+    injuredSurvivorAuraRange: 0,
+    healingAuraRange: 0,
+    kindred: false,
+    wakeUp: false,
+    windowVaultCooldown: 0,
     showStartedGenerators: false,
     nearestGeneratorAura: false,
     firstGenBonus: 0,
@@ -908,7 +917,16 @@ export function computeModifiers(perkIds, addonIds = []) {
     mods.quietFootsteps = mods.quietFootsteps || !!e.quietFootsteps;
     mods.survivorAuraRange = Math.max(mods.survivorAuraRange, e.survivorAuraRange ?? 0);
     mods.showPalletAuras = mods.showPalletAuras || !!e.showPalletAuras;
+    mods.showWindowAuras = mods.showWindowAuras || !!e.showWindowAuras;
+    mods.showGateAuras = mods.showGateAuras || !!e.showGateAuras;
     mods.showHookAuras = mods.showHookAuras || !!e.showHookAuras;
+    mods.palletAuraRange = Math.max(mods.palletAuraRange, e.palletAuraRange ?? 0);
+    mods.windowAuraRange = Math.max(mods.windowAuraRange, e.windowAuraRange ?? 0);
+    mods.injuredSurvivorAuraRange = Math.max(mods.injuredSurvivorAuraRange, e.injuredSurvivorAuraRange ?? 0);
+    mods.healingAuraRange = Math.max(mods.healingAuraRange, e.healingAuraRange ?? 0);
+    mods.kindred = mods.kindred || !!e.kindred;
+    mods.wakeUp = mods.wakeUp || !!e.wakeUp;
+    mods.windowVaultCooldown = Math.max(mods.windowVaultCooldown, e.windowVaultCooldown ?? 0);
     mods.showStartedGenerators = mods.showStartedGenerators || !!e.showStartedGenerators;
     mods.nearestGeneratorAura = mods.nearestGeneratorAura || !!e.nearestGeneratorAura;
     mods.visionRangeMult *= e.visionRangeMult ?? 1;
