@@ -539,11 +539,11 @@ const DBD_SURVIVOR_REFERENCE = {
   adrenaline_rush: { name: "Adrenaline", description: "When the Exit Gates are powered, heal one Health State and gain 50% Haste for 4 seconds. This can activate while Exhausted; it then causes Exhausted for 40 seconds.", implemented: true, effects: { endgameHaste: 1.5, endgameHasteTime: 4 } },
   sprint_burst: { description: "When you start running, gain 50% Haste for up to 2 seconds. Then become Exhausted for 40 seconds. Sprint Burst cannot be used while Exhausted.", implemented: true, effects: { chaseHaste: 1.5, chaseHasteTime: 2, chaseCooldown: 40 } },
   lithe: { description: "After performing a rushed vault, gain 50% Haste for 3 seconds. Then become Exhausted for 40 seconds. Lithe cannot be used while Exhausted.", implemented: true, effects: { postVaultHaste: 1.5, postVaultHasteTime: 3, postVaultCooldown: 40, exhaustOnVault: true } },
-  dead_hard: { description: "After being unhooked, while injured and running, activate the ability to gain Endurance for 0.5 seconds. Then become Exhausted for 40 seconds.", implemented: false },
+  dead_hard: { description: "After being unhooked, while injured and running, activate the ability to gain Endurance for 0.5 seconds. Then become Exhausted for 40 seconds.", implemented: true, effects: { deadHard: true } },
   balanced_landing: { description: "After falling from a height, suppress the related landing noises, reduce landing stagger by 75%, and gain 50% Haste for 3 seconds. Then become Exhausted for 40 seconds.", implemented: false },
-  hyperfocus: { description: "Great Skill Checks while repairing or healing grant up to 6 tokens. Each token increases Skill Check frequency and needle speed by 4%, and increases Great Skill Check bonus progress by 30% of its base value. Tokens are lost after a Good or failed check, or when the action ends.", implemented: false },
-  technician: { description: "A failed Generator Skill Check creates no Loud Noise Notification, but causes 50% more Generator regression.", implemented: false },
-  second_wind: { description: "After you finish healing another Survivor, Second Wind activates. After you are unhooked, you become Broken; after 20 seconds, you automatically heal one Health State. The effect is cancelled if you are put into the Dying State first.", implemented: false },
+  hyperfocus: { description: "Great Skill Checks while repairing or healing grant up to 6 tokens. Each token increases Skill Check frequency and needle speed by 4%, and increases Great Skill Check bonus progress by 30% of its base value. Tokens are lost after a Good or failed check, or when the action ends.", implemented: true, effects: { hyperfocus: true } },
+  technician: { description: "A failed Generator Skill Check creates no Loud Noise Notification, but causes 50% more Generator regression.", implemented: true, effects: { silentSkillFail: true, skillFailPenaltyMult: 1.5 } },
+  second_wind: { description: "After you finish healing another Survivor, Second Wind activates. After you are unhooked, you become Broken; after 20 seconds, you automatically heal one Health State. The effect is cancelled if you are put into the Dying State first.", implemented: true, effects: { secondWind: true } },
   windows_opp: { description: "Reveal the Auras of Windows within 24 metres. Vault Windows 10% faster. After vaulting a Window, the perk has a 30-second cooldown.", implemented: false },
   empathy: { description: "Reveal the Auras of injured and dying Survivors within 128 metres.", implemented: false },
   spine_chill: { description: "When the Killer looks at you from within 40 metres, receive a warning, become unable to scream for 12 seconds, and vault 10% faster for 12 seconds. Then the perk has a 30-second cooldown.", implemented: false },
@@ -557,18 +557,18 @@ const DBD_SURVIVOR_REFERENCE = {
   hope: { description: "When the Exit Gates are powered, gain 9% Haste for the remainder of the Trial.", implemented: true, effects: { endgameRunSpeed: 1.09 } },
   wake_up: { description: "After all Generators are completed, reveal Exit Gate Switch Auras. Open Exit Gates 10% faster, plus 20% faster for each other living Survivor.", implemented: false },
   low_profile: { description: "When you are the last Survivor remaining, suppress your Scratch Marks, Pools of Blood, and Grunts of Pain for 90 seconds.", implemented: false },
-  overcome: { description: "When you lose a Health State from full health, extend the resulting sprint burst by 2 seconds. Then become Exhausted for 40 seconds.", implemented: false },
+  overcome: { description: "When you lose a Health State from full health, extend the resulting sprint burst by 2 seconds. Then become Exhausted for 40 seconds.", implemented: true, effects: { overcome: true } },
   fixated: { description: "Increase your Walking speed by 20% and gain the ability to see your own Scratch Marks.", implemented: false },
   streetwise: { description: "Reduce Item consumption by 25% for yourself and Survivors within 8 metres.", implemented: false },
   unbreakable: { description: "Recover from the Dying State 35% faster. Once per Trial, you can fully recover from the Dying State without help.", implemented: true, effects: { selfRecoverSpeed: 1.35, unbreakable: true } },
-  resilience: { description: "While injured, increase healing, repairing, unhooking, vaulting, gate-opening, chest-searching, and totem interaction speeds by 9%.", implemented: false },
-  deliverance: { description: "After safely unhooking another Survivor, gain one guaranteed successful Self-Unhook during your first Hook Stage. You then suffer Broken for 120 seconds.", implemented: false },
+  resilience: { description: "While injured, increase healing, repairing, unhooking, vaulting, gate-opening, chest-searching, and totem interaction speeds by 9%. Nightfall currently supports its healing, repair, rescue, vault, and gate-opening effects; chest and totem interactions are not present.", implemented: true, effects: { resilience: true } },
+  deliverance: { description: "After safely unhooking another Survivor, gain one guaranteed successful Self-Unhook during your first Hook Stage. You then suffer Broken for 120 seconds.", implemented: true, effects: { deliverance: true } },
   botany_knowledge: { description: "Increase healing speed when healing another Survivor by 50%, but reduce Med-Kit efficiency by 20%.", implemented: false },
   clairvoyance: { description: "After cleansing or blessing a Totem, hold the ability button with empty hands to reveal the Auras of Generators, Exit Gates, the Hatch, and Chests within 64 metres.", implemented: false },
-  made_for_this: { description: "While injured, gain 3% Haste while running. After completing a healing action on another Survivor, gain Endurance for 10 seconds.", implemented: false },
+  made_for_this: { description: "While injured, gain 3% Haste while running. After completing a healing action on another Survivor, gain Endurance for 10 seconds.", implemented: true, effects: { injuredHaste: 1.03, enduranceOnAltruisticHeal: true } },
   no_mither: { description: "Start the Trial injured. Pools of Blood are suppressed, Grunts of Pain are reduced by 75%, and you can recover from the Dying State without help. You remain injured for the entire Trial.", implemented: false },
   buckle_up: { description: "While healing a dying Survivor, reveal the Killer's Aura to both of you. After completing the heal—or recovering by yourself—the other Survivor gains 50% Haste and leaves no Scratch Marks for 5 seconds.", implemented: false },
-  fast_track: { description: "Whenever another Survivor is hooked, gain a token, up to 7. After hitting a Great Skill Check while repairing, consume all tokens to gain 1% bonus Generator progress per token.", implemented: false },
+  fast_track: { description: "Whenever another Survivor is hooked, gain a token, up to 7. After hitting a Great Skill Check while repairing, consume all tokens to gain 1% bonus Generator progress per token.", implemented: true, effects: { fastTrack: true } },
 };
 
 for (const [id, reference] of Object.entries(DBD_SURVIVOR_REFERENCE)) {
@@ -668,7 +668,9 @@ export function emptyModifiers() {
     postVaultHasteTime: 0,
     exhaustOnVault: false,
     runSpeed: 1,
+    walkSpeed: 1,
     injuredRunSpeed: 1,
+    injuredHaste: 1,
     selfRecoverSpeed: 1,
     rescueSpeed: 1,
     // killer
@@ -698,6 +700,13 @@ export function emptyModifiers() {
     bleedoutDurationMult: 1,
     unbreakable: false,
     selfUnhookGuaranteed: false,
+    deliverance: false,
+    secondWind: false,
+    hyperfocus: false,
+    fastTrack: false,
+    deadHard: false,
+    overcome: false,
+    enduranceOnAltruisticHeal: false,
     resilience: false,
     wellMakeIt: false,
     rescueHaste: 1,
@@ -755,7 +764,16 @@ export function computeModifiers(perkIds, addonIds = []) {
       mods.exhaustOnVault = mods.exhaustOnVault || !!e.exhaustOnVault;
     }
     mods.runSpeed *= e.runSpeed ?? 1;
+    mods.walkSpeed *= e.walkSpeed ?? 1;
     mods.injuredRunSpeed *= e.injuredRunSpeed ?? 1;
+    mods.injuredHaste = Math.max(mods.injuredHaste, e.injuredHaste ?? 1);
+    mods.deadHard = mods.deadHard || !!e.deadHard;
+    mods.overcome = mods.overcome || !!e.overcome;
+    mods.hyperfocus = mods.hyperfocus || !!e.hyperfocus;
+    mods.fastTrack = mods.fastTrack || !!e.fastTrack;
+    mods.secondWind = mods.secondWind || !!e.secondWind;
+    mods.deliverance = mods.deliverance || !!e.deliverance;
+    mods.enduranceOnAltruisticHeal = mods.enduranceOnAltruisticHeal || !!e.enduranceOnAltruisticHeal;
     mods.selfRecoverSpeed *= e.selfRecoverSpeed ?? 1;
     mods.rescueSpeed *= e.rescueSpeed ?? 1;
     mods.palletBreakSpeed *= e.palletBreakSpeed ?? 1;
