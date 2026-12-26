@@ -356,7 +356,7 @@ export default function MenuScreen({ config, setConfig, onStart, onTutorial, onS
                 </div>
                 <button type="button" onClick={() => setDetail(null)} className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-bold text-slate-300 hover:bg-slate-800">CLOSE</button>
               </div>
-              {detail.implemented === false && <p className="mb-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-300">Not active in gameplay · Catalogue entry only</p>}
+              {detail.implemented === false && <p className="mb-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-300">Not active in gameplay · {detail.implementationNote || "Catalogue entry only"}</p>}
               <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-4">
                 <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">Effect</p>
                 <EffectLines description={detail.description} role={detail.role || config.mode} />
