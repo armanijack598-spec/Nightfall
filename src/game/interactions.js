@@ -73,7 +73,7 @@ export function startSkillCheck(game, s, gen) {
     const saveBestStacks = Math.min(8, game.killer?.perkStacks?.save_best || 0);
     const pressure = (game.killer?.mods?.skillZonePressure || 1) * (1 - saveBestStacks * 0.05) * (unnervingActive ? 0.4 : 1);
     const chance = Math.max(0.05, Math.min(0.98, baseChance * pressure + Math.max(0, mods.skillZone - 1) * 0.2));
-    s.ai.pendingSkill = { genId: gen.id, at: game.time + 0.45, willSucceed: Math.random() < chance };
+    s.ai.pendingSkill = { genId: gen.id, at: game.time + 0.45, willSucceed: Math.random() < chance, willBonus: Math.random() < 0.25 };
   }
   const interval = SURVIVOR_BASE.skillIntervalMin + Math.random() * (SURVIVOR_BASE.skillIntervalMax - SURVIVOR_BASE.skillIntervalMin);
   s.skillTimer = interval / (mods.hyperfocus ? 1 + (s.hyperfocusStacks || 0) * 0.04 : 1) / (unnervingActive ? 1.1 : 1);
