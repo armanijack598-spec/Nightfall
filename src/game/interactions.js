@@ -61,7 +61,7 @@ export function startSkillCheck(game, s, gen) {
       genId: gen.id,
       zoneStart: Math.random() * Math.PI * 2,
       zoneWidth,
-      bonusZoneWidth: (mods.bonusSkillZone > 1 || mods.bonusSkillProgress > 0 || mods.hyperfocus) ? zoneWidth * 0.2 * (mods.bonusSkillZone || 1) : 0,
+      bonusZoneWidth: (mods.bonusSkillZone > 1 || mods.bonusSkillProgress > 0 || mods.hyperfocus || mods.fastTrack) ? zoneWidth * 0.2 * (mods.bonusSkillZone || 1) : 0,
       bonusZoneStart: zoneWidth * 0.4,
       elapsed: 0,
       duration: SURVIVOR_BASE.skillSweep / (mods.skillSweepSpeed || 1) / (game.killer?.mods?.skillSweepSpeed || 1) / (unnervingActive ? 1.1 : 1) / (mods.hyperfocus ? 1 + (s.hyperfocusStacks || 0) * 0.04 : 1),
