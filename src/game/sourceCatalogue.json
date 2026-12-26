@@ -124,7 +124,7 @@
       "id": "balanced_landing",
       "icon": "🪶",
       "name": "Balanced Landing",
-      "desc": "Vault windows 20% faster, landing on your feet every time.",
+      "desc": "After falling from a height, suppress the related landing noises, reduce landing stagger by 75%, and gain 50% Haste for 3 seconds. Then become Exhausted for 40 seconds.",
       "tag": "defense",
       "unlock": 5
     },
@@ -164,7 +164,7 @@
       "id": "windows_opp",
       "icon": "🪟",
       "name": "Windows of Opportunity",
-      "desc": "See all pallets and windows highlighted through walls.",
+      "desc": "Reveal the Auras of Windows within 24 metres. Vault Windows 10% faster. After vaulting a Window, the perk has a 30-second cooldown.",
       "tag": "awareness",
       "unlock": 5
     },
@@ -172,7 +172,7 @@
       "id": "empathy",
       "icon": "💗",
       "name": "Empathy",
-      "desc": "See a pulsing highlight around any generator that has been started on the minimap.",
+      "desc": "Reveal the Auras of injured and dying Survivors within 128 metres.",
       "tag": "awareness",
       "unlock": 1
     },
@@ -180,7 +180,7 @@
       "id": "spine_chill",
       "icon": "❄️",
       "name": "Spine Chill",
-      "desc": "Feel an early warning pulse when the Infector is nearby, even before you enter their terror radius.",
+      "desc": "When the Killer looks at you from within 40 metres, receive a warning, become unable to scream for 12 seconds, and vault 10% faster for 12 seconds. Then the perk has a 30-second cooldown.",
       "tag": "awareness",
       "unlock": 3
     },
@@ -188,7 +188,7 @@
       "id": "shadowborn",
       "icon": "🌒",
       "name": "Shadowborn",
-      "desc": "Your vision radius is 30% larger, helping you see danger coming from further away.",
+      "desc": "Increases your Field of View by 15 degrees.",
       "tag": "awareness",
       "unlock": 7
     },
@@ -196,7 +196,7 @@
       "id": "saboteur",
       "icon": "🔨",
       "name": "Saboteur",
-      "desc": "While injured, the time before your next hook-stage progression is increased by 50%.",
+      "desc": "While the Killer is carrying a Survivor, reveal Hook Auras within 56 metres of the carried Survivor. You can sabotage Hooks without a Toolbox; sabotage speed is increased by 50%, with a 90-second cooldown.",
       "tag": "utility",
       "unlock": 4
     },
@@ -204,7 +204,7 @@
       "id": "wiretap",
       "icon": "📡",
       "name": "Wiretap",
-      "desc": "Completing a generator reveals the Infector's position for 4s.",
+      "desc": "After completing 50% worth of Generator repairs, install a Wiretap on a Generator. For 120 seconds, Survivors within 14 metres of that Generator see the Killer's Aura. The Killer can disable the Wiretap by damaging the Generator.",
       "tag": "utility",
       "unlock": 7
     },
@@ -220,7 +220,7 @@
       "id": "blood_pact",
       "icon": "🩸",
       "name": "Blood Pact",
-      "desc": "When Injured, move 15% faster. Bleeding leaves no trail.",
+      "desc": "When you or the Obsession is injured, you see each other's Auras. Healing one another grants both of you 7% Haste while you remain within 16 metres. If you are the Obsession and are hooked, another Survivor becomes the Obsession.",
       "tag": "risk",
       "unlock": 9
     },
@@ -228,7 +228,7 @@
       "id": "kindred",
       "icon": "🔗",
       "name": "Kindred",
-      "desc": "See the Infector's aura through walls whenever they're within a short range of you.",
+      "desc": "While you are hooked, all Survivors see one another's Auras; they also see the Killer's Aura when the Killer is within 16 metres of you. While another Survivor is hooked, you see the other Survivors' Auras and the Killer's Aura within 16 metres of the hooked Survivor.",
       "tag": "team",
       "unlock": 2
     },
@@ -236,7 +236,7 @@
       "id": "borrowed_time",
       "icon": "⏰",
       "name": "Borrowed Time",
-      "desc": "After being unhooked, gain 5 seconds of hit protection.",
+      "desc": "Survivors you unhook retain their Endurance for an additional 10 seconds and their Haste for an additional 10 seconds.",
       "tag": "team",
       "unlock": 5
     },
@@ -260,7 +260,7 @@
       "id": "wake_up",
       "icon": "🚪",
       "name": "Wake Up",
-      "desc": "Exit gates open 50% faster. See gate locations when powered.",
+      "desc": "After all Generators are completed, reveal Exit Gate Switch Auras. Open Exit Gates 10% faster, plus 20% faster for each other living Survivor.",
       "tag": "escape",
       "unlock": 6
     },
@@ -276,7 +276,7 @@
       "id": "low_profile",
       "icon": "🙈",
       "name": "Low Profile",
-      "desc": "Running footsteps alert the Infector from 25% less distance.",
+      "desc": "When you are the last Survivor remaining, suppress your Scratch Marks, Pools of Blood, and Grunts of Pain for 90 seconds.",
       "tag": "stealth",
       "unlock": 6
     },
@@ -292,7 +292,7 @@
       "id": "fixated",
       "icon": "👣",
       "name": "Fixated",
-      "desc": "Move 5% faster at all times.",
+      "desc": "Increase your Walking speed by 20% and gain the ability to see your own Scratch Marks.",
       "tag": "speed",
       "unlock": 9
     },
@@ -308,7 +308,7 @@
       "id": "streetwise",
       "icon": "🃏",
       "name": "Streetwise",
-      "desc": "Good (green) skill checks grant +2 extra repair progress.",
+      "desc": "Reduce Item consumption by 25% for yourself and Survivors within 8 metres.",
       "tag": "skill",
       "unlock": 7
     },
@@ -340,7 +340,7 @@
       "id": "botany_knowledge",
       "icon": "🌿",
       "name": "Botany Knowledge",
-      "desc": "Self Medicate can be used twice per match instead of once.",
+      "desc": "Increase healing speed when healing another Survivor by 50%, but reduce Med-Kit efficiency by 20%.",
       "tag": "recovery",
       "unlock": 7
     },
@@ -348,7 +348,7 @@
       "id": "clairvoyance",
       "icon": "🔍",
       "name": "Clairvoyance",
-      "desc": "The generator nearest the Infector pulses on your minimap.",
+      "desc": "After cleansing or blessing a Totem, hold the ability button with empty hands to reveal the Auras of Generators, Exit Gates, the Hatch, and Chests within 64 metres.",
       "tag": "awareness",
       "unlock": 4
     },
@@ -380,7 +380,7 @@
       "id": "no_mither",
       "icon": "🥀",
       "name": "No Mither",
-      "desc": "Start the match Injured, but gain 10% movement speed and always see the Infector's aura within 20 tiles.",
+      "desc": "Start the Trial injured. Pools of Blood are suppressed, Grunts of Pain are reduced by 75%, and you can recover from the Dying State without help. You remain injured for the entire Trial.",
       "tag": "risk",
       "unlock": 8
     },
@@ -396,7 +396,7 @@
       "id": "buckle_up",
       "icon": "🔓",
       "name": "Buckle Up",
-      "desc": "After recovering from Downed on your own, gain 3s of invincibility.",
+      "desc": "While healing a dying Survivor, reveal the Killer's Aura to both of you. After completing the heal—or recovering by yourself—the other Survivor gains 50% Haste and leaves no Scratch Marks for 5 seconds.",
       "tag": "team",
       "unlock": 6
     },
@@ -429,72 +429,72 @@
     {
       "id": "hex_ruin",
       "name": "Hex: Ruin",
-      "desc": "Skill check misses lose 30% more progress."
+      "desc": "A Hex that causes all Generators not currently being repaired to regress automatically at 150% of the normal regression rate. Its effects end when its Hex Totem is cleansed or blessed."
     },
     {
       "id": "hex_noed",
-      "name": "Hex: NOED",
-      "desc": "When all gens done, hunter speed +40%."
+      "name": "Hex: No One Escapes Death",
+      "desc": "When the Exit Gates are powered, if a Dull Totem remains, it becomes a Hex Totem. Survivors become Exposed and you gain 4% Haste. Survivors can locate the Hex Totem as its Aura gradually becomes visible."
     },
     {
       "id": "overwhelming",
       "name": "Overwhelming Presence",
-      "desc": "Skill check zones 35% smaller."
+      "desc": "Survivors within your Terror Radius consume Item charges 150% faster."
     },
     {
       "id": "unnerving",
       "name": "Unnerving Presence",
-      "desc": "Skill check needle 40% faster."
+      "desc": "While Survivors are within your Terror Radius, Skill Checks occur 10% more often and their success zones are reduced by 60%."
     },
     {
       "id": "thanatophobia",
       "name": "Thanatophobia",
-      "desc": "Each SC miss gives hunter +10% speed for 10s."
+      "desc": "For each injured, dying, or hooked Survivor, all Survivors repair, heal, and sabotage 3% slower, up to 12%."
     },
     {
       "id": "nurses_calling",
-      "name": "Nurse's Calling",
-      "desc": "Hunter tracks faster while you heal."
+      "name": "A Nurse's Calling",
+      "desc": "Reveal the Auras of Survivors who are healing or being healed within 32 metres."
     },
     {
       "id": "play_food",
-      "name": "Play With Your Food",
-      "desc": "Hunter speed +8% per completed generator."
+      "name": "See How They Run",
+      "desc": "Losing the Obsession in a chase grants a token, up to 3. Each token grants 5% Haste. Performing a Basic or Special Attack consumes one token."
     },
     {
       "id": "fire_up",
       "name": "Fire Up",
-      "desc": "Each completed gen makes hunter 12% faster."
+      "desc": "Gain one token whenever a Generator is completed, up to 5. Each token increases your Pallet and Breakable Wall breaking, Generator damaging, Survivor pickup/drop, and Window vaulting speeds by 8%."
     },
     {
       "id": "hex_devour",
       "name": "Hex: Devour Hope",
-      "desc": "Each time a survivor is hooked, gain 8% movement speed, up to 40%."
+      "desc": "A Hex that gains a token whenever a Survivor is unhooked at least 24 metres away. At 2 tokens, gain 5% Haste for 10 seconds after hooking a Survivor; at 3 tokens, all Survivors become Exposed; at 5 tokens, you can kill dying Survivors by your own hand. Effects end when the Hex Totem is cleansed or blessed."
     },
     {
       "id": "corrupt",
       "name": "Corrupt Intervention",
-      "desc": "First 30s, 2 generators are blocked."
+      "desc": "At the start of the Trial, the three Generators farthest from you are blocked for 120 seconds. The effect ends early when the first Survivor enters the Dying State."
     },
     {
       "id": "save_best",
       "name": "Save the Best for Last",
-      "desc": "Each successful SC reduces zone by 5% (stacks 8x)."
+      "desc": "Gain a token when a Basic Attack hits a Survivor other than the Obsession, up to 8. Each token reduces successful Basic Attack recovery by 5%. Hitting the Obsession removes 2 tokens."
     },
     {
       "id": "merciless_storm",
       "name": "Merciless Storm",
-      "desc": "Actions trigger 3 rapid SCs in a row — miss any and progress resets."
+      "desc": "When a Generator reaches 90% progress, Survivors repairing it face continuous Skill Checks. Missing one blocks that Generator for 20 seconds."
     },
     {
       "id": "rancor",
       "name": "Rancor",
-      "desc": "When all gens done, hunter sees you through walls."
+      "desc": "Whenever a Generator is completed, briefly reveal all Survivors' Auras and reveal your Aura to the Obsession. Once the Exit Gates are powered, the Obsession is permanently Exposed and can be killed by your own hand."
     },
     {
       "id": "gearhead",
       "name": "Gearhead",
-      "desc": "When hunter hits you, all action progress resets."
+      "desc": "After a Survivor loses a Health State, Gearhead activates for 30 seconds. When a Survivor hits a Great Skill Check while repairing, that Generator's Aura is revealed to you."
     },
     {
       "id": "lockdown",
@@ -504,7 +504,7 @@
     {
       "id": "iron_grip",
       "name": "Iron Grip",
-      "desc": "Each time you hook a survivor, their rescue and recovery actions are 5% slower, stacking up to 5 times."
+      "desc": "While carrying a Survivor, reduce the effectiveness of their wiggle struggle by 75% and increase the time they need to escape your grasp by 12%."
     },
     {
       "id": "chain_hunt",
@@ -514,7 +514,7 @@
     {
       "id": "no_way_out",
       "name": "No Way Out",
-      "desc": "Opening an exit gate takes 60% longer."
+      "desc": "Gain one token the first time you hook each Survivor. After the Exit Gates are powered, the first time a Survivor interacts with an Exit Gate switch, the Entity blocks both gates for 12 seconds plus 12 seconds per token, up to 60 seconds."
     }
   ],
   "ADDONS": [
