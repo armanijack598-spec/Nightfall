@@ -1779,7 +1779,9 @@ export class Game {
       if (s.openingGateId && this.powerOn) {
         const g = this.gates.find((gg) => gg.id === s.openingGateId);
         if (g && !g.open && I.dist(s.x, s.y, g.x, g.y) < 68 && (s.status === "healthy" || s.status === "injured") && this.time >= (g.blockedUntil || 0)) {
-          g.progress += (actionDt * (this.isRecorderActor(s) ? this.recorderScale(s, "gate") : 1)) / (SURVIVOR_BASE.gateOpenTime * (this.killer.mods?.gateSlow || 1)) * (mods.gateSpeed || 1) * (mods.allActionSpeed || 1) * resilienceMultiplier * (s.hasImplant ? 0.5 * (this.killer.mods?.implantActionMult || 1) : 1);
+          const livingSurvivors = this.survivors.filter((survivor) => !["escaped", "sacrificed"].includes(survivor.status)).length;
+          const wakeUpSpeed = mods.wakeUp ? 1.1 + 0.2 * Math.max(0, livingSurvivors - 1) : 1;
+          g.progress += (actionDt * (this.isRecorderActor(s) ? this.recorderScale(s, "gate") : 1)) / (SURVIVOR_BASE.gateOpenTime * (this.killer.mods?.gateSlow || 1)) * (mods.gateSpeed || 1) * wakeUpSpeed * (mods.allActionSpeed || 1) * resilienceMultiplier * (s.hasImplant ? 0.5 * (this.killer.mods?.implantActionMult || 1) : 1);
           g.opening = true;
           if (!g.nextNoiseAt || this.time >= g.nextNoiseAt) {
             g.nextNoiseAt = this.time + 2.4;
