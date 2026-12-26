@@ -14,6 +14,7 @@ const [perks, game, interactions, ai, render, killerAI, gameApp, recorder, audio
   read("../src/game/audio.js"),
 ]);
 const menu = await read("../src/components/game/MenuScreen.jsx");
+const sourceCatalogue = JSON.parse(await read("../src/game/sourceCatalogue.json"));
 const authoredMaps = await read("../src/game/authoredMaps.js");
 const objectiveSearch = await read("../src/game/ai/objectiveSearch.js");
 const runtime = [game, interactions, ai, render].join("\n");
@@ -153,6 +154,42 @@ assert.match(game, /type: "gate_opening"/, "Gate opening should emit a medium-ra
 assert.match(audio, /gateOpeningAt\(x, y\)[\s\S]*?toneAt\(/, "Gate opening audio should be spatialized");
 assert.match(await read("../src/game/config.js"), /gateOpenTime: 20/, "Exit gates should use the 20-second baseline");
 checks.push("Known generator map intel", "local-only generator work intel", "side-aware pallet drops", "20-second exit gates", "spatial gate audio", "rebuilt authored map blockouts");
+const parsePerkReferences = (name, endMarker) => {
+  const start = perks.indexOf("const " + name + " = {");
+  const end = perks.indexOf(endMarker, start);
+  assert.ok(start >= 0 && end > start, name + " reference block must exist");
+  const refs = new Map();
+  for (const line of perks.slice(start, end).split("\n")) {
+    const match = line.match(/^\s*([a-z0-9_]+): \{.*?description: ("(?:\\\\.|[^"])*")/);
+    if (match) refs.set(match[1], JSON.parse(match[2]));
+  }
+  return refs;
+};
+for (const [section, blockName, endMarker] of [
+  ["PERKS", "DBD_SURVIVOR_REFERENCE", "for (const [id, reference]"],
+  ["KILLER_PERKS", "DBD_KILLER_REFERENCE", "for (const [id, reference]"],
+]) {
+  const refs = parsePerkReferences(blockName, endMarker);
+  for (const [id, description] of refs) {
+    const entry = sourceCatalogue[section].find((perk) => perk.id === id);
+    assert.ok(entry, "Source catalogue must contain DBD perk " + id);
+    assert.equal(entry.desc, description, "Source catalogue description must match the DBD reference for " + id);
+  }
+}
+assert.equal(sourceCatalogue.KILLER_PERKS.find((perk) => perk.id === "play_food")?.name, "Play With Your Food", "Play With Your Food must retain its correct DBD name");
+assert.match(perks, /windows_opp: \{ description:[^\n]*implemented: true, effects: \{ showPalletAuras: true, showWindowAuras: true,[^\n]*windowVaultCooldown: 30 \} \}/, "Windows of Opportunity must reveal nearby pallets/windows, speed vaults and enforce cooldown");
+assert.match(interactions, /mods\.windowVaultCooldown > 0 && game\.time < \(entity\.windowVaultReadyAt \|\| 0\)/, "Windows of Opportunity must enforce its window-vault cooldown");
+assert.match(render, /mods\.windowAuraRange > 0 && ps && dist\(ps\.x, ps\.y, w\.x, w\.y\) > mods\.windowAuraRange/, "Windows of Opportunity auras must respect 24-metre range");
+assert.match(perks, /empathy: \{ description:[^\n]*implemented: true, effects: \{ injuredSurvivorAuraRange: 128 \* 28 \} \}/, "Empathy must reveal injured and dying teammates within 128 metres");
+assert.match(render, /mods\.injuredSurvivorAuraRange > 0[\s\S]{0,260}\["injured", "downed"\]/, "Empathy must render the correct teammate auras");
+assert.match(perks, /kindred: \{ description:[^\n]*implemented: true, effects: \{ kindred: true \} \}/, "Kindred must be implemented");
+assert.match(render, /if \(mods\.kindred\)[\s\S]{0,500}16 \* 28/, "Kindred must reveal teammates and the nearby Killer around a Hook");
+assert.match(perks, /wake_up: \{ description:[^\n]*implemented: true, effects: \{ wakeUp: true, showGateAuras: true \} \}/, "Wake Up must reveal powered gates and scale gate speed");
+assert.match(game, /const wakeUpSpeed = mods\.wakeUp \? 1\.1 \+ 0\.2 \* Math\.max\(0, livingSurvivors - 1\)/, "Wake Up must gain 10% plus 20% per other living Survivor");
+assert.match(render, /mods\.showGateAuras && game\.powerOn/, "Wake Up must reveal gate switch auras after power-on");
+assert.match(perks, /nurses_calling: \{ name: "A Nurse's Calling"[^\n]*implemented: true, effects: \{ healingAuraRange: 32 \* 28 \} \}/, "A Nurse's Calling must reveal healing Survivors within 32 metres");
+assert.match(render, /mods\.healingAuraRange \|\| 0\) > d && \(s\.selfHealing \|\| s\.healProgress > 0\)/, "A Nurse's Calling must only reveal Survivors currently healing or being healed");
+
 console.log("PASS: " + checks.length + " perk/gameplay regression checks");
 for (const check of checks) console.log("  ✓ " + check);
 
