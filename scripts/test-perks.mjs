@@ -71,7 +71,11 @@ assert.match(perks, /item\.similarPerksOrAddons =/, "Exact/near duplicate effect
 assert.match(perks, /gauze: \{ selfHealSpeed: 1\.25 \}/, "Gauze must be distinct from Clean Cloth");
 assert.match(perks, /lucky_coin: \{ avoidHitChance: 0\.2 \}/, "Lucky Coin must be distinct from Styptic");
 assert.match(perks, /safety_net: \{ unhookProtectionTime: 2 \}/, "Safety Net must have a distinct unhook-protection effect");
-assert.match(perks, /mods\.unhookProtectionTime = Math\.max\(mods\.unhookProtectionTime, e\.unhookProtectionTime \?\? 0\)/, "Unhook protection perk effects must be aggregated");
+assert.match(perks, /mods\.unhookProtectionTime \+= e\.unhookProtectionTime \?\? 0/, "Additional unhook protection must stack with the base protection");
+assert.match(perks, /unhookEnduranceTime: 10, unhookHaste: 1\.1, unhookHasteTime: 10/, "Borrowed Time must grant ten seconds of Endurance and ten percent Haste");
+assert.match(interactions, /target\.enduranceUntil = game\.time \+ targetMods\.unhookEnduranceTime[\s\S]{0,100}target\.enduranceAvailable = true/, "Borrowed Time Endurance must arm on unhook");
+assert.match(interactions, /if \(s\.enduranceAvailable && game\.time < \(s\.enduranceUntil \|\| 0\)\)[\s\S]{0,650}s\.enduranceAvailable = false/, "Endurance must absorb one hit during its active window");
+assert.match(interactions, /targetMods\.unhookHaste > 1 \? targetMods\.unhookHaste : 1\.18/, "Borrowed Time must apply its Haste modifier after unhook");
 assert.match(interactions, /target\.mods\?\.unhookProtectionTime/, "AI survivors must receive perk-based unhook protection");
 assert.match(killerAI, /function checkWindowVault[\s\S]{0,1100}startVault\(game, k, "window", w\)/, "Killer AI must be able to vault windows to follow a survivor");
 assert.match(killerAI, /moveToward\(game, k, approach\.x, approach\.y/, "Killer AI must path to the correct side of a window before vaulting");
