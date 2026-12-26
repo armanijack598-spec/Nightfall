@@ -818,6 +818,8 @@ export class Game {
     let speed = baseOverride ?? (running ? SURVIVOR_BASE.runSpeed : SURVIVOR_BASE.walkSpeed);
     if (s.status === "downed") return SURVIVOR_BASE.crawlSpeed * (mods.crawlSpeed || 1);
     if (running) speed *= mods.runSpeed || 1;
+    else speed *= mods.walkSpeed || 1;
+    if (running && s.status === "injured") speed *= mods.injuredHaste || 1;
     if (this.config.simulationBalance === "survivor_favored") speed *= 1.06;
     else if (this.config.simulationBalance === "killer_favored") speed *= 0.94;
     if (s.status === "injured") speed *= mods.injuredRunSpeed || 1;
@@ -832,12 +834,18 @@ export class Game {
   attemptSelfUnhook(s) {
     if (!s || s.status !== "hooked" || ![1, 2].includes(s.hookStage) || this.time < (s.nextSelfUnhookAt || 0)) return false;
     const mods = s.mods || (s.isPlayer ? this.playerMods : this.emptyMods);
-    const guaranteed = !!mods.selfUnhookGuaranteed && !s.lastResortUsed;
+    const guaranteed = (!!mods.selfUnhookGuaranteed && !s.lastResortUsed) || (!!mods.deliverance && !!s.deliveranceReady && !s.deliveranceUsed);
     s.selfUnhookAnimation = 0.65;
     s.nextSelfUnhookAt = this.time + 5;
     s.selfUnhookAttempts = (s.selfUnhookAttempts || 0) + 1;
     const success = guaranteed || Math.random() < 0.05;
-    if (guaranteed) s.lastResortUsed = true;
+    if (guaranteed) {
+      if (mods.deliverance && s.deliveranceReady && !s.selfUnhookGuaranteed) {
+        s.deliveranceUsed = true;
+        s.deliveranceReady = false;
+        this.applyStatusEffect(s, "broken", 120);
+      } else s.lastResortUsed = true;
+    }
     if (success) {
       const hook = this.hooks.find((h) => h.id === s.hookId);
       if (hook) hook.survivorId = null;
@@ -859,6 +867,27 @@ export class Game {
   updateStatusEffects(dt) {
     for (const entity of [...this.survivors, this.killer]) {
       if (entity.selfUnhookAnimation > 0) entity.selfUnhookAnimation = Math.max(0, entity.selfUnhookAnimation - dt);
+      if (entity.kind === "survivor") {
+        if (entity.deliverancePendingUntil > 0 && this.time >= entity.deliverancePendingUntil) {
+          entity.deliveranceReady = true;
+          entity.deliverancePendingUntil = 0;
+          this.pushMessage?.(entity.isPlayer ? "Deliverance is ready!" : "");
+        }
+        if (entity.secondWindReadyAt > 0 && this.time >= entity.secondWindReadyAt) {
+          entity.secondWindReadyAt = 0;
+          if (entity.status === "injured") {
+            entity.status = "healthy";
+            entity.perkHitCount = 0;
+            entity.healProgress = 0;
+            delete entity.statusEffects?.broken;
+            if (entity.isPlayer) this.pushMessage("Second Wind healed you!");
+          }
+        }
+        if (entity.enduranceAvailable && this.time >= (entity.enduranceUntil || 0)) {
+          entity.enduranceAvailable = false;
+          entity.enduranceUntil = 0;
+        }
+      }
       if (!entity.statusEffects) continue;
       for (const [effect, remaining] of Object.entries(entity.statusEffects)) {
         if (remaining <= dt) delete entity.statusEffects[effect];
@@ -1084,10 +1113,15 @@ export class Game {
     const interactPressed = primaryPressed || secondaryPressed;
     const interactHeld = input.isHeld("primary") || input.isHeld("secondary");
     const abilityPressed = input.consumePressed("ability");
-    if (abilityPressed && (this.config.perks || []).includes("dead_hard") && input.isHeld("run") && this.time >= (s.deadHardReadyAt || 0) && (s.status === "healthy" || s.status === "injured")) {
-      s.hitProtectionUntil = this.time + 0.5;
-      s.deadHardReadyAt = this.time + 30 / this.recorderScale(s, "cooldown");
-      this.pushMessage("Dead Hard — dodge!");
+    const survivorMods = this.playerMods;
+    if (abilityPressed && survivorMods.deadHard && s.status === "injured" && input.isHeld("run") &&
+        this.time < (s.recentlyUnhookedUntil || 0) && this.time >= (s.deadHardReadyAt || 0) &&
+        !this.hasStatusEffect(s, "exhausted")) {
+      s.enduranceUntil = this.time + 0.5;
+      s.enduranceAvailable = true;
+      s.deadHardReadyAt = this.time + 40 / this.recorderScale(s, "cooldown");
+      this.applyStatusEffect(s, "exhausted", 40);
+      this.pushMessage("Dead Hard — Endurance!");
     }
 
     // skill check takes priority
