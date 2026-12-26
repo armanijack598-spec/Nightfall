@@ -189,6 +189,15 @@ assert.match(game, /const wakeUpSpeed = mods\.wakeUp \? 1\.1 \+ 0\.2 \* Math\.ma
 assert.match(render, /mods\.showGateAuras && game\.powerOn/, "Wake Up must reveal gate switch auras after power-on");
 assert.match(perks, /nurses_calling: \{ name: "A Nurse's Calling"[^\n]*implemented: true, effects: \{ healingAuraRange: 32 \* 28 \} \}/, "A Nurse's Calling must reveal healing Survivors within 32 metres");
 assert.match(render, /mods\.healingAuraRange \|\| 0\) > d && \(s\.selfHealing \|\| s\.healProgress > 0\)/, "A Nurse's Calling must only reveal Survivors currently healing or being healed");
+assert.match(perks, /borrowed_time: \{ description:[^\n]*implemented: true, effects: \{ unhookEnduranceTime: 10, unhookHaste: 1\.1, unhookHasteTime: 10 \} \}/, "Borrowed Time must be enabled in the final DBD reference table");
+assert.match(perks, /merciless_storm: \{ description:[^\n]*implemented: true, effects: \{ mercilessStorm: true \} \}/, "Merciless Storm must be marked implemented");
+assert.match(game, /gen\.progress >= 90 && !gen\.mercilessStormTriggered[\s\S]{0,220}gen\.mercilessStormActive = true/, "Merciless Storm must begin continuous checks at 90 percent");
+assert.match(interactions, /mercilessStormFail \? 20 : SURVIVOR_BASE\.skillFailStun/, "Missing a Merciless Storm check must block the Generator for 20 seconds");
+assert.match(perks, /gearhead: \{ description:[^\n]*implemented: true, effects: \{ gearhead: true \} \}/, "Gearhead must be marked implemented");
+assert.match(interactions, /game\.killer\?\.mods\?\.gearhead\) game\.killer\.gearheadActiveUntil = game\.time \+ 30/, "Gearhead must activate for 30 seconds after a health-state loss");
+assert.match(interactions, /bonus && game\.killer\?\.mods\?\.gearhead[\s\S]{0,150}gearheadRevealedUntil = game\.time \+ 10/, "Gearhead must reveal a Generator after a Great Skill Check");
+assert.match(render, /mods\.gearhead && game\.time < \(killer\.gearheadActiveUntil \|\| 0\)[\s\S]{0,200}GEARHEAD GEN/, "Gearhead Generator Auras must be visible to the Killer");
+
 
 console.log("PASS: " + checks.length + " perk/gameplay regression checks");
 for (const check of checks) console.log("  ✓ " + check);
