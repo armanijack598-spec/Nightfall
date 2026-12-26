@@ -45,6 +45,8 @@ export function genRepairMultiplier(n) {
 
 export function startSkillCheck(game, s, gen) {
   const mods = getMods(game, s);
+  const killerMods = game.killer?.mods || game.emptyMods;
+  const unnervingActive = !!killerMods.unnervingPresence && dist(s.x, s.y, game.killer.x, game.killer.y) <= 32 * 28;
   if (game.cheats?.noSkillChecks) {
     gen.progress = Math.min(100, gen.progress + SURVIVOR_BASE.skillBonus + (mods.skillBonus || 0) + (mods.bonusSkillProgress || 0));
     game.spawnBurst(gen.x, gen.y, "#facc15", 5);
@@ -53,7 +55,7 @@ export function startSkillCheck(game, s, gen) {
   }
   if (s.isPlayer && !game.config?.simulationAI) {
     const saveBestStacks = Math.min(8, game.killer?.perkStacks?.save_best || 0);
-    const killerPressure = (game.killer?.mods?.skillZonePressure || 1) * (1 - saveBestStacks * 0.05);
+    const killerPressure = (game.killer?.mods?.skillZonePressure || 1) * (1 - saveBestStacks * 0.05) * (unnervingActive ? 0.4 : 1);
     const zoneWidth = Math.PI * 2 * SURVIVOR_BASE.skillZone * mods.skillZone * killerPressure;
     s.skillCheck = {
       genId: gen.id,
@@ -62,19 +64,19 @@ export function startSkillCheck(game, s, gen) {
       bonusZoneWidth: (mods.bonusSkillZone > 1 || mods.bonusSkillProgress > 0 || mods.hyperfocus) ? zoneWidth * 0.2 * (mods.bonusSkillZone || 1) : 0,
       bonusZoneStart: zoneWidth * 0.4,
       elapsed: 0,
-      duration: SURVIVOR_BASE.skillSweep / (mods.skillSweepSpeed || 1) / (game.killer?.mods?.skillSweepSpeed || 1) / (mods.hyperfocus ? 1 + (s.hyperfocusStacks || 0) * 0.04 : 1),
+      duration: SURVIVOR_BASE.skillSweep / (mods.skillSweepSpeed || 1) / (game.killer?.mods?.skillSweepSpeed || 1) / (unnervingActive ? 1.1 : 1) / (mods.hyperfocus ? 1 + (s.hyperfocusStacks || 0) * 0.04 : 1),
     };
     game.audio.skillCheckStart();
   } else {
     // AI auto-resolves after a short beat
     const baseChance = game.config?.simulationAI && s.isPlayer ? 0.94 : (s.archetype ? s.archetype.skillChance : 0.8);
     const saveBestStacks = Math.min(8, game.killer?.perkStacks?.save_best || 0);
-    const pressure = (game.killer?.mods?.skillZonePressure || 1) * (1 - saveBestStacks * 0.05);
+    const pressure = (game.killer?.mods?.skillZonePressure || 1) * (1 - saveBestStacks * 0.05) * (unnervingActive ? 0.4 : 1);
     const chance = Math.max(0.05, Math.min(0.98, baseChance * pressure + Math.max(0, mods.skillZone - 1) * 0.2));
     s.ai.pendingSkill = { genId: gen.id, at: game.time + 0.45, willSucceed: Math.random() < chance };
   }
   const interval = SURVIVOR_BASE.skillIntervalMin + Math.random() * (SURVIVOR_BASE.skillIntervalMax - SURVIVOR_BASE.skillIntervalMin);
-  s.skillTimer = interval / (mods.hyperfocus ? 1 + (s.hyperfocusStacks || 0) * 0.04 : 1);
+  s.skillTimer = interval / (mods.hyperfocus ? 1 + (s.hyperfocusStacks || 0) * 0.04 : 1) / (unnervingActive ? 1.1 : 1);
 }
 
 export function resolveSkillCheck(game, s, success, bonus = false) {
@@ -215,7 +217,8 @@ export function startVault(game, entity, type, obj) {
   const mods = getMods(game, entity);
   const baseTime = isKiller ? game.killerDef.vaultTime : SURVIVOR_BASE.vaultTime;
   const resilience = entity.kind === "survivor" && entity.status === "injured" && mods.resilience ? 1.09 : 1;
-  const duration = baseTime / (mods.vaultSpeed || 1) / (mods.allActionSpeed || 1) / resilience;
+  const fireUpMultiplier = isKiller && mods.fireUp ? 1 + 0.08 * Math.min(5, entity.fireUpStacks || 0) : 1;
+  const duration = baseTime / (mods.vaultSpeed || 1) / (mods.allActionSpeed || 1) / resilience / fireUpMultiplier;
   entity.vault = {
     fromX: entity.x,
     fromY: entity.y,
@@ -423,6 +426,10 @@ export function hookSurvivor(game, k, s, hook) {
   k.status = "idle";
   k.action = null;
   k.stats.hooks++;
+  if (k.mods?.noWayOut && !s.noWayOutTokenGranted) {
+    k.noWayOutTokens = Math.min(4, (k.noWayOutTokens || 0) + 1);
+    s.noWayOutTokenGranted = true;
+  }
   for (const survivor of game.survivors) {
     if (survivor.id === s.id) continue;
     if (getMods(game, survivor).fastTrack) survivor.fastTrackTokens = Math.min(7, (survivor.fastTrackTokens || 0) + 1);
@@ -611,6 +618,13 @@ export function applyHit(game, k, s) {
     s.skillCheck = null;
     k.stats.downs++;
 
+  }
+  if (s.status === "downed" && game.killer?.mods?.corruptBlock && !game.killer.corruptEnded) {
+    game.killer.corruptEnded = true;
+    for (const gen of game.generators) {
+      if (gen.corruptBlocked) { gen.blockedUntil = game.time; gen.corruptBlocked = false; }
+    }
+    game.pushMessage("Corrupt Intervention ended.");
   }
   addClue(game, s.x, s.y, "hit");
   game.alertKillerTo(s.x, s.y, "hit");
