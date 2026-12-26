@@ -127,6 +127,7 @@ for (let i = 0; i < MATCHES; i++) {
   assert.equal(result.mapName, game.layout.mapName, "Match result must retain the authored map name");
   assert.equal(result.mapTheme, game.layout.theme || game.layout.mapTheme || null, "Match result must retain the authored map theme");
   assert.ok(result.playerStats && typeof result.playerStats === "object", "Match result must include player statistics");
+  assert.ok(result.survivors.every((survivor) => survivor.stats && ["repaired", "rescued", "healed", "vaults", "stuns", "abilityUses"].every((key) => typeof survivor.stats[key] === "number")), "Match result must preserve each survivor's real gameplay statistics");
   const row = {
     match: i + 1,
     mode,
