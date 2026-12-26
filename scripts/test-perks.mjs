@@ -153,3 +153,9 @@ for (const check of checks) console.log("  ✓ " + check);
 assert.match(await read("../src/game/navigation.js"), /new PF\.AStarFinder/, "Navigation must use PathFinding.js A*");
 assert.match(await read("../src/game/ai/yukaTactics.js"), /new MemorySystem/, "AI memory must use Yuka perception memory");
 assert.match(await read("../src/game/ai/yukaTactics.js"), /new FuzzyModule/, "AI decisions must use Yuka fuzzy inference");
+
+
+assert.match(perks, /sprint_burst: \{[\s\S]*?implemented: true, effects: \{ chaseHaste: 1\.5, chaseHasteTime: 2, chaseCooldown: 40 \} \}/, "Sprint Burst must use its 50% two-second Haste and 40-second Exhausted cooldown");
+assert.match(perks, /lithe: \{[\s\S]*?implemented: true, effects: \{ postVaultHaste: 1\.5, postVaultHasteTime: 3, postVaultCooldown: 40, exhaustOnVault: true \} \}/, "Lithe must use its 50% three-second post-vault Haste and Exhausted cooldown");
+assert.match(game, /running && moving && !s\.wasRunning[\s\S]{0,350}applyStatusEffect\(s, "exhausted", 40\)/, "Sprint Burst must trigger when running begins");
+assert.match(interactions, /!game\.hasStatusEffect\?\.\(entity, "exhausted"\)[\s\S]{0,350}if \(mods\.exhaustOnVault\) game\.applyStatusEffect\?\.\(entity, "exhausted", 40\)/, "Lithe must respect and apply Exhausted after a successful vault");
