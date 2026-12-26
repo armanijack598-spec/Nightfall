@@ -108,13 +108,18 @@ export default function EndScreen({ result, onPlayAgain, onMenu }) {
             <div className="mb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">Survivors</div>
             <div className="space-y-1.5">
               {result.survivors.map((s, i) => (
-                <div key={i} className="flex items-center gap-2 text-xs">
-                  <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: s.color }} />
-                  <span className="w-14 truncate font-semibold">{s.name}</span>
-                  <span className="w-24 truncate text-[10px] text-slate-500">{s.label}</span>
-                  <span className={`ml-auto text-[11px] font-semibold ${STATUS_COLOR[s.status] || "text-slate-300"}`}>
-                    {STATUS_LABEL[s.status] || s.status}
-                  </span>
+                <div key={i} className="space-y-0.5">
+                  <div className="flex items-center gap-2 text-xs">
+                    <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: s.color }} />
+                    <span className="w-14 truncate font-semibold">{s.name}</span>
+                    <span className="w-24 truncate text-[10px] text-slate-500">{s.label}</span>
+                    <span className={`ml-auto text-[11px] font-semibold ${STATUS_COLOR[s.status] || "text-slate-300"}`}>
+                      {STATUS_LABEL[s.status] || s.status}
+                    </span>
+                  </div>
+                  <div className="pl-5 text-[9px] text-slate-500">
+                    Repairs {s.stats?.repaired || 0} · Rescues {s.stats?.rescued || 0} · Heals {s.stats?.healed || 0} · Vaults {s.stats?.vaults || 0} · Stuns {s.stats?.stuns || 0}
+                  </div>
                 </div>
               ))}
             </div>
