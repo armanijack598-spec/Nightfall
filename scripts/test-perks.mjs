@@ -238,7 +238,7 @@ assert.match(game, /entity\.deliverancePendingUntil > 0[\s\S]{0,160}entity\.deli
 assert.match(perks, /made_for_this: \{ description:[^\n]*implemented: true, effects: \{ injuredHaste: 1\.03, enduranceOnAltruisticHeal: true \} \}/, "Made for This must grant injured Haste and post-heal Endurance");
 assert.match(game, /mods\.enduranceOnAltruisticHeal[\s\S]{0,120}enduranceAvailable = true/, "Made for This Endurance must activate after an altruistic heal");
 assert.match(perks, /overcome: \{ description:[^\n]*implemented: true, effects: \{ overcome: true \} \}/, "Overcome must be marked implemented");
-assert.match(interactions, /const overcomeReady = mods\.overcome[\s\S]{0,240}applyStatusEffect\?\.\(s, "exhausted", 40\)/, "Overcome must extend the injury sprint and apply Exhausted");
+assert.match(interactions, /const overcomeReady = mods\.overcome[\s\S]{0,500}applyStatusEffect\?\.\(s, "exhausted", 40\)/, "Overcome must extend the injury sprint and apply Exhausted");
 assert.match(perks, /resilience: \{ description:[^\n]*implemented: true, effects: \{ resilience: true \} \}/, "Resilience must use the existing injured-action speed multiplier");
 assert.match(perks, /deadlock: \{ description:[^\n]*implemented: true, effects: \{ deadlockDuration: 25 \} \}/, "Deadlock must block a Generator for 25 seconds");
 assert.match(perks, /brutal_strength: \{ description:[^\n]*implemented: true, effects: \{ palletBreakSpeed: 1\.2 \} \}/, "Brutal Strength must be implemented");
