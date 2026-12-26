@@ -170,6 +170,11 @@ for (const [section, blockName, endMarker] of [
   ["KILLER_PERKS", "DBD_KILLER_REFERENCE", "for (const [id, reference]"],
 ]) {
   const refs = parsePerkReferences(blockName, endMarker);
+  const referenceStart = perks.indexOf("const " + blockName + " = {");
+  const referenceEnd = perks.indexOf(endMarker, referenceStart);
+  for (const line of perks.slice(referenceStart, referenceEnd).split("\n")) {
+    if (line.includes("implemented: false")) assert.match(line, /implementationNote: "/, "Every unsupported DBD perk must explain which Nightfall system is missing");
+  }
   for (const [id, description] of refs) {
     const entry = sourceCatalogue[section].find((perk) => perk.id === id);
     assert.ok(entry, "Source catalogue must contain DBD perk " + id);
