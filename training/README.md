@@ -24,16 +24,16 @@ python -m venv .venv
 # macOS/Linux:
 source .venv/bin/activate
 python -m pip install -r training/requirements.txt
-python training/train_killer.py --timesteps 100000
+python training/train_killer.py --timesteps 50000
 ```
 
 Resume training:
 
 ```bash
-python training/train_killer.py --resume --timesteps 100000
+python training/train_killer.py --resume --timesteps 50000
 ```
 
-The model is saved locally to `training/models/nightfall-stalker-ppo.zip`; TensorBoard logs go to `training/logs`. Generated model files are intentionally not committed. PPO uses CPU by default, so no GPU or paid service is required. Runtime depends on your computer and simulation throughput.
+The model is saved locally to `training/models/nightfall-stalker-ppo.zip`; TensorBoard logs go to `training/logs`. Generated model files are intentionally not committed. PPO uses CPU by default, so no GPU or paid service is required. Runtime depends on your computer and simulation throughput. The GitHub Actions workflow defaults to 50,000 steps so a run is more likely to finish within the hosted-runner limit. It saves a resumable checkpoint every 10,000 steps and uploads the checkpoint even if the run is cancelled. To continue a previous hosted run, dispatch the workflow again and enter that run's ID in `resume_run_id`; choose 25,000 or 50,000 additional steps. RL training uses a 15 Hz AI decision interval to reduce pathfinding cost; normal matches retain the standard 30 Hz AI decision interval.
 
 ## Evaluate before integrating
 
