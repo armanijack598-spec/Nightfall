@@ -107,7 +107,8 @@ for (let i = 0; i < MATCHES; i++) {
       frames.push({
         t: Number(game.time.toFixed(2)),
         killer: { x: game.killer.x, y: game.killer.y, facing: game.killer.facing, status: game.killer.status, carryingId: game.killer.carryingId },
-        survivors: game.survivors.map((s) => ({ id: s.id, name: s.name, x: s.x, y: s.y, facing: s.facing, status: s.status, infection: Math.round(s.infection || 0), hookStage: s.hookStage || 0, inLocker: !!s.inLockerId })),
+        survivors: game.survivors.map((s) => ({ id: s.id, name: s.name, x: s.x, y: s.y, facing: s.facing, status: s.status, infection: Math.round(s.infection || 0), hookStage: s.hookStage || 0, inLocker: !!s.inLockerId, stats: { ...(s.stats || {}) } })),
+        killerStats: { ...(game.killer.stats || {}) },
         generators: game.generators.map((g) => ({ id: g.id, progress: Math.round(g.progress * 10) / 10, repaired: !!g.repaired })),
         pallets: game.pallets.map((p) => ({ id: p.id, state: p.state })),
         gates: game.gates.map((g) => ({ id: g.id, progress: Math.round(g.progress * 10) / 10, open: !!g.open })),
@@ -121,6 +122,11 @@ for (let i = 0; i < MATCHES; i++) {
     }
   }
 
+  assert.ok(frames.length > 0, "Each replay must contain captured frames");
+  for (const frame of frames) {
+    assert.ok(frame.killerStats && typeof frame.killerStats === "object", "Each replay frame must preserve killer telemetry");
+    assert.ok(frame.survivors.every((survivor) => survivor.stats && typeof survivor.stats === "object"), "Each replay frame must preserve per-survivor telemetry");
+  }
   const result = game.result;
   assert.ok(result, "Every simulated match must produce a result");
   assert.equal(result.mapId, game.layout.mapId, "Match result must retain the selected authored map ID");
