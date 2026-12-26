@@ -27,8 +27,8 @@
     {
       "id": "adrenaline_rush",
       "icon": "💨",
-      "name": "Adrenaline Rush",
-      "desc": "When exit gates power on, instantly heal one health state and gain 150% speed for 5s.",
+      "name": "Adrenaline",
+      "desc": "When the Exit Gates are powered, heal one Health State and gain 50% Haste for 4 seconds. This can activate while Exhausted; it then causes Exhausted for 40 seconds.",
       "tag": "speed",
       "unlock": 1
     },
@@ -44,7 +44,7 @@
       "id": "sprint_burst",
       "icon": "⚡",
       "name": "Sprint Burst",
-      "desc": "The moment a chase begins, sprint at 150% speed for 3s. 40s cooldown.",
+      "desc": "When you start running, gain 50% Haste for up to 2 seconds. Then become Exhausted for 40 seconds. Sprint Burst cannot be used while Exhausted.",
       "tag": "speed",
       "unlock": 7
     },
@@ -52,7 +52,7 @@
       "id": "lithe",
       "icon": "🤸",
       "name": "Lithe",
-      "desc": "After vaulting a window, sprint at 150% speed for 3s. 40s cooldown.",
+      "desc": "After performing a rushed vault, gain 50% Haste for 3 seconds. Then become Exhausted for 40 seconds. Lithe cannot be used while Exhausted.",
       "tag": "speed",
       "unlock": 2
     },
@@ -76,7 +76,7 @@
       "id": "technician",
       "icon": "🔧",
       "name": "Technician",
-      "desc": "Failed skill checks make no noise. Infector is not alerted.",
+      "desc": "A failed Generator Skill Check creates no Loud Noise Notification, but causes 50% more Generator regression.",
       "tag": "skill",
       "unlock": 6
     },
@@ -92,7 +92,7 @@
       "id": "hyperfocus",
       "icon": "🎓",
       "name": "Hyperfocus",
-      "desc": "Landing a bonus (gold) skill check grants 5 extra progress on top of the normal gain.",
+      "desc": "Great Skill Checks while repairing or healing grant up to 6 tokens. Each token increases Skill Check frequency and needle speed by 4%, and increases Great Skill Check bonus progress by 30% of its base value. Tokens are lost after a Good or failed check, or when the action ends.",
       "tag": "skill",
       "unlock": 9
     },
@@ -116,7 +116,7 @@
       "id": "dead_hard",
       "icon": "💀",
       "name": "Dead Hard",
-      "desc": "Press F while sprinting to dodge — invincible for 0.5s. 30s cooldown.",
+      "desc": "After being unhooked, while injured and running, activate the ability to gain Endurance for 0.5 seconds. Then become Exhausted for 40 seconds.",
       "tag": "defense",
       "unlock": 10
     },
@@ -148,7 +148,7 @@
       "id": "second_wind",
       "icon": "💉",
       "name": "Second Wind",
-      "desc": "After being unhooked, gradually recover one health state over 10 seconds.",
+      "desc": "After you finish healing another Survivor, Second Wind activates. After you are unhooked, you become Broken; after 20 seconds, you automatically heal one Health State. The effect is cancelled if you are put into the Dying State first.",
       "tag": "recovery",
       "unlock": 8
     },
@@ -244,7 +244,7 @@
       "id": "wells_make_it",
       "icon": "🤝",
       "name": "We'll Make It",
-      "desc": "After unhooking another survivor, heal other survivors 2x faster for 10 seconds.",
+      "desc": "After unhooking a Survivor, your altruistic healing speed is increased by 100% for 90 seconds.",
       "tag": "team",
       "unlock": 6
     },
@@ -252,7 +252,7 @@
       "id": "hope",
       "icon": "✨",
       "name": "Hope",
-      "desc": "When exit gates are powered, gain 7% movement speed.",
+      "desc": "When the Exit Gates are powered, gain 9% Haste for the remainder of the Trial.",
       "tag": "escape",
       "unlock": 3
     },
@@ -284,7 +284,7 @@
       "id": "overcome",
       "icon": "🌀",
       "name": "Overcome",
-      "desc": "After stunning the Infector with a pallet, move 20% faster for 4s.",
+      "desc": "When you lose a Health State from full health, extend the resulting sprint burst by 2 seconds. Then become Exhausted for 40 seconds.",
       "tag": "speed",
       "unlock": 4
     },
@@ -316,7 +316,7 @@
       "id": "unbreakable",
       "icon": "💪",
       "name": "Unbreakable",
-      "desc": "Recover from Downed to Injured on your own after crawling for 20s. Once per match.",
+      "desc": "Recover from the Dying State 35% faster. Once per Trial, you can fully recover from the Dying State without help.",
       "tag": "defense",
       "unlock": 6
     },
@@ -324,7 +324,7 @@
       "id": "resilience",
       "icon": "📐",
       "name": "Resilience",
-      "desc": "Repair speed is 6% faster while you are Injured.",
+      "desc": "While injured, increase healing, repairing, unhooking, vaulting, gate-opening, chest-searching, and totem interaction speeds by 9%. Nightfall currently supports its healing, repair, rescue, vault, and gate-opening effects; chest and totem interactions are not present.",
       "tag": "defense",
       "unlock": 3
     },
@@ -332,7 +332,7 @@
       "id": "deliverance",
       "icon": "🕊️",
       "name": "Deliverance",
-      "desc": "Your first unhook interaction each match is 40% faster.",
+      "desc": "After safely unhooking another Survivor, gain one guaranteed successful Self-Unhook during your first Hook Stage. You then suffer Broken for 120 seconds.",
       "tag": "recovery",
       "unlock": 5
     },
@@ -372,7 +372,7 @@
       "id": "made_for_this",
       "icon": "⭐",
       "name": "Made For This",
-      "desc": "Permanently repair and self-heal 4% faster.",
+      "desc": "While injured, gain 3% Haste while running. After completing a healing action on another Survivor, gain Endurance for 10 seconds.",
       "tag": "utility",
       "unlock": 1
     },
@@ -412,7 +412,7 @@
       "id": "fast_track",
       "icon": "🏁",
       "name": "Fast Track",
-      "desc": "Opening a powered exit gate is 20% faster. Stacks with Wake Up.",
+      "desc": "Whenever another Survivor is hooked, gain a token, up to 7. After hitting a Great Skill Check while repairing, consume all tokens to gain 1% bonus Generator progress per token.",
       "tag": "escape",
       "unlock": 5
     },
