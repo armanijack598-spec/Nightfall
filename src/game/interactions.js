@@ -628,6 +628,7 @@ export function applyHit(game, k, s) {
     k.stats.downs++;
 
   }
+  if (game.killer?.mods?.gearhead) game.killer.gearheadActiveUntil = game.time + 30;
   if (s.status === "downed" && game.killer?.mods?.corruptBlock && !game.killer.corruptEnded) {
     game.killer.corruptEnded = true;
     for (const gen of game.generators) {
