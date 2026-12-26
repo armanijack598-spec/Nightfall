@@ -1134,17 +1134,16 @@ export class Game {
       }
       if (s.status === "downed") speed = this.getSurvivorMovementSpeed(s, false);
 
-      if (this.playerMods.chaseHaste > 0 && running && !this.hasStatusEffect(s, "exhausted") && (s.status === "healthy" || s.status === "injured") && this.mode === "survivor" && this.time >= (s.chasePerkReadyAt || 0) && !s.chasePerkTriggered && I.dist(s.x, s.y, this.killer.x, this.killer.y) < 300) {
+      const moving = (move.x !== 0 || move.y !== 0) && speed > 0;
+      if (this.playerMods.chaseHaste > 0 && running && moving && !s.wasRunning && !this.hasStatusEffect(s, "exhausted") && (s.status === "healthy" || s.status === "injured") && this.mode === "survivor" && this.time >= (s.chasePerkReadyAt || 0)) {
         s.hasteUntil = this.time + this.playerMods.chaseHasteTime;
+        s.hasteMult = this.playerMods.chaseHaste;
         this.applyStatusEffect(s, "haste", this.playerMods.chaseHasteTime);
         this.applyStatusEffect(s, "exhausted", 40);
-        s.hasteMult = this.playerMods.chaseHaste;
         s.chasePerkReadyAt = this.time + this.playerMods.chaseCooldown / this.recorderScale(s, "cooldown");
-        s.chasePerkTriggered = true;
         this.pushMessage("Sprint Burst activated!");
       }
-      if (I.dist(s.x, s.y, this.killer.x, this.killer.y) > 360) s.chasePerkTriggered = false;
-      const moving = (move.x !== 0 || move.y !== 0) && speed > 0;
+      s.wasRunning = moving && running;
       if (moving) {
         s.facing = Math.atan2(move.y, move.x);
         this.moveEntity(s, move.x * speed, move.y * speed, dt);
