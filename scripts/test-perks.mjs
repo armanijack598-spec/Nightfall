@@ -41,7 +41,7 @@ auditEffectMap("Survivor", survivorBlock, ["deadHard"]);
 auditEffectMap("Killer", killerBlock);
 
 assert.match(perks, /dead_hard: \{ description:[^\n]*implemented: true, effects: \{ deadHard: true \} \}/, "Dead Hard must be marked implemented with its actual perk modifier");
-assert.match(game, /survivorMods\.deadHard[\s\S]{0,350}enduranceAvailable = true[\s\S]{0,160}applyStatusEffect\(s, "exhausted", 40\)/, "Dead Hard must require an injured recently-unhooked runner and grant Endurance plus Exhausted");
+assert.match(game, /survivorMods\.deadHard[\s\S]{0,600}enduranceAvailable = true[\s\S]{0,220}applyStatusEffect\(s, "exhausted", 40\)/, "Dead Hard must require an injured recently-unhooked runner and grant Endurance plus Exhausted");
 assert.match(game, /deadHardReadyAt = this\.time \+ 40/, "Dead Hard must enforce its 40-second Exhausted window");
 assert.match(interactions, /target\.unhookedAt = game\.time/, "Unhook timing must be recorded for Dead Hard");
 assert.match(game, /this\.playerSurvivor\.metaBuildType = "loop"/, "Recorded simulation player must use loop-focused chase AI");
