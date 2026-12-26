@@ -247,7 +247,7 @@ assert.match(game, /thanatophobiaRepairFactor/, "Thanatophobia must slow Generat
 assert.match(game, /resilienceMultiplier \* thanatophobiaFactor/, "Thanatophobia must slow healing based on injured, downed and hooked Survivors");
 assert.match(perks, /fire_up: \{ description:[^\n]*implemented: true, effects: \{ fireUp: true \} \}/, "Fire Up must be implemented");
 assert.match(game, /fireUpStacks = Math\.min\(5/, "Fire Up must gain up to five tokens");
-assert.match(game, /const fireUpMultiplier = mods\.fireUp[\s\S]{0,250}duration = 1\.1 \/ fireUpMultiplier/, "Fire Up must accelerate Killer actions");
+assert.match(game, /const fireUpMultiplier = mods\.fireUp[\s\S]{0,250}duration = 1\.1 \/ \(\(mods\.palletBreakSpeed \|\| 1\) \* fireUpMultiplier\)/, "Fire Up and Brutal Strength must accelerate Generator damage");
 assert.match(perks, /corrupt: \{ description:[^\n]*implemented: true, effects: \{ corruptBlock: true \} \}/, "Corrupt Intervention must be implemented");
 assert.match(game, /slice\(0, 3\)[\s\S]{0,120}blockedUntil = 120/, "Corrupt Intervention must block the three farthest Generators for 120 seconds");
 assert.match(interactions, /game\.killer\.corruptEnded = true[\s\S]{0,180}gen\.blockedUntil = game\.time/, "Corrupt Intervention must end when the first Survivor is downed");
