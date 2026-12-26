@@ -59,7 +59,7 @@ export function startSkillCheck(game, s, gen) {
       genId: gen.id,
       zoneStart: Math.random() * Math.PI * 2,
       zoneWidth,
-      bonusZoneWidth: (mods.bonusSkillZone > 1 || mods.bonusSkillProgress > 0) ? zoneWidth * 0.2 * (mods.bonusSkillZone || 1) : 0,
+      bonusZoneWidth: (mods.bonusSkillZone > 1 || mods.bonusSkillProgress > 0 || mods.hyperfocus) ? zoneWidth * 0.2 * (mods.bonusSkillZone || 1) : 0,
       bonusZoneStart: zoneWidth * 0.4,
       elapsed: 0,
       duration: SURVIVOR_BASE.skillSweep / (mods.skillSweepSpeed || 1) / (game.killer?.mods?.skillSweepSpeed || 1) / (mods.hyperfocus ? 1 + (s.hyperfocusStacks || 0) * 0.04 : 1),
@@ -135,7 +135,7 @@ export function updateSkillChecks(game, dt) {
             game.spawnBurst(gen.x, gen.y, "#22c55e", 4);
           } else {
             const killerMods = game.killer?.mods || game.emptyMods;
-            gen.progress = Math.max(0, gen.progress - SURVIVOR_BASE.skillFailPenalty * (killerMods.skillFailPenaltyMult || 1));
+            gen.progress = Math.max(0, gen.progress - SURVIVOR_BASE.skillFailPenalty * (killerMods.skillFailPenaltyMult || 1) * (mods.skillFailPenaltyMult || 1));
             gen.blockedUntil = game.time + SURVIVOR_BASE.skillFailStun;
             gen.regressing = false;
             game.audio.skillFail();
