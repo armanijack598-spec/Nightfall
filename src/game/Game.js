@@ -780,6 +780,29 @@ export class Game {
     this.pushMessage(`${k.isPlayer ? "You" : k.name} placed a trap`);
   }
 
+  activateAdrenaline(s) {
+    if (!s || !this.powerOn || s.adrenalineUsed) return false;
+    const mods = s.isPlayer ? this.playerMods : (s.mods || this.emptyMods);
+    if (!(mods.endgameHaste > 1)) return false;
+    if (["hooked", "carried"].includes(s.status)) { s.adrenalinePending = true; return false; }
+    if (!["healthy", "injured", "downed"].includes(s.status)) return false;
+    if (s.status === "downed") s.status = "injured";
+    else if (s.status === "injured") s.status = "healthy";
+    s.healProgress = 0;
+    s.recoverProgress = 0;
+    s.selfHealing = false;
+    s.adrenalinePending = false;
+    s.adrenalineUsed = true;
+    s.hasteUntil = this.time + mods.endgameHasteTime;
+    s.hasteMult = mods.endgameHaste;
+    this.applyStatusEffect(s, "haste", mods.endgameHasteTime);
+    // Adrenaline can activate while Exhausted and applies a fresh Exhausted timer.
+    this.applyStatusEffect(s, "exhausted", 40);
+    if (s.isPlayer) this.pushMessage("Adrenaline activated!");
+    this.spawnBurst(s.x, s.y, "#facc15", 8);
+    return true;
+  }
+
   applyStatusEffect(entity, effect, duration) {
     if (!entity || !effect || duration <= 0) return;
     const allowedSides = STATUS_EFFECT_SIDES[effect];
@@ -1799,14 +1822,7 @@ export class Game {
           if (this.gensDone >= 5 && !this.powerOn) {
             this.powerOn = true;
             this.endgameCollapse = { remaining: 120, duration: 120 };
-            if (this.playerMods.endgameHaste > 0 && (this.playerSurvivor.status === "injured" || this.playerSurvivor.status === "downed")) {
-              this.playerSurvivor.status = this.playerSurvivor.status === "downed" ? "injured" : "healthy";
-              this.playerSurvivor.recoverProgress = 0;
-              this.playerSurvivor.hasteUntil = this.time + this.playerMods.endgameHasteTime;
-              this.applyStatusEffect(this.playerSurvivor, "haste", this.playerMods.endgameHasteTime);
-              this.playerSurvivor.hasteMult = this.playerMods.endgameHaste;
-              this.pushMessage("Adrenaline Rush activated!");
-            }
+            for (const survivor of this.survivors) this.activateAdrenaline(survivor);
             for (const g of this.gates) g.powered = true;
             for (const gen of this.generators) {
               if (!gen.repaired) {
