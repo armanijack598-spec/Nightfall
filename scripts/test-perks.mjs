@@ -248,7 +248,7 @@ assert.match(game, /type === "kick_gen"\) duration = 1\.1 \/ \(\(mods\.palletBre
 assert.match(perks, /whispers: \{ description:[^\n]*implemented: true, effects: \{ whispers: true \} \}/, "Whispers must be implemented as proximity notification without aura reveal");
 assert.match(game, /Whispers: a Survivor is nearby[\s\S]{0,150}whispersActive = nearby/, "Whispers must notify only when a Survivor enters its radius");
 assert.match(perks, /relentless: \{ description:[^\n]*implemented: true, effects: \{ attackRecoveryHit: 0\.9, attackRecoveryMiss: 0\.6 \} \}/, "Relentless must apply separate successful and missed Basic Attack recovery bonuses");
-assert.match(perks, /unnerving: \{ description:[^\n]*implemented: true, effects: \{ unnervingPresence: true \} \}/, "Unnerving Presence must be implemented");
+assert.match(perks, /unnerving: \{ (?:name: "[^"]+", )?description:[^\n]*implemented: true, effects: \{ unnervingPresence: true \} \}/, "Unnerving Presence must be implemented");
 assert.match(interactions, /unnervingActive[\s\S]{0,250}0\.4[\s\S]{0,300}1\.1/, "Unnerving Presence must reduce Skill Check zones by 60% and increase frequency by 10% within range");
 assert.match(perks, /thanatophobia: \{ description:[^\n]*implemented: true, effects: \{ thanatophobia: true \} \}/, "Thanatophobia must be implemented");
 assert.match(game, /thanatophobiaRepairFactor/, "Thanatophobia must slow Generator repair");
