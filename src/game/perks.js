@@ -154,7 +154,7 @@ const SURVIVOR_EFFECT_TEXT = {
   low_profile: "While injured, your movement speed is increased by 2%.",
   overcome: "After vaulting, gain 20% Haste for 4 seconds.",
   deliverance: "Your unhooking speed is increased by 25%.",
-  borrowed_time: "After being unhooked, gain 5 seconds of hit protection.",
+  borrowed_time: "After being unhooked, gain Endurance for 10 seconds and 10% Haste for 10 seconds.",
   wells_make_it: "After unhooking another Survivor, heal other Survivors 100% faster for 90 seconds.",
   botany_knowledge: "Your self-healing speed is increased by 20%.",
   unbreakable: "Your recovery speed while in the Dying State is increased by 35%. Once per Trial, fully recover from the Dying State without help.",
@@ -209,7 +209,7 @@ const sourceSurvivorPerks = sourceCatalogue.PERKS.map((perk) => {
     low_profile: { injuredRunSpeed: 1.02 },
     overcome: { postVaultHaste: 1.2, postVaultHasteTime: 4 },
     deliverance: { rescueSpeed: 1.25 },
-    borrowed_time: { unhookProtectionTime: 5 },
+    borrowed_time: { unhookEnduranceTime: 10, unhookHaste: 1.1, unhookHasteTime: 10 },
     wells_make_it: { wellMakeIt: true },
     high_stakes: { bonusSkillProgress: 3, skillFailPenaltyMult: 1.03 },
     botany_knowledge: { selfHealSpeed: 1.2 },
@@ -729,6 +729,9 @@ export function emptyModifiers() {
     visionRangeMult: 1,
     injuredVisionMult: 1,
     unhookProtectionTime: 0,
+    unhookEnduranceTime: 0,
+    unhookHaste: 1,
+    unhookHasteTime: 0,
     chaseSpeed: 1, moveSpeedMult: 1, abilityRangeMult: 1, abilityCooldownMult: 1, abilityDurationMult: 1, abilitySpeedMult: 1, trapPinBonus: 0, trapArmSpeed: 1, trapRadiusMult: 1, trapPlaceTimeMult: 1, auraRangeBonus: 0, auraRangeMult: 1, attackWindupMult: 1, implantTimerMult: 1, implantMoveMult: 1, implantActionMult: 1, implantRemovalTimeMult: 1, implantDormancyMult: 1, implantDrainMult: 1, implantAuraRangeBonus: 0, sporeInfectionMult: 1, sporeDecayMult: 1, sporeDecayDelayMult: 1, sporeProjectileSpeedMult: 1, sporeProjectileLifeMult: 1, sporeRangeMult: 1, sporeWidthMult: 1, sporeChargeDrainMult: 1, sporeRechargeMult: 1, sporeCorruptDurationMult: 1,
   };
 }
@@ -791,7 +794,12 @@ export function computeModifiers(perkIds, addonIds = []) {
     }
     mods.allActionSpeed *= e.allActionSpeed ?? 1;
     mods.gateSpeed *= e.gateSpeed ?? 1;
-    mods.unhookProtectionTime = Math.max(mods.unhookProtectionTime, e.unhookProtectionTime ?? 0);
+    mods.unhookProtectionTime += e.unhookProtectionTime ?? 0;
+    mods.unhookEnduranceTime = Math.max(mods.unhookEnduranceTime, e.unhookEnduranceTime ?? 0);
+    if (e.unhookHaste) {
+      mods.unhookHaste = Math.max(mods.unhookHaste, e.unhookHaste);
+      mods.unhookHasteTime = Math.max(mods.unhookHasteTime, e.unhookHasteTime ?? 0);
+    }
     mods.carrySpeedMult *= e.carrySpeedMult ?? 1;
     mods.endgameSpeed *= e.endgameSpeed ?? 1;
     mods.speedPerGen += e.speedPerGen ?? 0;
