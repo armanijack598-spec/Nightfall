@@ -147,7 +147,9 @@ function reset(message) {
 function step(action) {
   if (!game) throw new Error("Send reset before step.");
   game.rlTrainingAction = Math.max(0, Math.min(7, Math.floor(Number(action) || 0)));
-  for (let i = 0; i < 30 && !game.ended && game.time < episodeSeconds; i++) game.update(1 / 60);
+  // Give each strategic generator-target choice a stable three-second window.
+  // Native chase, pickup, carry, and search logic continues running every frame.
+  for (let i = 0; i < 180 && !game.ended && game.time < episodeSeconds; i++) game.update(1 / 60);
   const current = {
     hits: game.killer.stats.hits,
     downs: game.killer.stats.downs,
@@ -158,15 +160,17 @@ function step(action) {
     escapes: countEscapes(),
     progress: game.generators.reduce((sum, gen) => sum + gen.progress, 0),
   };
+  // Prioritize converting pressure into sacrifices, while still rewarding
+  // hooks and generator regression. Escapes and completed generators are costly.
   const reward =
     (current.hits - previous.hits) * 0.2 +
     (current.downs - previous.downs) * 0.5 +
-    (current.hooks - previous.hooks) * 1.2 +
-    (current.sacrifices - previous.sacrifices) * 2 -
-    (current.gensDone - previous.gensDone) * 1.25 -
-    (current.escapes - previous.escapes) * 1.5 -
-    Math.max(0, current.progress - previous.progress) * 0.008 +
-    (current.kicks - previous.kicks) * 0.1;
+    (current.hooks - previous.hooks) * 1.3 +
+    (current.sacrifices - previous.sacrifices) * 4 -
+    (current.gensDone - previous.gensDone) * 1.5 -
+    (current.escapes - previous.escapes) * 2.25 -
+    Math.max(0, current.progress - previous.progress) * 0.01 +
+    (current.kicks - previous.kicks) * 0.15;
   previous = current;
   const terminated = !!game.ended;
   const truncated = !terminated && game.time >= episodeSeconds;
