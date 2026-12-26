@@ -245,10 +245,11 @@ export function updateVault(game, entity, dt) {
       entity.status = "idle";
     } else {
       const mods = getMods(game, entity);
-      if (mods.postVaultHaste > 0 && game.time >= (entity.postVaultReadyAt || 0)) {
+      if (mods.postVaultHaste > 0 && game.time >= (entity.postVaultReadyAt || 0) && !game.hasStatusEffect?.(entity, "exhausted")) {
         entity.hasteUntil = game.time + (mods.postVaultHasteTime || 2);
         entity.hasteMult = mods.postVaultHaste;
         game.applyStatusEffect?.(entity, "haste", mods.postVaultHasteTime || 2);
+        if (mods.exhaustOnVault) game.applyStatusEffect?.(entity, "exhausted", 40);
         entity.postVaultReadyAt = game.time + (mods.postVaultCooldown || 0);
       }
       if (v.type === "pallet") {
