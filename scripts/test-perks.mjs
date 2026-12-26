@@ -160,6 +160,7 @@ assert.match(perks, /lithe: \{[\s\S]*?implemented: true, effects: \{ postVaultHa
 assert.match(game, /running && moving && !s\.wasRunning/, "Sprint Burst must trigger when running begins");
 assert.match(game, /applyStatusEffect\(s, "exhausted", 40\)/, "Sprint Burst must apply Exhausted after activation");
 assert.match(interactions, /!game\.hasStatusEffect\?\.\(entity, "exhausted"\)[\s\S]{0,350}if \(mods\.exhaustOnVault\) game\.applyStatusEffect\?\.\(entity, "exhausted", 40\)/, "Lithe must respect and apply Exhausted after a successful vault");
+assert.match(interactions, /!mods\.exhaustOnVault \|\| v\.type === "window"/, "Lithe must only trigger after a Window vault");
 
 
 assert.match(perks, /adrenaline_rush: \{ name: "Adrenaline"[\s\S]*?implemented: true, effects: \{ endgameHaste: 1\.5, endgameHasteTime: 4 \} \}/, "Adrenaline must map its 50% four-second Haste");
