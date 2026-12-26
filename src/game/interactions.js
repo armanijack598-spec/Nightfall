@@ -79,13 +79,49 @@ export function startSkillCheck(game, s, gen) {
   s.skillTimer = interval / (mods.hyperfocus ? 1 + (s.hyperfocusStacks || 0) * 0.04 : 1) / (unnervingActive ? 1.1 : 1);
 }
 
+export function startHealingSkillCheck(game, s, target) {
+  const mods = getMods(game, s);
+  const killerMods = game.killer?.mods || game.emptyMods;
+  const unnervingActive = !!killerMods.unnervingPresence && dist(s.x, s.y, game.killer.x, game.killer.y) <= 32 * 28;
+  const saveBestStacks = Math.min(8, game.killer?.perkStacks?.save_best || 0);
+  const pressure = (killerMods.skillZonePressure || 1) * (1 - saveBestStacks * 0.05) * (unnervingActive ? 0.4 : 1);
+  const zoneWidth = Math.PI * 2 * SURVIVOR_BASE.skillZone * mods.skillZone * pressure;
+  const duration = SURVIVOR_BASE.skillSweep / (mods.skillSweepSpeed || 1) / (killerMods.skillSweepSpeed || 1) / (unnervingActive ? 1.1 : 1) / (1 + (s.hyperfocusStacks || 0) * 0.04);
+  if (s.isPlayer && !game.config?.simulationAI) {
+    s.skillCheck = {
+      targetType: "heal",
+      targetId: target.id,
+      zoneStart: Math.random() * Math.PI * 2,
+      zoneWidth,
+      bonusZoneWidth: zoneWidth * 0.2,
+      bonusZoneStart: zoneWidth * 0.4,
+      elapsed: 0,
+      duration,
+    };
+    game.audio.skillCheckStart();
+  } else {
+    s.ai = s.ai || {};
+    const baseChance = s.isPlayer ? 0.94 : (s.archetype ? s.archetype.skillChance : 0.8);
+    s.ai.pendingSkill = {
+      targetType: "heal",
+      targetId: target.id,
+      at: game.time + 0.45,
+      willSucceed: Math.random() < Math.max(0.05, Math.min(0.98, baseChance * pressure)),
+      willBonus: Math.random() < 0.25,
+    };
+  }
+}
+
 export function resolveSkillCheck(game, s, success, bonus = false) {
   const mods = getMods(game, s);
-  const gen = game.generators.find((g) => g.id === s.skillCheck?.genId);
+  const check = s.skillCheck || {};
+  const healingCheck = check.targetType === "heal";
+  const gen = healingCheck ? null : game.generators.find((g) => g.id === check.genId);
+  const healTarget = healingCheck ? game.survivors.find((survivor) => survivor.id === check.targetId) : null;
   s.skillCheck = null;
-  if (!gen || gen.repaired) return;
+  if (healingCheck ? (!healTarget || healTarget.status !== "injured") : (!gen || gen.repaired)) return;
   if (success) {
-    if (game.config?.perks?.includes("save_best") && game.killer?.perkStacks) game.killer.perkStacks.save_best = Math.min(8, game.killer.perkStacks.save_best + 1);
+    if (gen && game.config?.perks?.includes("save_best") && game.killer?.perkStacks) game.killer.perkStacks.save_best = Math.min(8, game.killer.perkStacks.save_best + 1);
     let hyperfocusBonus = 0;
     if (mods.hyperfocus) {
       if (bonus) {
@@ -93,70 +129,96 @@ export function resolveSkillCheck(game, s, success, bonus = false) {
         hyperfocusBonus = SURVIVOR_BASE.skillBonus * 0.3 * s.hyperfocusStacks;
       } else s.hyperfocusStacks = 0;
     }
-    const fastTrackBonus = bonus && mods.fastTrack ? Math.min(7, s.fastTrackTokens || 0) : 0;
+    const fastTrackBonus = gen && bonus && mods.fastTrack ? Math.min(7, s.fastTrackTokens || 0) : 0;
     if (fastTrackBonus) s.fastTrackTokens = 0;
-    gen.progress = Math.min(100, gen.progress + SURVIVOR_BASE.skillBonus + (mods.skillBonus || 0) + (bonus ? (mods.bonusSkillProgress || 0) : 0) + hyperfocusBonus + fastTrackBonus);
-    if (bonus && game.killer?.mods?.gearhead && game.time < (game.killer.gearheadActiveUntil || 0)) gen.gearheadRevealedUntil = game.time + 10;
-    if (gen.mercilessStormActive) s.skillTimer = 0.6;
+    if (gen) {
+      gen.progress = Math.min(100, gen.progress + SURVIVOR_BASE.skillBonus + (mods.skillBonus || 0) + (bonus ? (mods.bonusSkillProgress || 0) : 0) + hyperfocusBonus + fastTrackBonus);
+      if (bonus && game.killer?.mods?.gearhead && game.time < (game.killer.gearheadActiveUntil || 0)) gen.gearheadRevealedUntil = game.time + 10;
+      if (gen.mercilessStormActive) s.skillTimer = 0.6;
+    } else {
+      healTarget.healProgress = Math.min(1, (healTarget.healProgress || 0) + 0.01 + (bonus && mods.hyperfocus ? 0.003 * s.hyperfocusStacks : 0));
+    }
     game.audio.skillSuccess();
-    game.pushMessage("Skill check — great!");
-    game.spawnBurst(gen.x, gen.y, "#22c55e", 5);
+    game.pushMessage(healingCheck ? "Healing skill check — great!" : "Skill check — great!");
+    game.spawnBurst(healingCheck ? healTarget.x : gen.x, healingCheck ? healTarget.y : gen.y, "#22c55e", 5);
   } else {
     if (mods.hyperfocus) s.hyperfocusStacks = 0;
-    const killerMods = game.killer?.mods || game.emptyMods;
-    const penalty = SURVIVOR_BASE.skillFailPenalty * (killerMods.skillFailPenaltyMult || 1) * (mods.skillFailPenaltyMult || 1);
-    const mercilessStormFail = !!gen.mercilessStormActive;
-    gen.mercilessStormActive = false;
-    gen.progress = Math.max(0, gen.progress - penalty);
-    gen.blockedUntil = game.time + (mercilessStormFail ? 20 : SURVIVOR_BASE.skillFailStun);
-    gen.regressing = false;
-    game.audio.skillFail();
-    game.pushMessage("Generator exploded!");
-    if (game.killer?.mods?.skillFailSpeedBoost > 1) game.killer.perkHasteUntil = game.time + 10;
-    if (!mods.silentSkillFail) {
-      addClue(game, gen.x, gen.y, "explosion");
-      game.alertKillerTo(gen.x, gen.y, "explosion");
+    if (gen) {
+      const killerMods = game.killer?.mods || game.emptyMods;
+      const penalty = SURVIVOR_BASE.skillFailPenalty * (killerMods.skillFailPenaltyMult || 1) * (mods.skillFailPenaltyMult || 1);
+      const mercilessStormFail = !!gen.mercilessStormActive;
+      gen.mercilessStormActive = false;
+      gen.progress = Math.max(0, gen.progress - penalty);
+      gen.blockedUntil = game.time + (mercilessStormFail ? 20 : SURVIVOR_BASE.skillFailStun);
+      gen.regressing = false;
+      game.audio.skillFail();
+      game.pushMessage("Generator exploded!");
+      if (killerMods.skillFailSpeedBoost > 1) game.killer.perkHasteUntil = game.time + 10;
+      if (!mods.silentSkillFail) {
+        addClue(game, gen.x, gen.y, "explosion");
+        game.alertKillerTo(gen.x, gen.y, "explosion");
+      }
+      game.spawnBurst(gen.x, gen.y, "#f97316", 10);
+    } else {
+      healTarget.healProgress = Math.max(0, (healTarget.healProgress || 0) - 0.03);
+      game.audio.skillFail();
+      game.pushMessage("Healing skill check missed!");
+      game.spawnBurst(healTarget.x, healTarget.y, "#f97316", 6);
     }
-    game.spawnBurst(gen.x, gen.y, "#f97316", 10);
   }
-  if (s.isPlayer) s.repairBlockedUntil = game.time + 0.35;
+  if (s.isPlayer && gen) s.repairBlockedUntil = game.time + 0.35;
 }
 
 export function updateSkillChecks(game, dt) {
   for (const s of game.survivors) {
     if (s.skillCheck) {
       s.skillCheck.elapsed += dt;
-      if (s.skillCheck.elapsed >= s.skillCheck.duration) {
-        resolveSkillCheck(game, s, false);
-      }
-    } else if (s.ai && s.ai.pendingSkill) {
-      if (game.time >= s.ai.pendingSkill.at) {
-        const pending = s.ai.pendingSkill;
-        s.ai.pendingSkill = null;
-        const gen = game.generators.find((g) => g.id === pending.genId);
-        const mods = getMods(game, s);
-        if (gen && !gen.repaired && s.repairTargetId === gen.id && (s.status === "healthy" || s.status === "injured")) {
-          if (pending.willSucceed) {
-            gen.progress = Math.min(100, gen.progress + SURVIVOR_BASE.skillBonus + (mods.skillBonus || 0));
-            if (gen.mercilessStormActive) s.skillTimer = 0.6;
-            game.spawnBurst(gen.x, gen.y, "#22c55e", 4);
-          } else {
-            const killerMods = game.killer?.mods || game.emptyMods;
-            const mercilessStormFail = !!gen.mercilessStormActive;
-            gen.mercilessStormActive = false;
-            gen.progress = Math.max(0, gen.progress - SURVIVOR_BASE.skillFailPenalty * (killerMods.skillFailPenaltyMult || 1) * (mods.skillFailPenaltyMult || 1));
-            gen.blockedUntil = game.time + (mercilessStormFail ? 20 : SURVIVOR_BASE.skillFailStun);
-            gen.regressing = false;
-            game.audio.skillFail();
-            game.pushMessage(`${s.name} blew a generator!`);
-            if (killerMods.skillFailSpeedBoost > 1) game.killer.perkHasteUntil = game.time + 10;
-            if (!mods.silentSkillFail) {
-              addClue(game, gen.x, gen.y, "explosion");
-              game.alertKillerTo(gen.x, gen.y, "explosion");
-            }
-            game.spawnBurst(gen.x, gen.y, "#f97316", 8);
-          }
+      if (s.skillCheck.elapsed >= s.skillCheck.duration) resolveSkillCheck(game, s, false);
+    } else if (s.ai?.pendingSkill && game.time >= s.ai.pendingSkill.at) {
+      const pending = s.ai.pendingSkill;
+      s.ai.pendingSkill = null;
+      const healingCheck = pending.targetType === "heal";
+      const gen = healingCheck ? null : game.generators.find((g) => g.id === pending.genId);
+      const healTarget = healingCheck ? game.survivors.find((survivor) => survivor.id === pending.targetId) : null;
+      const mods = getMods(game, s);
+      const valid = healingCheck
+        ? !!healTarget && healTarget.status === "injured" && (s.selfHealing || s.healingTargetId === healTarget.id)
+        : !!gen && !gen.repaired && s.repairTargetId === gen.id && (s.status === "healthy" || s.status === "injured");
+      if (!valid) continue;
+      if (pending.willSucceed) {
+        if (mods.hyperfocus && pending.willBonus) s.hyperfocusStacks = Math.min(6, (s.hyperfocusStacks || 0) + 1);
+        else if (mods.hyperfocus) s.hyperfocusStacks = 0;
+        if (gen) {
+          const hyperfocusBonus = mods.hyperfocus && pending.willBonus ? SURVIVOR_BASE.skillBonus * 0.3 * s.hyperfocusStacks : 0;
+          const fastTrackBonus = mods.fastTrack && pending.willBonus ? Math.min(7, s.fastTrackTokens || 0) : 0;
+          if (fastTrackBonus) s.fastTrackTokens = 0;
+          gen.progress = Math.min(100, gen.progress + SURVIVOR_BASE.skillBonus + (mods.skillBonus || 0) + hyperfocusBonus + fastTrackBonus);
+          if (pending.willBonus && game.killer?.mods?.gearhead && game.time < (game.killer.gearheadActiveUntil || 0)) gen.gearheadRevealedUntil = game.time + 10;
+          if (gen.mercilessStormActive) s.skillTimer = 0.6;
+          game.spawnBurst(gen.x, gen.y, "#22c55e", 4);
+        } else {
+          healTarget.healProgress = Math.min(1, (healTarget.healProgress || 0) + 0.01 + (mods.hyperfocus && pending.willBonus ? 0.003 * s.hyperfocusStacks : 0));
         }
+      } else if (gen) {
+        if (mods.hyperfocus) s.hyperfocusStacks = 0;
+        const killerMods = game.killer?.mods || game.emptyMods;
+        const mercilessStormFail = !!gen.mercilessStormActive;
+        gen.mercilessStormActive = false;
+        gen.progress = Math.max(0, gen.progress - SURVIVOR_BASE.skillFailPenalty * (killerMods.skillFailPenaltyMult || 1) * (mods.skillFailPenaltyMult || 1));
+        gen.blockedUntil = game.time + (mercilessStormFail ? 20 : SURVIVOR_BASE.skillFailStun);
+        gen.regressing = false;
+        game.audio.skillFail();
+        game.pushMessage(`${s.name} blew a generator!`);
+        if (killerMods.skillFailSpeedBoost > 1) game.killer.perkHasteUntil = game.time + 10;
+        if (!mods.silentSkillFail) {
+          addClue(game, gen.x, gen.y, "explosion");
+          game.alertKillerTo(gen.x, gen.y, "explosion");
+        }
+        game.spawnBurst(gen.x, gen.y, "#f97316", 8);
+      } else {
+        if (mods.hyperfocus) s.hyperfocusStacks = 0;
+        healTarget.healProgress = Math.max(0, (healTarget.healProgress || 0) - 0.03);
+        game.audio.skillFail();
       }
     }
   }
