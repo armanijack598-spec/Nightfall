@@ -1643,10 +1643,11 @@ export class Game {
         ? this.survivors.find((survivor) => survivor.id === s.healingTargetId)
         : (s.selfHealing ? s : null);
       if (mods.hyperfocus && healingTarget && !s.skillCheck && !s.ai?.pendingSkill) {
-        s.healSkillTimer = (s.healSkillTimer ?? (5 + Math.random() * 4)) - actionDt;
+        const hyperfocusFrequency = 1 + (s.hyperfocusStacks || 0) * 0.04;
+        s.healSkillTimer = (s.healSkillTimer ?? ((5 + Math.random() * 4) / hyperfocusFrequency)) - actionDt;
         if (s.healSkillTimer <= 0) {
           I.startHealingSkillCheck(this, s, healingTarget);
-          s.healSkillTimer = 5 + Math.random() * 4;
+          s.healSkillTimer = (5 + Math.random() * 4) / hyperfocusFrequency;
         }
       } else if (!healingTarget) s.healSkillTimer = 0;
       if (s.hasImplant && s.removingImplant) {
