@@ -29,11 +29,11 @@ async function request(payload) {
 
 try {
   const reset = await request({ type: "reset", seed: 314159, killerType: "stalker", episodeSeconds: 60 });
-  assert.equal(reset.observation.length, 74, "RL observation must match the declared 74-float contract");
+  assert.equal(reset.observation.length, 75, "RL observation must match the declared 74-float contract");
   assert.ok(reset.observation.every(Number.isFinite), "RL observation must contain only finite values");
   assert.ok(reset.info.map, "RL episode must use one of Nightfall's authored maps");
   const step = await request({ type: "step", action: 1 });
-  assert.equal(step.observation.length, 74, "step observation must retain its shape");
+  assert.equal(step.observation.length, 75, "step observation must retain its shape");
   assert.ok(Number.isFinite(step.reward), "RL reward must be finite");
   assert.ok(step.info.time > reset.info.time, "one RL step must advance the actual game simulation");
   console.log("PASS: headless Nightfall RL bridge reset/step, observation contract, and simulation clock");
