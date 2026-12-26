@@ -324,7 +324,7 @@
       "id": "resilience",
       "icon": "📐",
       "name": "Resilience",
-      "desc": "While injured, increase healing, repairing, unhooking, vaulting, gate-opening, chest-searching, and totem interaction speeds by 9%. Nightfall currently supports its healing, repair, rescue, vault, and gate-opening effects; chest and totem interactions are not present.",
+      "desc": "While injured, increase healing, repairing, unhooking, vaulting, gate-opening, chest-searching, and totem interaction speeds by 9%.",
       "tag": "defense",
       "unlock": 3
     },
