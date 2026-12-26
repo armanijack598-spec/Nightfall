@@ -6,16 +6,21 @@ on:
       timesteps:
         description: "Fresh PPO training run across all four authored maps"
         required: true
-        default: "100000"
+        default: "50000"
         type: choice
         options:
           - "25000"
           - "50000"
           - "100000"
-          - "250000"
+      resume_run_id:
+        description: "Optional previous training run ID whose artifact should be resumed"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: nightfall-killer-ppo-training
@@ -42,14 +47,27 @@ jobs:
         run: npm install
       - name: Install PPO dependencies
         run: python -m pip install -r training/requirements.txt
-      - name: Train fresh four-map PPO policy
-        run: python training/train_killer.py --timesteps "${{ inputs.timesteps }}"
-      - name: Upload trained model and logs
+      - name: Restore a previous PPO training artifact
+        if: ${{ inputs.resume_run_id != '' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: nightfall-stalker-ppo
+          path: training/models
+          run-id: ${{ inputs.resume_run_id }}
+          github-token: ${{ github.token }}
+      - name: Train four-map PPO policy
+        run: |
+          RESUME_FLAG=""
+          if [ -f training/models/nightfall-stalker-ppo-checkpoint.zip ] || [ -f training/models/nightfall-stalker-ppo.zip ]; then RESUME_FLAG="--resume"; fi
+          python training/train_killer.py --timesteps "${{ inputs.timesteps }}" $RESUME_FLAG
+      - name: Upload trained model, resumable checkpoint, and logs
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: nightfall-stalker-ppo
           path: |
             training/models/nightfall-stalker-ppo.zip
+            training/models/nightfall-stalker-ppo-checkpoint.zip
             training/logs/**
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 30
