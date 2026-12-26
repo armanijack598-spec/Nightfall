@@ -552,7 +552,7 @@ const DBD_SURVIVOR_REFERENCE = {
   wiretap: { description: "After completing 50% worth of Generator repairs, install a Wiretap on a Generator. For 120 seconds, Survivors within 14 metres of that Generator see the Killer's Aura. The Killer can disable the Wiretap by damaging the Generator.", implemented: false },
   blood_pact: { description: "When you or the Obsession is injured, you see each other's Auras. Healing one another grants both of you 7% Haste while you remain within 16 metres. If you are the Obsession and are hooked, another Survivor becomes the Obsession.", implemented: false },
   kindred: { description: "While you are hooked, all Survivors see one another's Auras; they also see the Killer's Aura when the Killer is within 16 metres of you. While another Survivor is hooked, you see the other Survivors' Auras and the Killer's Aura within 16 metres of the hooked Survivor.", implemented: true, effects: { kindred: true } },
-  borrowed_time: { description: "Survivors you unhook retain their Endurance for an additional 10 seconds and their Haste for an additional 10 seconds.", implemented: false },
+  borrowed_time: { description: "Survivors you unhook retain their Endurance for an additional 10 seconds and their Haste for an additional 10 seconds.", implemented: true, effects: { unhookEnduranceTime: 10, unhookHaste: 1.1, unhookHasteTime: 10 } },
   wells_make_it: { description: "After unhooking a Survivor, your altruistic healing speed is increased by 100% for 90 seconds.", implemented: true, effects: { wellMakeIt: true } },
   hope: { description: "When the Exit Gates are powered, gain 9% Haste for the remainder of the Trial.", implemented: true, effects: { endgameRunSpeed: 1.09 } },
   wake_up: { description: "After all Generators are completed, reveal Exit Gate Switch Auras. Open Exit Gates 10% faster, plus 20% faster for each other living Survivor.", implemented: true, effects: { wakeUp: true, showGateAuras: true } },
@@ -598,9 +598,9 @@ const DBD_KILLER_REFERENCE = {
   hex_devour: { description: "A Hex that gains a token whenever a Survivor is unhooked at least 24 metres away. At 2 tokens, gain 5% Haste for 10 seconds after hooking a Survivor; at 3 tokens, all Survivors become Exposed; at 5 tokens, you can kill dying Survivors by your own hand. Effects end when the Hex Totem is cleansed or blessed.", implemented: false },
   corrupt: { description: "At the start of the Trial, the three Generators farthest from you are blocked for 120 seconds. The effect ends early when the first Survivor enters the Dying State.", implemented: true, effects: { corruptBlock: true } },
   save_best: { name: "Save the Best for Last", description: "Gain a token when a Basic Attack hits a Survivor other than the Obsession, up to 8. Each token reduces successful Basic Attack recovery by 5%. Hitting the Obsession removes 2 tokens.", implemented: false },
-  merciless_storm: { description: "When a Generator reaches 90% progress, Survivors repairing it face continuous Skill Checks. Missing one blocks that Generator for 20 seconds.", implemented: false },
+  merciless_storm: { description: "When a Generator reaches 90% progress, Survivors repairing it face continuous Skill Checks. Missing one blocks that Generator for 20 seconds.", implemented: true, effects: { mercilessStorm: true } },
   rancor: { description: "Whenever a Generator is completed, briefly reveal all Survivors' Auras and reveal your Aura to the Obsession. Once the Exit Gates are powered, the Obsession is permanently Exposed and can be killed by your own hand.", implemented: false },
-  gearhead: { description: "After a Survivor loses a Health State, Gearhead activates for 30 seconds. When a Survivor hits a Great Skill Check while repairing, that Generator's Aura is revealed to you.", implemented: false },
+  gearhead: { description: "After a Survivor loses a Health State, Gearhead activates for 30 seconds. When a Survivor hits a Great Skill Check while repairing, that Generator's Aura is revealed to you.", implemented: true, effects: { gearhead: true } },
   iron_grip: { description: "While carrying a Survivor, reduce the effectiveness of their wiggle struggle by 75% and increase the time they need to escape your grasp by 12%.", implemented: true, effects: { wiggleStrengthMult: 0.25, carryEscapeTimeMult: 1.12 } },
   no_way_out: { description: "Gain one token the first time you hook each Survivor. After the Exit Gates are powered, the first time a Survivor interacts with an Exit Gate switch, the Entity blocks both gates for 12 seconds plus 12 seconds per token, up to 60 seconds.", implemented: true, effects: { noWayOut: true } },
 };
@@ -729,6 +729,8 @@ export function emptyModifiers() {
     whispers: false,
     unnervingPresence: false,
     thanatophobia: false,
+    mercilessStorm: false,
+    gearhead: false,
     noWayOut: false,
     wiggleStrengthMult: 1,
     carryEscapeTimeMult: 1,
@@ -802,6 +804,8 @@ export function computeModifiers(perkIds, addonIds = []) {
     mods.whispers = mods.whispers || !!e.whispers;
     mods.unnervingPresence = mods.unnervingPresence || !!e.unnervingPresence;
     mods.thanatophobia = mods.thanatophobia || !!e.thanatophobia;
+    mods.mercilessStorm = mods.mercilessStorm || !!e.mercilessStorm;
+    mods.gearhead = mods.gearhead || !!e.gearhead;
     mods.noWayOut = mods.noWayOut || !!e.noWayOut;
     mods.fireUp = mods.fireUp || !!e.fireUp;
     mods.wiggleStrengthMult *= e.wiggleStrengthMult ?? 1;
