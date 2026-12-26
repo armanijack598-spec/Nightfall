@@ -62,7 +62,7 @@ export function startSkillCheck(game, s, gen) {
       bonusZoneWidth: (mods.bonusSkillZone > 1 || mods.bonusSkillProgress > 0) ? zoneWidth * 0.2 * (mods.bonusSkillZone || 1) : 0,
       bonusZoneStart: zoneWidth * 0.4,
       elapsed: 0,
-      duration: SURVIVOR_BASE.skillSweep / (mods.skillSweepSpeed || 1) / (game.killer?.mods?.skillSweepSpeed || 1),
+      duration: SURVIVOR_BASE.skillSweep / (mods.skillSweepSpeed || 1) / (game.killer?.mods?.skillSweepSpeed || 1) / (mods.hyperfocus ? 1 + (s.hyperfocusStacks || 0) * 0.04 : 1),
     };
     game.audio.skillCheckStart();
   } else {
@@ -73,7 +73,8 @@ export function startSkillCheck(game, s, gen) {
     const chance = Math.max(0.05, Math.min(0.98, baseChance * pressure + Math.max(0, mods.skillZone - 1) * 0.2));
     s.ai.pendingSkill = { genId: gen.id, at: game.time + 0.45, willSucceed: Math.random() < chance };
   }
-  s.skillTimer = SURVIVOR_BASE.skillIntervalMin + Math.random() * (SURVIVOR_BASE.skillIntervalMax - SURVIVOR_BASE.skillIntervalMin);
+  const interval = SURVIVOR_BASE.skillIntervalMin + Math.random() * (SURVIVOR_BASE.skillIntervalMax - SURVIVOR_BASE.skillIntervalMin);
+  s.skillTimer = interval / (mods.hyperfocus ? 1 + (s.hyperfocusStacks || 0) * 0.04 : 1);
 }
 
 export function resolveSkillCheck(game, s, success, bonus = false) {
@@ -83,11 +84,21 @@ export function resolveSkillCheck(game, s, success, bonus = false) {
   if (!gen || gen.repaired) return;
   if (success) {
     if (game.config?.perks?.includes("save_best") && game.killer?.perkStacks) game.killer.perkStacks.save_best = Math.min(8, game.killer.perkStacks.save_best + 1);
-    gen.progress = Math.min(100, gen.progress + SURVIVOR_BASE.skillBonus + (mods.skillBonus || 0) + (bonus ? (mods.bonusSkillProgress || 0) : 0));
+    let hyperfocusBonus = 0;
+    if (mods.hyperfocus) {
+      if (bonus) {
+        s.hyperfocusStacks = Math.min(6, (s.hyperfocusStacks || 0) + 1);
+        hyperfocusBonus = SURVIVOR_BASE.skillBonus * 0.3 * s.hyperfocusStacks;
+      } else s.hyperfocusStacks = 0;
+    }
+    const fastTrackBonus = bonus && mods.fastTrack ? Math.min(7, s.fastTrackTokens || 0) : 0;
+    if (fastTrackBonus) s.fastTrackTokens = 0;
+    gen.progress = Math.min(100, gen.progress + SURVIVOR_BASE.skillBonus + (mods.skillBonus || 0) + (bonus ? (mods.bonusSkillProgress || 0) : 0) + hyperfocusBonus + fastTrackBonus);
     game.audio.skillSuccess();
     game.pushMessage("Skill check — great!");
     game.spawnBurst(gen.x, gen.y, "#22c55e", 5);
   } else {
+    if (mods.hyperfocus) s.hyperfocusStacks = 0;
     const killerMods = game.killer?.mods || game.emptyMods;
     const penalty = SURVIVOR_BASE.skillFailPenalty * (killerMods.skillFailPenaltyMult || 1) * (mods.skillFailPenaltyMult || 1);
     gen.progress = Math.max(0, gen.progress - penalty);
