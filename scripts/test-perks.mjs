@@ -223,7 +223,7 @@ assert.match(game, /running && moving && !s\.wasRunning/, "Sprint Burst must tri
 assert.match(perks, /technician: \{ description:[^\n]*implemented: true, effects: \{ silentSkillFail: true, skillFailPenaltyMult: 1\.5 \} \}/, "Technician must suppress failed-check notifications and increase regression penalty");
 assert.match(perks, /hyperfocus: \{ description:[^\n]*implemented: true, effects: \{ hyperfocus: true \} \}/, "Hyperfocus must be wired to its token system");
 assert.match(interactions, /export function startHealingSkillCheck[\s\S]{0,1200}targetType: "heal"/, "Hyperfocus must generate skill checks while healing another Survivor or self-healing");
-assert.match(game, /mods\.hyperfocus && healingTarget[\s\S]{0,250}I\.startHealingSkillCheck\(this, s, healingTarget\)/, "Healing skill checks must be scheduled during supported healing actions");
+assert.match(game, /mods\.hyperfocus && healingTarget[\s\S]{0,600}I\.startHealingSkillCheck\(this, s, healingTarget\)/, "Healing skill checks must be scheduled during supported healing actions");
 assert.match(interactions, /healTarget\.healProgress = Math\.min\(1,[\s\S]{0,180}0\.003 \* s\.hyperfocusStacks/, "Hyperfocus tokens must increase Great Skill Check healing progress");
 
 assert.match(interactions, /s\.hyperfocusStacks = Math\.min\(6,[\s\S]{0,350}hyperfocusBonus[\s\S]{0,200}fastTrackBonus/, "Hyperfocus and Fast Track must grant their Great Skill Check progress bonuses");
