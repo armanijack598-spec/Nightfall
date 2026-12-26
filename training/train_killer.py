@@ -49,7 +49,7 @@ class MapRewardCallback(BaseCallback):
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--timesteps", type=int, default=100_000)
+    parser.add_argument("--timesteps", type=int, default=50_000)
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
     MODEL_DIR.mkdir(parents=True, exist_ok=True)
