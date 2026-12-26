@@ -188,7 +188,7 @@ assert.match(perks, /wake_up: \{ description:[^\n]*implemented: true, effects: \
 assert.match(game, /const wakeUpSpeed = mods\.wakeUp \? 1\.1 \+ 0\.2 \* Math\.max\(0, livingSurvivors - 1\)/, "Wake Up must gain 10% plus 20% per other living Survivor");
 assert.match(render, /mods\.showGateAuras && game\.powerOn/, "Wake Up must reveal gate switch auras after power-on");
 assert.match(perks, /nurses_calling: \{ name: "A Nurse's Calling"[^\n]*implemented: true, effects: \{ healingAuraRange: 32 \* 28 \} \}/, "A Nurse's Calling must reveal healing Survivors within 32 metres");
-assert.match(render, /mods\.healingAuraRange \|\| 0\) > d && \(s\.selfHealing \|\| s\.healProgress > 0\)/, "A Nurse's Calling must only reveal Survivors currently healing or being healed");
+assert.match(render, /mods\.healingAuraRange \|\| 0\) > d && \(s\.selfHealing \|\| s\.healingTargetId \|\| s\.healProgress > 0\)/, "A Nurse's Calling must only reveal Survivors currently healing or being healed");
 assert.match(perks, /borrowed_time: \{ description:[^\n]*implemented: true, effects: \{ unhookEnduranceTime: 10, unhookHaste: 1\.1, unhookHasteTime: 10 \} \}/, "Borrowed Time must be enabled in the final DBD reference table");
 assert.match(perks, /merciless_storm: \{ description:[^\n]*implemented: true, effects: \{ mercilessStorm: true \} \}/, "Merciless Storm must be marked implemented");
 assert.match(game, /gen\.progress >= 90 && !gen\.mercilessStormTriggered[\s\S]{0,220}gen\.mercilessStormActive = true/, "Merciless Storm must begin continuous checks at 90 percent");
@@ -212,6 +212,10 @@ assert.match(perks, /lithe: \{[\s\S]*?implemented: true, effects: \{ postVaultHa
 assert.match(game, /running && moving && !s\.wasRunning/, "Sprint Burst must trigger when running begins");
 assert.match(perks, /technician: \{ description:[^\n]*implemented: true, effects: \{ silentSkillFail: true, skillFailPenaltyMult: 1\.5 \} \}/, "Technician must suppress failed-check notifications and increase regression penalty");
 assert.match(perks, /hyperfocus: \{ description:[^\n]*implemented: true, effects: \{ hyperfocus: true \} \}/, "Hyperfocus must be wired to its token system");
+assert.match(interactions, /export function startHealingSkillCheck[\s\S]{0,500}targetType: "heal"/, "Hyperfocus must generate skill checks while healing another Survivor or self-healing");
+assert.match(game, /mods\.hyperfocus && healingTarget[\s\S]{0,250}I\.startHealingSkillCheck\(this, s, healingTarget\)/, "Healing skill checks must be scheduled during supported healing actions");
+assert.match(interactions, /healTarget\.healProgress = Math\.min\(1,[\s\S]{0,180}0\.003 \* s\.hyperfocusStacks/, "Hyperfocus tokens must increase Great Skill Check healing progress");
+
 assert.match(interactions, /s\.hyperfocusStacks = Math\.min\(6,[\s\S]{0,350}hyperfocusBonus[\s\S]{0,200}fastTrackBonus/, "Hyperfocus and Fast Track must grant their Great Skill Check progress bonuses");
 assert.match(interactions, /survivor\.fastTrackTokens = Math\.min\(7/, "Fast Track must gain up to seven tokens when another Survivor is hooked");
 assert.match(perks, /second_wind: \{ description:[^\n]*implemented: true, effects: \{ secondWind: true \} \}/, "Second Wind must be marked implemented");
