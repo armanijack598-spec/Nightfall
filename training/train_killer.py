@@ -15,14 +15,22 @@ MODEL_DIR = ROOT / "training" / "models"
 
 
 class MapRewardCallback(BaseCallback):
-    """Log cumulative episode reward and episode count separately for each map."""
+    """Log per-map results and periodically persist resumable PPO checkpoints."""
 
-    def __init__(self):
+    def __init__(self, checkpoint_path: Path, checkpoint_interval: int = 10_000):
         super().__init__(verbose=0)
+        self.checkpoint_path = checkpoint_path
+        self.checkpoint_interval = checkpoint_interval
+        self.last_checkpoint = 0
         self.reward_totals = {map_id: 0.0 for map_id in MAP_IDS}
         self.episode_counts = {map_id: 0 for map_id in self.reward_totals}
 
     def _on_step(self) -> bool:
+        if self.num_timesteps - self.last_checkpoint >= self.checkpoint_interval:
+            self.checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
+            self.model.save(str(self.checkpoint_path))
+            self.last_checkpoint = self.num_timesteps
+            print(f"Saved resumable PPO checkpoint at {self.num_timesteps} timesteps", flush=True)
         for info in self.locals.get("infos", []):
             episode = info.get("episode")
             map_id = info.get("mapId")
@@ -47,9 +55,11 @@ def main() -> None:
     MODEL_DIR.mkdir(parents=True, exist_ok=True)
     env = Monitor(NightfallKillerEnv(killer_type="stalker"))
     model_path = MODEL_DIR / "nightfall-stalker-ppo.zip"
+    checkpoint_path = MODEL_DIR / "nightfall-stalker-ppo-checkpoint.zip"
+    resume_path = checkpoint_path if checkpoint_path.exists() else model_path
 
-    if args.resume and model_path.exists():
-        model = PPO.load(str(model_path), env=env, device="cpu")
+    if args.resume and resume_path.exists():
+        model = PPO.load(str(resume_path), env=env, device="cpu")
         reset_steps = False
     else:
         model = PPO(
@@ -63,7 +73,7 @@ def main() -> None:
         reset_steps = True
 
     try:
-        map_callback = MapRewardCallback()
+        map_callback = MapRewardCallback(checkpoint_path)
         model.learn(
             total_timesteps=max(1, args.timesteps),
             reset_num_timesteps=reset_steps,
@@ -71,6 +81,7 @@ def main() -> None:
             callback=map_callback,
         )
         model.save(str(model_path))
+        model.save(str(checkpoint_path))
         print("Training episodes by map:")
         for map_id, count in map_callback.episode_counts.items():
             average = map_callback.reward_totals[map_id] / count if count else 0.0
