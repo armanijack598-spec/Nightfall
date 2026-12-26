@@ -584,25 +584,25 @@ const DBD_KILLER_REFERENCE = {
   deadlock: { description: "Whenever a Generator is completed, the most-progressed remaining Generator is blocked for 25 seconds.", implemented: true, effects: { deadlockDuration: 25 } },
   brutal_strength: { description: "Break Pallets and Breakable Walls, and damage Generators, 20% faster.", implemented: true, effects: { palletBreakSpeed: 1.2 } },
   enduring: { description: "Reduce the duration of Pallet stuns by 50%.", implemented: true, effects: { stunResist: 0.5 } },
-  whispers: { description: "Receive an audio and visual notification whenever a Survivor is within 32 metres. Whispers does not reveal Survivor Auras.", implemented: false },
-  relentless: { description: "Recover from missed Basic Attacks 40% faster and from successful Basic Attacks 10% faster.", implemented: false },
+  whispers: { description: "Receive an audio and visual notification whenever a Survivor is within 32 metres. Whispers does not reveal Survivor Auras.", implemented: true, effects: { whispers: true } },
+  relentless: { description: "Recover from missed Basic Attacks 40% faster and from successful Basic Attacks 10% faster.", implemented: true, effects: { attackRecoveryHit: 0.9, attackRecoveryMiss: 0.6 } },
   ruin: { description: "A Hex that causes all Generators not currently being repaired to regress automatically at 150% of the normal regression rate. Its effects end when its Hex Totem is cleansed or blessed.", implemented: false },
   hex_ruin: { description: "A Hex that causes all Generators not currently being repaired to regress automatically at 150% of the normal regression rate. Its effects end when its Hex Totem is cleansed or blessed.", implemented: false },
   hex_noed: { name: "Hex: No One Escapes Death", description: "When the Exit Gates are powered, if a Dull Totem remains, it becomes a Hex Totem. Survivors become Exposed and you gain 4% Haste. Survivors can locate the Hex Totem as its Aura gradually becomes visible.", implemented: false },
   overwhelming: { name: "Overwhelming Presence", description: "Survivors within your Terror Radius consume Item charges 150% faster.", implemented: false },
-  unnerving: { name: "Unnerving Presence", description: "While Survivors are within your Terror Radius, Skill Checks occur 10% more often and their success zones are reduced by 60%.", implemented: false },
-  thanatophobia: { description: "For each injured, dying, or hooked Survivor, all Survivors repair, heal, and sabotage 3% slower, up to 12%.", implemented: false },
+  unnerving: { name: "Unnerving Presence", description: "While Survivors are within your Terror Radius, Skill Checks occur 10% more often and their success zones are reduced by 60%.", implemented: true, effects: { unnervingPresence: true } },
+  thanatophobia: { description: "For each injured, dying, or hooked Survivor, all Survivors repair, heal, and sabotage 3% slower, up to 12%.", implemented: true, effects: { thanatophobia: true } },
   nurses_calling: { name: "A Nurse's Calling", description: "Reveal the Auras of Survivors who are healing or being healed within 32 metres.", implemented: false },
   play_food: { name: "See How They Run", description: "Losing the Obsession in a chase grants a token, up to 3. Each token grants 5% Haste. Performing a Basic or Special Attack consumes one token.", implemented: false },
-  fire_up: { description: "Gain one token whenever a Generator is completed, up to 5. Each token increases your Pallet and Breakable Wall breaking, Generator damaging, Survivor pickup/drop, and Window vaulting speeds by 8%.", implemented: false },
+  fire_up: { description: "Gain one token whenever a Generator is completed, up to 5. Each token increases your Pallet and Breakable Wall breaking, Generator damaging, Survivor pickup/drop, and Window vaulting speeds by 8%.", implemented: true, effects: { fireUp: true } },
   hex_devour: { description: "A Hex that gains a token whenever a Survivor is unhooked at least 24 metres away. At 2 tokens, gain 5% Haste for 10 seconds after hooking a Survivor; at 3 tokens, all Survivors become Exposed; at 5 tokens, you can kill dying Survivors by your own hand. Effects end when the Hex Totem is cleansed or blessed.", implemented: false },
-  corrupt: { description: "At the start of the Trial, the three Generators farthest from you are blocked for 120 seconds. The effect ends early when the first Survivor enters the Dying State.", implemented: false },
+  corrupt: { description: "At the start of the Trial, the three Generators farthest from you are blocked for 120 seconds. The effect ends early when the first Survivor enters the Dying State.", implemented: true, effects: { corruptBlock: true } },
   save_best: { name: "Save the Best for Last", description: "Gain a token when a Basic Attack hits a Survivor other than the Obsession, up to 8. Each token reduces successful Basic Attack recovery by 5%. Hitting the Obsession removes 2 tokens.", implemented: false },
   merciless_storm: { description: "When a Generator reaches 90% progress, Survivors repairing it face continuous Skill Checks. Missing one blocks that Generator for 20 seconds.", implemented: false },
   rancor: { description: "Whenever a Generator is completed, briefly reveal all Survivors' Auras and reveal your Aura to the Obsession. Once the Exit Gates are powered, the Obsession is permanently Exposed and can be killed by your own hand.", implemented: false },
   gearhead: { description: "After a Survivor loses a Health State, Gearhead activates for 30 seconds. When a Survivor hits a Great Skill Check while repairing, that Generator's Aura is revealed to you.", implemented: false },
-  iron_grip: { description: "While carrying a Survivor, reduce the effectiveness of their wiggle struggle by 75% and increase the time they need to escape your grasp by 12%.", implemented: false },
-  no_way_out: { description: "Gain one token the first time you hook each Survivor. After the Exit Gates are powered, the first time a Survivor interacts with an Exit Gate switch, the Entity blocks both gates for 12 seconds plus 12 seconds per token, up to 60 seconds.", implemented: false },
+  iron_grip: { description: "While carrying a Survivor, reduce the effectiveness of their wiggle struggle by 75% and increase the time they need to escape your grasp by 12%.", implemented: true, effects: { wiggleStrengthMult: 0.25, carryEscapeTimeMult: 1.12 } },
+  no_way_out: { description: "Gain one token the first time you hook each Survivor. After the Exit Gates are powered, the first time a Survivor interacts with an Exit Gate switch, the Entity blocks both gates for 12 seconds plus 12 seconds per token, up to 60 seconds.", implemented: true, effects: { noWayOut: true } },
 };
 
 for (const [id, reference] of Object.entries(DBD_KILLER_REFERENCE)) {
@@ -677,6 +677,8 @@ export function emptyModifiers() {
     palletBreakSpeed: 1,
     stunResist: 0,
     attackCooldown: 1,
+    attackRecoveryHit: 1,
+    attackRecoveryMiss: 1,
     clueRange: 1,
     auraRange: 0,
     passiveRegression: 0,
@@ -723,6 +725,13 @@ export function emptyModifiers() {
     oneHitDown: false,
     gateSlow: 1,
     corruptBlock: false,
+    fireUp: false,
+    whispers: false,
+    unnervingPresence: false,
+    thanatophobia: false,
+    noWayOut: false,
+    wiggleStrengthMult: 1,
+    carryEscapeTimeMult: 1,
     deadlockDuration: 0,
     trackHealing: false,
     skillFailSpeedBoost: 1,
@@ -779,6 +788,15 @@ export function computeModifiers(perkIds, addonIds = []) {
     mods.palletBreakSpeed *= e.palletBreakSpeed ?? 1;
     mods.stunResist = Math.min(0.8, mods.stunResist + (e.stunResist ?? 0));
     mods.attackCooldown *= e.attackCooldown ?? 1;
+    mods.attackRecoveryHit *= e.attackRecoveryHit ?? 1;
+    mods.attackRecoveryMiss *= e.attackRecoveryMiss ?? 1;
+    mods.whispers = mods.whispers || !!e.whispers;
+    mods.unnervingPresence = mods.unnervingPresence || !!e.unnervingPresence;
+    mods.thanatophobia = mods.thanatophobia || !!e.thanatophobia;
+    mods.noWayOut = mods.noWayOut || !!e.noWayOut;
+    mods.fireUp = mods.fireUp || !!e.fireUp;
+    mods.wiggleStrengthMult *= e.wiggleStrengthMult ?? 1;
+    mods.carryEscapeTimeMult *= e.carryEscapeTimeMult ?? 1;
     mods.chaseSpeed *= e.chaseSpeed ?? 1;
     mods.clueRange *= (e.clueRange ?? 1) * (e.clueRangeMult ?? 1);
     mods.auraRange = Math.max(mods.auraRange, e.auraRange ?? 0);
