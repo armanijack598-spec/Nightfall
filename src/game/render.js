@@ -379,8 +379,35 @@ export class Renderer {
     if (game.mode === "survivor" && ps && ps.status !== "escaped" && ps.status !== "sacrificed") {
       const mods = game.playerMods || {};
       if (mods.showPalletAuras) {
-        for (const p of game.pallets || []) if (p.state !== "broken") add(p, "PALLET", "#7dd3fc", ps);
-        for (const win of game.windows || []) add(win, "WINDOW", "#7dd3fc", ps);
+        for (const p of game.pallets || []) {
+          const range = mods.palletAuraRange || 0;
+          if (p.state !== "broken" && (!range || dist(ps.x, ps.y, p.x, p.y) <= range)) add(p, "PALLET", "#7dd3fc", ps);
+        }
+      }
+      if (mods.showWindowAuras || mods.showPalletAuras) {
+        for (const win of game.windows || []) {
+          const range = mods.windowAuraRange || 0;
+          if (!range || dist(ps.x, ps.y, win.x, win.y) <= range) add(win, "WINDOW", "#7dd3fc", ps);
+        }
+      }
+      if (mods.showGateAuras && game.powerOn) {
+        for (const gate of game.gates || []) add(gate, "EXIT GATE", "#fbbf24", ps, 2);
+      }
+      if (mods.injuredSurvivorAuraRange > 0) {
+        for (const teammate of game.survivors || []) {
+          if (teammate.id === ps.id || !["injured", "downed"].includes(teammate.status)) continue;
+          if (dist(ps.x, ps.y, teammate.x, teammate.y) <= mods.injuredSurvivorAuraRange) add(teammate, "SURVIVOR", "#fda4af", ps, 2);
+        }
+      }
+      if (mods.kindred) {
+        const hooked = game.survivors?.find((survivor) => survivor.status === "hooked");
+        if (ps.status === "hooked" || hooked) {
+          for (const teammate of game.survivors || []) {
+            if (teammate.id !== ps.id && !["escaped", "sacrificed"].includes(teammate.status)) add(teammate, "SURVIVOR", "#fda4af", ps, 2);
+          }
+          const anchor = ps.status === "hooked" ? ps : hooked;
+          if (anchor && dist(game.killer.x, game.killer.y, anchor.x, anchor.y) <= 16 * 28) add(game.killer, "KILLER", "#7dd3fc", ps, 3);
+        }
       }
       if (mods.showHookAuras) {
         for (const hook of game.hooks || []) add(hook, "HOOK", game.killerType === "infector" ? "#a3e635" : "#fca5a5", ps);
@@ -405,7 +432,8 @@ export class Renderer {
         if (s.status === "escaped" || s.status === "sacrificed" || s.inLockerId) continue;
         const d = dist(killer.x, killer.y, s.x, s.y);
         const auraRange = (mods.auraRange || 0) > d || (s.hasImplant && (mods.implantAuraRangeBonus || 0) > d);
-        if (auraRange) add(s, s.status === "hooked" ? "HOOKED" : "SURVIVOR", "#fda4af", killer, 3);
+        const healingAura = (mods.healingAuraRange || 0) > d && (s.selfHealing || s.healProgress > 0);
+        if (auraRange || healingAura) add(s, healingAura ? "HEALING" : (s.status === "hooked" ? "HOOKED" : "SURVIVOR"), healingAura ? "#86efac" : "#fda4af", killer, 3);
       }
     }
 
@@ -514,9 +542,11 @@ export class Renderer {
   }
 
   _drawWindowAuras(ctx, game, inView) {
-    if (game.mode !== "survivor" || !game.playerMods?.showPalletAuras) return;
+    const mods = game.playerMods || {};
+    const ps = game.playerSurvivor;
+    if (game.mode !== "survivor" || !(mods.showWindowAuras || mods.showPalletAuras)) return;
     for (const w of game.windows) {
-      if (!inView(w.x, w.y, 24)) continue;
+      if (!inView(w.x, w.y, 24) || (mods.windowAuraRange > 0 && ps && dist(ps.x, ps.y, w.x, w.y) > mods.windowAuraRange)) continue;
       ctx.save();
       const pulse = 0.72 + Math.sin(game.time * 5 + w.x) * 0.18;
       ctx.shadowColor = "#38bdf8";
@@ -820,7 +850,8 @@ export class Renderer {
       const x = p.x;
       const y = p.y;
       ctx.save();
-      if (game.mode === "survivor" && game.playerMods?.showPalletAuras && p.state !== "broken") {
+      if (game.mode === "survivor" && game.playerMods?.showPalletAuras && p.state !== "broken" &&
+          (!game.playerMods?.palletAuraRange || !game.playerSurvivor || dist(game.playerSurvivor.x, game.playerSurvivor.y, p.x, p.y) <= game.playerMods.palletAuraRange)) {
         const pulse = 0.7 + Math.sin(game.time * 5 + x) * 0.2;
         ctx.shadowColor = "#38bdf8";
         ctx.shadowBlur = 18;
