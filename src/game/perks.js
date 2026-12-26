@@ -532,6 +532,89 @@ function normalizeEffectBullets(item) {
 [...SURVIVOR_PERKS, ...KILLER_PERKS, ...ADDON_CATALOGUE, ...KILLER_ADDONS].forEach(normalizeEffectBullets);
 export const ALL_PERKS = [...SURVIVOR_PERKS, ...KILLER_PERKS];
 
+// Dead by Daylight reference effects, using Tier III values where applicable.
+// Perks are only marked implemented when Nightfall currently reproduces the core effect.
+// Unsupported DBD effects remain visible with accurate descriptions rather than a misleading substitute.
+const DBD_SURVIVOR_REFERENCE = {
+  adrenaline_rush: { name: "Adrenaline", description: "When the Exit Gates are powered, heal one Health State and gain 50% Haste for 4 seconds. This can activate while Exhausted; it then causes Exhausted for 40 seconds.", implemented: false },
+  sprint_burst: { description: "When you start running, gain 50% Haste for up to 2 seconds. Then become Exhausted for 40 seconds. Sprint Burst cannot be used while Exhausted.", implemented: false },
+  lithe: { description: "After performing a rushed vault, gain 50% Haste for 3 seconds. Then become Exhausted for 40 seconds. Lithe cannot be used while Exhausted.", implemented: false },
+  dead_hard: { description: "After being unhooked, while injured and running, activate the ability to gain Endurance for 0.5 seconds. Then become Exhausted for 40 seconds.", implemented: false },
+  balanced_landing: { description: "After falling from a height, suppress the related landing noises, reduce landing stagger by 75%, and gain 50% Haste for 3 seconds. Then become Exhausted for 40 seconds.", implemented: false },
+  hyperfocus: { description: "Great Skill Checks while repairing or healing grant up to 6 tokens. Each token increases Skill Check frequency and needle speed by 4%, and increases Great Skill Check bonus progress by 30% of its base value. Tokens are lost after a Good or failed check, or when the action ends.", implemented: false },
+  technician: { description: "A failed Generator Skill Check creates no Loud Noise Notification, but causes 50% more Generator regression.", implemented: false },
+  second_wind: { description: "After you finish healing another Survivor, Second Wind activates. After you are unhooked, you become Broken; after 20 seconds, you automatically heal one Health State. The effect is cancelled if you are put into the Dying State first.", implemented: false },
+  windows_opp: { description: "Reveal the Auras of Windows within 24 metres. Vault Windows 10% faster. After vaulting a Window, the perk has a 30-second cooldown.", implemented: false },
+  empathy: { description: "Reveal the Auras of injured and dying Survivors within 128 metres.", implemented: false },
+  spine_chill: { description: "When the Killer looks at you from within 40 metres, receive a warning, become unable to scream for 12 seconds, and vault 10% faster for 12 seconds. Then the perk has a 30-second cooldown.", implemented: false },
+  shadowborn: { description: "Increases your Field of View by 15 degrees.", implemented: false },
+  saboteur: { description: "While the Killer is carrying a Survivor, reveal Hook Auras within 56 metres of the carried Survivor. You can sabotage Hooks without a Toolbox; sabotage speed is increased by 50%, with a 90-second cooldown.", implemented: false },
+  wiretap: { description: "After completing 50% worth of Generator repairs, install a Wiretap on a Generator. For 120 seconds, Survivors within 14 metres of that Generator see the Killer's Aura. The Killer can disable the Wiretap by damaging the Generator.", implemented: false },
+  blood_pact: { description: "When you or the Obsession is injured, you see each other's Auras. Healing one another grants both of you 7% Haste while you remain within 16 metres. If you are the Obsession and are hooked, another Survivor becomes the Obsession.", implemented: false },
+  kindred: { description: "While you are hooked, all Survivors see one another's Auras; they also see the Killer's Aura when the Killer is within 16 metres of you. While another Survivor is hooked, you see the other Survivors' Auras and the Killer's Aura within 16 metres of the hooked Survivor.", implemented: false },
+  borrowed_time: { description: "Survivors you unhook retain their Endurance for an additional 10 seconds and their Haste for an additional 10 seconds.", implemented: false },
+  wells_make_it: { description: "After unhooking a Survivor, your altruistic healing speed is increased by 100% for 90 seconds.", implemented: true, effects: { wellMakeIt: true } },
+  hope: { description: "When the Exit Gates are powered, gain 9% Haste for the remainder of the Trial.", implemented: true, effects: { endgameRunSpeed: 1.09 } },
+  wake_up: { description: "After all Generators are completed, reveal Exit Gate Switch Auras. Open Exit Gates 10% faster, plus 20% faster for each other living Survivor.", implemented: false },
+  low_profile: { description: "When you are the last Survivor remaining, suppress your Scratch Marks, Pools of Blood, and Grunts of Pain for 90 seconds.", implemented: false },
+  overcome: { description: "When you lose a Health State from full health, extend the resulting sprint burst by 2 seconds. Then become Exhausted for 40 seconds.", implemented: false },
+  fixated: { description: "Increase your Walking speed by 20% and gain the ability to see your own Scratch Marks.", implemented: false },
+  streetwise: { description: "Reduce Item consumption by 25% for yourself and Survivors within 8 metres.", implemented: false },
+  unbreakable: { description: "Recover from the Dying State 35% faster. Once per Trial, you can fully recover from the Dying State without help.", implemented: true, effects: { selfRecoverSpeed: 1.35, unbreakable: true } },
+  resilience: { description: "While injured, increase healing, repairing, unhooking, vaulting, gate-opening, chest-searching, and totem interaction speeds by 9%.", implemented: false },
+  deliverance: { description: "After safely unhooking another Survivor, gain one guaranteed successful Self-Unhook during your first Hook Stage. You then suffer Broken for 120 seconds.", implemented: false },
+  botany_knowledge: { description: "Increase healing speed when healing another Survivor by 50%, but reduce Med-Kit efficiency by 20%.", implemented: false },
+  clairvoyance: { description: "After cleansing or blessing a Totem, hold the ability button with empty hands to reveal the Auras of Generators, Exit Gates, the Hatch, and Chests within 64 metres.", implemented: false },
+  made_for_this: { description: "While injured, gain 3% Haste while running. After completing a healing action on another Survivor, gain Endurance for 10 seconds.", implemented: false },
+  no_mither: { description: "Start the Trial injured. Pools of Blood are suppressed, Grunts of Pain are reduced by 75%, and you can recover from the Dying State without help. You remain injured for the entire Trial.", implemented: false },
+  buckle_up: { description: "While healing a dying Survivor, reveal the Killer's Aura to both of you. After completing the heal—or recovering by yourself—the other Survivor gains 50% Haste and leaves no Scratch Marks for 5 seconds.", implemented: false },
+  fast_track: { description: "Whenever another Survivor is hooked, gain a token, up to 7. After hitting a Great Skill Check while repairing, consume all tokens to gain 1% bonus Generator progress per token.", implemented: false },
+};
+
+for (const [id, reference] of Object.entries(DBD_SURVIVOR_REFERENCE)) {
+  const perk = ALL_PERKS.find((item) => item.id === id);
+  if (!perk) continue;
+  if (reference.name) perk.name = reference.name;
+  perk.description = reference.description;
+  perk.effects = reference.effects || {};
+  perk.implemented = reference.implemented;
+}
+
+const DBD_KILLER_REFERENCE = {
+  deadlock: { description: "Whenever a Generator is completed, the most-progressed remaining Generator is blocked for 25 seconds.", implemented: true, effects: { deadlockDuration: 25 } },
+  brutal_strength: { description: "Break Pallets and Breakable Walls, and damage Generators, 20% faster.", implemented: true, effects: { palletBreakSpeed: 1.2 } },
+  enduring: { description: "Reduce the duration of Pallet stuns by 50%.", implemented: true, effects: { stunResist: 0.5 } },
+  whispers: { description: "Receive an audio and visual notification whenever a Survivor is within 32 metres. Whispers does not reveal Survivor Auras.", implemented: false },
+  relentless: { description: "Recover from missed Basic Attacks 40% faster and from successful Basic Attacks 10% faster.", implemented: false },
+  ruin: { description: "A Hex that causes all Generators not currently being repaired to regress automatically at 150% of the normal regression rate. Its effects end when its Hex Totem is cleansed or blessed.", implemented: false },
+  hex_ruin: { description: "A Hex that causes all Generators not currently being repaired to regress automatically at 150% of the normal regression rate. Its effects end when its Hex Totem is cleansed or blessed.", implemented: false },
+  hex_noed: { name: "Hex: No One Escapes Death", description: "When the Exit Gates are powered, if a Dull Totem remains, it becomes a Hex Totem. Survivors become Exposed and you gain 4% Haste. Survivors can locate the Hex Totem as its Aura gradually becomes visible.", implemented: false },
+  overwhelming: { name: "Overwhelming Presence", description: "Survivors within your Terror Radius consume Item charges 150% faster.", implemented: false },
+  unnerving: { name: "Unnerving Presence", description: "While Survivors are within your Terror Radius, Skill Checks occur 10% more often and their success zones are reduced by 60%.", implemented: false },
+  thanatophobia: { description: "For each injured, dying, or hooked Survivor, all Survivors repair, heal, and sabotage 3% slower, up to 12%.", implemented: false },
+  nurses_calling: { name: "A Nurse's Calling", description: "Reveal the Auras of Survivors who are healing or being healed within 32 metres.", implemented: false },
+  play_food: { name: "See How They Run", description: "Losing the Obsession in a chase grants a token, up to 3. Each token grants 5% Haste. Performing a Basic or Special Attack consumes one token.", implemented: false },
+  fire_up: { description: "Gain one token whenever a Generator is completed, up to 5. Each token increases your Pallet and Breakable Wall breaking, Generator damaging, Survivor pickup/drop, and Window vaulting speeds by 8%.", implemented: false },
+  hex_devour: { description: "A Hex that gains a token whenever a Survivor is unhooked at least 24 metres away. At 2 tokens, gain 5% Haste for 10 seconds after hooking a Survivor; at 3 tokens, all Survivors become Exposed; at 5 tokens, you can kill dying Survivors by your own hand. Effects end when the Hex Totem is cleansed or blessed.", implemented: false },
+  corrupt: { description: "At the start of the Trial, the three Generators farthest from you are blocked for 120 seconds. The effect ends early when the first Survivor enters the Dying State.", implemented: false },
+  save_best: { name: "Save the Best for Last", description: "Gain a token when a Basic Attack hits a Survivor other than the Obsession, up to 8. Each token reduces successful Basic Attack recovery by 5%. Hitting the Obsession removes 2 tokens.", implemented: false },
+  merciless_storm: { description: "When a Generator reaches 90% progress, Survivors repairing it face continuous Skill Checks. Missing one blocks that Generator for 20 seconds.", implemented: false },
+  rancor: { description: "Whenever a Generator is completed, briefly reveal all Survivors' Auras and reveal your Aura to the Obsession. Once the Exit Gates are powered, the Obsession is permanently Exposed and can be killed by your own hand.", implemented: false },
+  gearhead: { description: "After a Survivor loses a Health State, Gearhead activates for 30 seconds. When a Survivor hits a Great Skill Check while repairing, that Generator's Aura is revealed to you.", implemented: false },
+  iron_grip: { description: "While carrying a Survivor, reduce the effectiveness of their wiggle struggle by 75% and increase the time they need to escape your grasp by 12%.", implemented: false },
+  no_way_out: { description: "Gain one token the first time you hook each Survivor. After the Exit Gates are powered, the first time a Survivor interacts with an Exit Gate switch, the Entity blocks both gates for 12 seconds plus 12 seconds per token, up to 60 seconds.", implemented: false },
+};
+
+for (const [id, reference] of Object.entries(DBD_KILLER_REFERENCE)) {
+  const perk = ALL_PERKS.find((item) => item.id === id);
+  if (!perk) continue;
+  if (reference.name) perk.name = reference.name;
+  perk.description = reference.description;
+  perk.effects = reference.effects || {};
+  perk.implemented = reference.implemented;
+}
+
+
 const SURVIVOR_ADDON_EFFECT_FLAGS = {
   scraps_wire: { bonusSkillZone: 1.5 }, clean_cloth: { selfHealSpeed: 1.15 },
   rusted_key: { firstGenBonus: 25 }, map_fragment: { showPalletAuras: true, showHookAuras: true, nearestGeneratorAura: true },
