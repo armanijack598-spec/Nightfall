@@ -458,6 +458,7 @@ export function rescueSurvivor(game, s, target) {
     target.y = hook.y + 14;
   }
   target.status = "injured";
+  target.unhookedAt = game.time;
   target.bleedoutStarted = false;
   target.bleedoutTimer = 90;
   if (target.hasImplant) {
