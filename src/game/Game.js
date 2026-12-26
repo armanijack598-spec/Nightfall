@@ -1165,9 +1165,10 @@ export class Game {
     }
     if (s.status === "carried") {
       if (interactHeld) {
-        s.wiggle = Math.min(1, (s.wiggle || 0) + dt * 0.62);
+        const wiggleThreshold = this.killer.mods?.carryEscapeTimeMult || 1;
+        s.wiggle = Math.min(wiggleThreshold, (s.wiggle || 0) + dt * 0.62 * (this.killer.mods?.wiggleStrengthMult || 1));
         this.audio.hookStruggle();
-        if (s.wiggle >= 1) I.dropCarried(this, this.killer, "wiggle");
+        if (s.wiggle >= wiggleThreshold) I.dropCarried(this, this.killer, "wiggle");
       } else {
         s.wiggle = Math.max(0, (s.wiggle || 0) - dt * 0.08);
       }
@@ -1825,6 +1826,8 @@ export class Game {
     }
 
     // generator progress
+    const afflictedCount = this.survivors.filter((survivor) => ["injured", "downed", "hooked"].includes(survivor.status)).length;
+    const thanatophobiaRepairFactor = this.killer.mods?.thanatophobia ? Math.max(0.88, 1 - 0.03 * afflictedCount) : 1;
     for (const gen of this.generators) {
       if (gen.repaired) continue;
       const n = gen.repairingIds.length;
@@ -1837,7 +1840,7 @@ export class Game {
           const perkIds = sv?.isPlayer ? (this.config.perks || []) : (sv?.perkIds || []);
           const resilienceFactor = mods.resilience && sv?.status === "injured" ? 1.09 : 1;
           const implantAction = sv?.hasImplant ? ((this.killerDef.implant?.actionSpeedMult || 0.5) * (this.killer.mods?.implantActionMult || 1)) : 1;
-          rate += SURVIVOR_BASE.repairRate * mult * mods.repairSpeed * resilienceFactor * (mods.allActionSpeed || 1) * implantAction * this.recorderScale(sv, "pace") * (this.isRecorderActor(sv) ? this.recorderScale(sv, "generator") : 1);
+          rate += SURVIVOR_BASE.repairRate * mult * mods.repairSpeed * resilienceFactor * thanatophobiaRepairFactor * (mods.allActionSpeed || 1) * implantAction * this.recorderScale(sv, "pace") * (this.isRecorderActor(sv) ? this.recorderScale(sv, "generator") : 1);
         }
         if (this.cheats.fastGens && this.mode === "survivor") rate *= 4;
         gen.progress = Math.min(100, gen.progress + rate * dt);
