@@ -2327,6 +2327,7 @@ export class Game {
          selfUnhookAnimation: s.selfUnhookAnimation || 0,
         isPlayer: s.isPlayer,
         color: s.color,
+        stats: { ...s.stats },
       })),
       killerStats: { ...this.killer.stats },
       killerPerks: (this.mode === "killer" ? (this.config.perks || []) : (this.killer.perkIds || [])).map((id) => { const p = ALL_PERKS.find((item) => item.id === id); return p ? { id: p.id, name: p.name, icon: p.icon || "✦", description: p.description } : null; }).filter(Boolean),
