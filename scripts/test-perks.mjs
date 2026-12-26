@@ -39,8 +39,10 @@ const killerBlock = perks.match(/const supportedKillerEffects = \{([\s\S]*?)\n\}
 auditEffectMap("Survivor", survivorBlock, ["deadHard"]);
 auditEffectMap("Killer", killerBlock);
 
-assert.match(game, /includes\("dead_hard"\)[\s\S]{0,240}hitProtectionUntil = this\.time \+ 0\.5/, "Dead Hard must grant its timed hit protection");
-assert.match(game, /deadHardReadyAt = this\.time \+ 30/, "Dead Hard must enforce its cooldown");
+assert.match(perks, /dead_hard: \{ description:[^\n]*implemented: true, effects: \{ deadHard: true \} \}/, "Dead Hard must be marked implemented with its actual perk modifier");
+assert.match(game, /survivorMods\.deadHard[\s\S]{0,350}enduranceAvailable = true[\s\S]{0,160}applyStatusEffect\(s, "exhausted", 40\)/, "Dead Hard must require an injured recently-unhooked runner and grant Endurance plus Exhausted");
+assert.match(game, /deadHardReadyAt = this\.time \+ 40/, "Dead Hard must enforce its 40-second Exhausted window");
+assert.match(interactions, /target\.unhookedAt = game\.time/, "Unhook timing must be recorded for Dead Hard");
 assert.match(game, /this\.playerSurvivor\.metaBuildType = "loop"/, "Recorded simulation player must use loop-focused chase AI");
 assert.match(game, /config\.perks\.includes\("dead_hard"\)/, "Simulation loadout must include Dead Hard");
 assert.match(interactions, /game\.config\?\.simulationAI && s\.isPlayer \? 0\.94/, "Recorded simulation player must hit skill checks reliably");
@@ -162,6 +164,21 @@ assert.match(await read("../src/game/ai/yukaTactics.js"), /new FuzzyModule/, "AI
 assert.match(perks, /sprint_burst: \{[\s\S]*?implemented: true, effects: \{ chaseHaste: 1\.5, chaseHasteTime: 2, chaseCooldown: 40 \} \}/, "Sprint Burst must use its 50% two-second Haste and 40-second Exhausted cooldown");
 assert.match(perks, /lithe: \{[\s\S]*?implemented: true, effects: \{ postVaultHaste: 1\.5, postVaultHasteTime: 3, postVaultCooldown: 40, exhaustOnVault: true \} \}/, "Lithe must use its 50% three-second post-vault Haste and Exhausted cooldown");
 assert.match(game, /running && moving && !s\.wasRunning/, "Sprint Burst must trigger when running begins");
+assert.match(perks, /technician: \{ description:[^\n]*implemented: true, effects: \{ silentSkillFail: true, skillFailPenaltyMult: 1\.5 \} \}/, "Technician must suppress failed-check notifications and increase regression penalty");
+assert.match(perks, /hyperfocus: \{ description:[^\n]*implemented: true, effects: \{ hyperfocus: true \} \}/, "Hyperfocus must be wired to its token system");
+assert.match(interactions, /s\.hyperfocusStacks = Math\.min\(6,[\s\S]{0,350}hyperfocusBonus[\s\S]{0,200}fastTrackBonus/, "Hyperfocus and Fast Track must grant their Great Skill Check progress bonuses");
+assert.match(interactions, /survivor\.fastTrackTokens = Math\.min\(7/, "Fast Track must gain up to seven tokens when another Survivor is hooked");
+assert.match(perks, /second_wind: \{ description:[^\n]*implemented: true, effects: \{ secondWind: true \} \}/, "Second Wind must be marked implemented");
+assert.match(interactions, /target\.secondWindReadyAt = game\.time \+ 20[\s\S]{0,100}applyStatusEffect\?\.\(target, "broken", 20\)/, "Second Wind must apply Broken and start its twenty-second timer on unhook");
+assert.match(game, /if \(mods\.secondWind\) s\.secondWindArmed = true/, "Second Wind must arm after completing an altruistic heal");
+assert.match(perks, /deliverance: \{ description:[^\n]*implemented: true, effects: \{ deliverance: true \} \}/, "Deliverance must be marked implemented");
+assert.match(interactions, /s\.deliverancePendingUntil = game\.time \+ 10[\s\S]{0,100}target\.deliveranceRescuerId = s\.id/, "Deliverance must require the rescued Survivor to remain safe for ten seconds");
+assert.match(game, /entity\.deliverancePendingUntil > 0[\s\S]{0,160}entity\.deliveranceReady = true/, "Deliverance must become available after a safe unhook");
+assert.match(perks, /made_for_this: \{ description:[^\n]*implemented: true, effects: \{ injuredHaste: 1\.03, enduranceOnAltruisticHeal: true \} \}/, "Made for This must grant injured Haste and post-heal Endurance");
+assert.match(game, /mods\.enduranceOnAltruisticHeal[\s\S]{0,120}enduranceAvailable = true/, "Made for This Endurance must activate after an altruistic heal");
+assert.match(perks, /overcome: \{ description:[^\n]*implemented: true, effects: \{ overcome: true \} \}/, "Overcome must be marked implemented");
+assert.match(interactions, /const overcomeReady = mods\.overcome[\s\S]{0,240}applyStatusEffect\?\.\(s, "exhausted", 40\)/, "Overcome must extend the injury sprint and apply Exhausted");
+assert.match(perks, /resilience: \{ description:[^\n]*implemented: true, effects: \{ resilience: true \} \}/, "Resilience must use the existing injured-action speed multiplier");
 assert.match(game, /applyStatusEffect\(s, "exhausted", 40\)/, "Sprint Burst must apply Exhausted after activation");
 assert.match(interactions, /!game\.hasStatusEffect\?\.\(entity, "exhausted"\)[\s\S]{0,350}if \(mods\.exhaustOnVault\) game\.applyStatusEffect\?\.\(entity, "exhausted", 40\)/, "Lithe must respect and apply Exhausted after a successful vault");
 assert.match(interactions, /!mods\.exhaustOnVault \|\| v\.type === "window"/, "Lithe must only trigger after a Window vault");
