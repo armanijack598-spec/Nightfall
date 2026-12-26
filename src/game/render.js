@@ -435,6 +435,11 @@ export class Renderer {
         const healingAura = (mods.healingAuraRange || 0) > d && (s.selfHealing || s.healProgress > 0);
         if (auraRange || healingAura) add(s, healingAura ? "HEALING" : (s.status === "hooked" ? "HOOKED" : "SURVIVOR"), healingAura ? "#86efac" : "#fda4af", killer, 3);
       }
+      if (mods.gearhead && game.time < (killer.gearheadActiveUntil || 0)) {
+        for (const gen of game.generators || []) {
+          if (game.time < (gen.gearheadRevealedUntil || 0)) add(gen, "GEARHEAD GEN", "#7dd3fc", killer, 2);
+        }
+      }
     }
 
     if (!candidates.length) return;
