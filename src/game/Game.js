@@ -2315,7 +2315,7 @@ export class Game {
       time: this.time,
       mapId: this.layout.mapId || null,
       mapName: this.layout.mapName || "Unknown Map",
-      mapTheme: this.layout.mapTheme || null,
+      mapTheme: this.layout.theme || this.layout.mapTheme || null,
       gensDone: this.gensDone,
       kills: this.survivors.filter((s) => s.status === "sacrificed").length,
       escapes: this.survivors.filter((s) => s.status === "escaped").length,
