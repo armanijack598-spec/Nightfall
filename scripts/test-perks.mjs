@@ -240,7 +240,8 @@ assert.match(perks, /relentless: \{ description:[^\n]*implemented: true, effects
 assert.match(perks, /unnerving: \{ description:[^\n]*implemented: true, effects: \{ unnervingPresence: true \} \}/, "Unnerving Presence must be implemented");
 assert.match(interactions, /unnervingActive[\s\S]{0,250}0\.4[\s\S]{0,300}1\.1/, "Unnerving Presence must reduce Skill Check zones by 60% and increase frequency by 10% within range");
 assert.match(perks, /thanatophobia: \{ description:[^\n]*implemented: true, effects: \{ thanatophobia: true \} \}/, "Thanatophobia must be implemented");
-assert.match(game, /thanatophobiaRepairFactor[\s\S]{0,350}thanatophobiaFactor/, "Thanatophobia must slow repair and healing based on injured, downed and hooked Survivors");
+assert.match(game, /thanatophobiaRepairFactor/, "Thanatophobia must slow Generator repair");
+assert.match(game, /resilienceMultiplier \* thanatophobiaFactor/, "Thanatophobia must slow healing based on injured, downed and hooked Survivors");
 assert.match(perks, /fire_up: \{ description:[^\n]*implemented: true, effects: \{ fireUp: true \} \}/, "Fire Up must be implemented");
 assert.match(game, /fireUpStacks = Math\.min\(5/, "Fire Up must gain up to five tokens");
 assert.match(game, /const fireUpMultiplier = mods\.fireUp[\s\S]{0,250}duration = 1\.1 \/ fireUpMultiplier/, "Fire Up must accelerate Killer actions");
