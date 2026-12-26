@@ -736,7 +736,7 @@ export class Game {
       const p = this.pallets.find((pl) => pl.id === data.palletId);
       if (!p || p.state !== "down") return;
       duration = this.killerDef.palletBreakTime / ((mods.palletBreakSpeed || 1) * fireUpMultiplier);
-    } else if (type === "kick_gen") duration = 1.1 / fireUpMultiplier;
+    } else if (type === "kick_gen") duration = 1.1 / ((mods.palletBreakSpeed || 1) * fireUpMultiplier);
     else if (type === "close_hatch") duration = 0.85;
     else if (type === "place_trap") {
       if (k.trapsLeft <= 0) return;
