@@ -1639,6 +1639,16 @@ export class Game {
       const afflictedCount = this.survivors.filter((survivor) => ["injured", "downed", "hooked"].includes(survivor.status)).length;
       const thanatophobiaFactor = this.killer.mods?.thanatophobia ? Math.max(0.88, 1 - 0.03 * afflictedCount) : 1;
       const wellMakeItMultiplier = mods.wellMakeIt && this.time < (s.wellMakeItUntil || 0) ? 2 : 1;
+      const healingTarget = s.healingTargetId
+        ? this.survivors.find((survivor) => survivor.id === s.healingTargetId)
+        : (s.selfHealing ? s : null);
+      if (mods.hyperfocus && healingTarget && !s.skillCheck && !s.ai?.pendingSkill) {
+        s.healSkillTimer = (s.healSkillTimer ?? (5 + Math.random() * 4)) - actionDt;
+        if (s.healSkillTimer <= 0) {
+          I.startHealingSkillCheck(this, s, healingTarget);
+          s.healSkillTimer = 5 + Math.random() * 4;
+        }
+      } else if (!healingTarget) s.healSkillTimer = 0;
       if (s.hasImplant && s.removingImplant) {
         const station = this.removalBoxes.find((b) => I.dist(s.x, s.y, b.x, b.y) < 56);
         if (station && !s.implantSearched.includes(station.id)) {
@@ -1927,7 +1937,9 @@ export class Game {
       }
     }
     for (const survivor of this.survivors) {
-      if (!this.generators.some((gen) => gen.repairingIds.includes(survivor.id))) survivor.hyperfocusStacks = 0;
+      const repairing = this.generators.some((gen) => gen.repairingIds.includes(survivor.id));
+      const healing = !!survivor.healingTargetId || !!survivor.selfHealing;
+      if (!repairing && !healing) survivor.hyperfocusStacks = 0;
     }
   }
 
