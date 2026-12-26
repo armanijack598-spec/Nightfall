@@ -174,6 +174,7 @@ for (const [section, blockName, endMarker] of [
   const referenceEnd = perks.indexOf(endMarker, referenceStart);
   for (const line of perks.slice(referenceStart, referenceEnd).split("\n")) {
     if (line.includes("implemented: false")) assert.match(line, /implementationNote: "/, "Every unsupported DBD perk must explain which Nightfall system is missing");
+    if (line.includes("implemented: true")) assert.match(line, /effects: \{/, "Every implemented DBD perk must declare gameplay modifiers");
   }
   for (const [id, description] of refs) {
     const entry = sourceCatalogue[section].find((perk) => perk.id === id);
