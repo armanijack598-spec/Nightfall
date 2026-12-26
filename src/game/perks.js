@@ -561,7 +561,7 @@ const DBD_SURVIVOR_REFERENCE = {
   fixated: { description: "Increase your Walking speed by 20% and gain the ability to see your own Scratch Marks.", implemented: false },
   streetwise: { description: "Reduce Item consumption by 25% for yourself and Survivors within 8 metres.", implemented: false },
   unbreakable: { description: "Recover from the Dying State 35% faster. Once per Trial, you can fully recover from the Dying State without help.", implemented: true, effects: { selfRecoverSpeed: 1.35, unbreakable: true } },
-  resilience: { description: "While injured, increase healing, repairing, unhooking, vaulting, gate-opening, chest-searching, and totem interaction speeds by 9%. Nightfall currently supports its healing, repair, rescue, vault, and gate-opening effects; chest and totem interactions are not present.", implemented: true, effects: { resilience: true } },
+  resilience: { description: "While injured, increase healing, repairing, unhooking, vaulting, gate-opening, chest-searching, and totem interaction speeds by 9%.", implemented: true, effects: { resilience: true } },
   deliverance: { description: "After safely unhooking another Survivor, gain one guaranteed successful Self-Unhook during your first Hook Stage. You then suffer Broken for 120 seconds.", implemented: true, effects: { deliverance: true } },
   botany_knowledge: { description: "Increase healing speed when healing another Survivor by 50%, but reduce Med-Kit efficiency by 20%.", implemented: false },
   clairvoyance: { description: "After cleansing or blessing a Totem, hold the ability button with empty hands to reveal the Auras of Generators, Exit Gates, the Hatch, and Chests within 64 metres.", implemented: false },
