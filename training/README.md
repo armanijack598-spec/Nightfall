@@ -5,7 +5,7 @@ This is an **offline, free-to-run PPO experiment** using Stable-Baselines3. It r
 ## First experiment
 
 - Killer: **The Stalker**.
-- Observations include Killer state, visible Survivor information, generator intel, gate discovery, and map identity for all three authored maps.
+- Observations include Killer state, visible Survivor information, generator intel, gate discovery, and map identity for all four authored maps.
 - Actions: use normal AI behavior, or select one of seven generator slots as the patrol objective.
 - Existing chase, pickup, carry, search, ability, attack, collision, and A* movement behavior stays in the normal Killer AI. The learned policy only chooses generator pressure when the Killer is not in an active chase/search/carry state.
 - Rewards reflect hits, downs, hooks, sacrifices, generator completion/progress, escapes, and generator kicks.
@@ -49,4 +49,4 @@ You can run only one side with `--mode baseline` or `--mode policy`, and change 
 
 ## Integration boundary
 
-Training is separate from normal gameplay and never runs during a match. The RL action hook is enabled only when `config.rlTraining` is true. The trained model is **not automatically loaded into the deployed game**. First compare it against the normal AI on all three maps and multiple seeds; only then should a compact inference export be connected to live Killer AI.
+Training is separate from normal gameplay and never runs during a match. The RL action hook is enabled only when `config.rlTraining` is true. The trained model is **not automatically loaded into the deployed game**. First compare it against the normal AI on all four maps and multiple seeds; only then should a compact inference export be connected to live Killer AI.
