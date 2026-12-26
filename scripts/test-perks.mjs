@@ -187,7 +187,8 @@ assert.match(interactions, /unnervingActive[\s\S]{0,250}0\.4[\s\S]{0,300}1\.1/, 
 assert.match(perks, /thanatophobia: \{ description:[^\n]*implemented: true, effects: \{ thanatophobia: true \} \}/, "Thanatophobia must be implemented");
 assert.match(game, /thanatophobiaRepairFactor[\s\S]{0,350}thanatophobiaFactor/, "Thanatophobia must slow repair and healing based on injured, downed and hooked Survivors");
 assert.match(perks, /fire_up: \{ description:[^\n]*implemented: true, effects: \{ fireUp: true \} \}/, "Fire Up must be implemented");
-assert.match(game, /fireUpStacks = Math\.min\(5,[\s\S]{0,100}fireUpMultiplier/, "Fire Up must gain up to five tokens and accelerate Killer actions");
+assert.match(game, /fireUpStacks = Math\.min\(5/, "Fire Up must gain up to five tokens");
+assert.match(game, /const fireUpMultiplier = mods\.fireUp[\s\S]{0,250}duration = 1\.1 \/ fireUpMultiplier/, "Fire Up must accelerate Killer actions");
 assert.match(perks, /corrupt: \{ description:[^\n]*implemented: true, effects: \{ corruptBlock: true \} \}/, "Corrupt Intervention must be implemented");
 assert.match(game, /slice\(0, 3\)[\s\S]{0,120}blockedUntil = 120/, "Corrupt Intervention must block the three farthest Generators for 120 seconds");
 assert.match(interactions, /game\.killer\.corruptEnded = true[\s\S]{0,180}gen\.blockedUntil = game\.time/, "Corrupt Intervention must end when the first Survivor is downed");
@@ -195,7 +196,8 @@ assert.match(perks, /iron_grip: \{ description:[^\n]*implemented: true, effects:
 assert.match(game, /wiggleThreshold[\s\S]{0,200}wiggleStrengthMult/, "Iron Grasp must change the actual carry escape interaction");
 assert.match(perks, /no_way_out: \{ description:[^\n]*implemented: true, effects: \{ noWayOut: true \} \}/, "No Way Out must be implemented");
 assert.match(interactions, /k\.noWayOutTokens = Math\.min\(4/, "No Way Out must gain one token per first hook of each Survivor");
-assert.match(game, /No Way Out: the Exit Gates are blocked[\s\S]{0,180}blockedUntil = this\.time \+ blockDuration/, "No Way Out must block both gates on the first gate interaction");
+assert.match(game, /const blockDuration = Math\.min\(60, 12 \+ 12 \* \(this\.killer\.noWayOutTokens \|\| 0\)\)/, "No Way Out must calculate the 12-to-60-second block from hook tokens");
+assert.match(game, /for \(const gate of this\.gates\) gate\.blockedUntil = this\.time \+ blockDuration/, "No Way Out must block both gates on the first gate interaction");
 assert.match(game, /applyStatusEffect\(s, "exhausted", 40\)/, "Sprint Burst must apply Exhausted after activation");
 assert.match(interactions, /!game\.hasStatusEffect\?\.\(entity, "exhausted"\)[\s\S]{0,350}if \(mods\.exhaustOnVault\) game\.applyStatusEffect\?\.\(entity, "exhausted", 40\)/, "Lithe must respect and apply Exhausted after a successful vault");
 assert.match(interactions, /!mods\.exhaustOnVault \|\| v\.type === "window"/, "Lithe must only trigger after a Window vault");
