@@ -223,6 +223,7 @@ assert.match(interactions, /healTarget\.healProgress = Math\.min\(1,[\s\S]{0,180
 
 assert.match(interactions, /s\.hyperfocusStacks = Math\.min\(6,[\s\S]{0,350}hyperfocusBonus[\s\S]{0,200}fastTrackBonus/, "Hyperfocus and Fast Track must grant their Great Skill Check progress bonuses");
 assert.match(interactions, /survivor\.fastTrackTokens = Math\.min\(7/, "Fast Track must gain up to seven tokens when another Survivor is hooked");
+assert.match(interactions, /mods\.hyperfocus \|\| mods\.fastTrack/, "Fast Track must create a Great Skill Check zone even without another bonus-zone perk");
 assert.match(perks, /second_wind: \{ description:[^\n]*implemented: true, effects: \{ secondWind: true \} \}/, "Second Wind must be marked implemented");
 assert.match(interactions, /target\.secondWindReadyAt = game\.time \+ 20[\s\S]{0,100}applyStatusEffect\?\.\(target, "broken", 20\)/, "Second Wind must apply Broken and start its twenty-second timer on unhook");
 assert.match(game, /if \(mods\.secondWind\) s\.secondWindArmed = true/, "Second Wind must arm after completing an altruistic heal");
