@@ -1115,7 +1115,7 @@ export class Game {
     const abilityPressed = input.consumePressed("ability");
     const survivorMods = this.playerMods;
     if (abilityPressed && survivorMods.deadHard && s.status === "injured" && input.isHeld("run") &&
-        this.time < (s.recentlyUnhookedUntil || 0) && this.time >= (s.deadHardReadyAt || 0) &&
+        this.time >= (s.unhookedAt || Infinity) && this.time - (s.unhookedAt || 0) <= 10 && this.time >= (s.deadHardReadyAt || 0) &&
         !this.hasStatusEffect(s, "exhausted")) {
       s.enduranceUntil = this.time + 0.5;
       s.enduranceAvailable = true;
@@ -1712,6 +1712,11 @@ export class Game {
             t.status = "healthy";
             t.perkHitCount = 0;
             t.selfHealing = false;
+            if (mods.secondWind) s.secondWindArmed = true;
+            if (mods.enduranceOnAltruisticHeal) {
+              s.enduranceUntil = Math.max(s.enduranceUntil || 0, this.time + 10);
+              s.enduranceAvailable = true;
+            }
             s.stats.healed++;
             this.pushMessage(`${s.isPlayer ? "You" : s.name} healed ${t.isPlayer ? "you" : t.name}`);
             this.spawnBurst(t.x, t.y, "#22c55e", 6);
@@ -1885,6 +1890,9 @@ export class Game {
           if (gen.progress <= 0) gen.regressing = false;
         }
       }
+    }
+    for (const survivor of this.survivors) {
+      if (!this.generators.some((gen) => gen.repairingIds.includes(survivor.id))) survivor.hyperfocusStacks = 0;
     }
   }
 
