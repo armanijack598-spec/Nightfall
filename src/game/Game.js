@@ -2048,7 +2048,7 @@ export class Game {
         k.vy = 0;
         k.attack.phase = "recover";
         k.attack.recoveryKind = st.didHit ? "hit" : "miss";
-        k.attack.recoveryDuration = this.cheats.noCooldowns ? 0.08 : (st.didHit ? 2.7 * (mods.attackRecoveryHit || 1) : 1.5 * (mods.attackRecoveryMiss || 1)) * (mods.attackCooldown || 1);
+        k.attack.recoveryDuration = this.cheats.noCooldowns ? 0.08 : (st.didHit ? 2.7 : 1.5) * (mods.attackCooldown || 1);
         k.attack.recoveryMinSpeed = st.didHit ? 0.125 : 0.25;
         k.attack.timer = k.attack.recoveryDuration;
         k.attack.cooldown = k.attack.timer;
