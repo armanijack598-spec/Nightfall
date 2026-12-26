@@ -515,6 +515,36 @@
       "id": "no_way_out",
       "name": "No Way Out",
       "desc": "Gain one token the first time you hook each Survivor. After the Exit Gates are powered, the first time a Survivor interacts with an Exit Gate switch, the Entity blocks both gates for 12 seconds plus 12 seconds per token, up to 60 seconds."
+    },
+    {
+      "id": "deadlock",
+      "name": "Deadlock",
+      "desc": "Whenever a Generator is completed, the most-progressed remaining Generator is blocked for 25 seconds."
+    },
+    {
+      "id": "brutal_strength",
+      "name": "Brutal Strength",
+      "desc": "Break Pallets and Breakable Walls, and damage Generators, 20% faster."
+    },
+    {
+      "id": "enduring",
+      "name": "Enduring",
+      "desc": "Reduce the duration of Pallet stuns by 50%."
+    },
+    {
+      "id": "whispers",
+      "name": "Whispers",
+      "desc": "Receive an audio and visual notification whenever a Survivor is within 32 metres. Whispers does not reveal Survivor Auras."
+    },
+    {
+      "id": "relentless",
+      "name": "Relentless",
+      "desc": "Recover from missed Basic Attacks 40% faster and from successful Basic Attacks 10% faster."
+    },
+    {
+      "id": "ruin",
+      "name": "Hex: Ruin",
+      "desc": "A Hex that causes all Generators not currently being repaired to regress automatically at 150% of the normal regression rate. Its effects end when its Hex Totem is cleansed or blessed."
     }
   ],
   "ADDONS": [
