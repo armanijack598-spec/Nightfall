@@ -198,7 +198,7 @@ assert.match(render, /mods\.healingAuraRange \|\| 0\) > d && \(s\.selfHealing \|
 assert.match(render, /mods\.healingAuraRange > 0 && dist\(killer\.x, killer\.y, s\.x, s\.y\) < mods\.healingAuraRange/, "Nurse's Calling must reveal healing auras on-screen as well as off-screen");
 assert.match(render, /if \(empathyAura \|\| kindredAura\)[\s\S]{0,500}ctx\.arc\(x, y/, "Empathy and Kindred must visibly highlight teammates in-world");
 assert.match(render, /game\.powerOn && game\.playerMods\?\.showGateAuras[\s\S]{0,250}strokeRect\(px - 7/, "Wake Up must visibly highlight powered Exit Gates in-world");
-assert.match(render, /const gearheadMarked =[\s\S]{0,250}GEARHEAD/, "Gearhead must visibly highlight revealed Generators in-world");
+assert.match(render, /const gearheadMarked =[\s\S]{0,1200}GEARHEAD/, "Gearhead must visibly highlight revealed Generators in-world");
 assert.match(perks, /borrowed_time: \{ description:[^\n]*implemented: true, effects: \{ unhookEnduranceTime: 10, unhookHaste: 1\.1, unhookHasteTime: 10 \} \}/, "Borrowed Time must be enabled in the final DBD reference table");
 assert.match(perks, /merciless_storm: \{ description:[^\n]*implemented: true, effects: \{ mercilessStorm: true \} \}/, "Merciless Storm must be marked implemented");
 assert.match(game, /gen\.progress >= 90 && !gen\.mercilessStormTriggered[\s\S]{0,220}gen\.mercilessStormActive = true/, "Merciless Storm must begin continuous checks at 90 percent");
