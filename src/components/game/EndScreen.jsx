@@ -118,7 +118,7 @@ export default function EndScreen({ result, onPlayAgain, onMenu }) {
                     </span>
                   </div>
                   <div className="pl-5 text-[9px] text-slate-500">
-                    Repairs {s.stats?.repaired || 0} · Rescues {s.stats?.rescued || 0} · Heals {s.stats?.healed || 0} · Vaults {s.stats?.vaults || 0} · Stuns {s.stats?.stuns || 0}
+                    Repairs {s.stats?.repaired || 0} · Rescues {s.stats?.rescued || 0} · Heals {s.stats?.healed || 0} · Vaults {s.stats?.vaults || 0} · Stuns {s.stats?.stuns || 0} · Ability uses {s.stats?.abilityUses || 0}
                   </div>
                 </div>
               ))}
