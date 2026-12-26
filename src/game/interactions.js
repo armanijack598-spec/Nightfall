@@ -96,6 +96,8 @@ export function resolveSkillCheck(game, s, success, bonus = false) {
     const fastTrackBonus = bonus && mods.fastTrack ? Math.min(7, s.fastTrackTokens || 0) : 0;
     if (fastTrackBonus) s.fastTrackTokens = 0;
     gen.progress = Math.min(100, gen.progress + SURVIVOR_BASE.skillBonus + (mods.skillBonus || 0) + (bonus ? (mods.bonusSkillProgress || 0) : 0) + hyperfocusBonus + fastTrackBonus);
+    if (bonus && game.killer?.mods?.gearhead && game.time < (game.killer.gearheadActiveUntil || 0)) gen.gearheadRevealedUntil = game.time + 10;
+    if (gen.mercilessStormActive) s.skillTimer = 0.6;
     game.audio.skillSuccess();
     game.pushMessage("Skill check — great!");
     game.spawnBurst(gen.x, gen.y, "#22c55e", 5);
@@ -103,8 +105,10 @@ export function resolveSkillCheck(game, s, success, bonus = false) {
     if (mods.hyperfocus) s.hyperfocusStacks = 0;
     const killerMods = game.killer?.mods || game.emptyMods;
     const penalty = SURVIVOR_BASE.skillFailPenalty * (killerMods.skillFailPenaltyMult || 1) * (mods.skillFailPenaltyMult || 1);
+    const mercilessStormFail = !!gen.mercilessStormActive;
+    gen.mercilessStormActive = false;
     gen.progress = Math.max(0, gen.progress - penalty);
-    gen.blockedUntil = game.time + SURVIVOR_BASE.skillFailStun;
+    gen.blockedUntil = game.time + (mercilessStormFail ? 20 : SURVIVOR_BASE.skillFailStun);
     gen.regressing = false;
     game.audio.skillFail();
     game.pushMessage("Generator exploded!");
@@ -134,11 +138,14 @@ export function updateSkillChecks(game, dt) {
         if (gen && !gen.repaired && s.repairTargetId === gen.id && (s.status === "healthy" || s.status === "injured")) {
           if (pending.willSucceed) {
             gen.progress = Math.min(100, gen.progress + SURVIVOR_BASE.skillBonus + (mods.skillBonus || 0));
+            if (gen.mercilessStormActive) s.skillTimer = 0.6;
             game.spawnBurst(gen.x, gen.y, "#22c55e", 4);
           } else {
             const killerMods = game.killer?.mods || game.emptyMods;
+            const mercilessStormFail = !!gen.mercilessStormActive;
+            gen.mercilessStormActive = false;
             gen.progress = Math.max(0, gen.progress - SURVIVOR_BASE.skillFailPenalty * (killerMods.skillFailPenaltyMult || 1) * (mods.skillFailPenaltyMult || 1));
-            gen.blockedUntil = game.time + SURVIVOR_BASE.skillFailStun;
+            gen.blockedUntil = game.time + (mercilessStormFail ? 20 : SURVIVOR_BASE.skillFailStun);
             gen.regressing = false;
             game.audio.skillFail();
             game.pushMessage(`${s.name} blew a generator!`);
