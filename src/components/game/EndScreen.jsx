@@ -97,6 +97,7 @@ export default function EndScreen({ result, onPlayAgain, onMenu }) {
 
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
           <Stat label="Match Time" value={fmtTime(result.time)} icon={Clock} />
+          <Stat label="Map" value={result.mapName || "Unknown"} icon={Wrench} />
           <Stat label="Generators" value={`${result.gensDone}/5`} icon={Wrench} />
           <Stat label="Sacrificed" value={`${result.kills}/4`} icon={Skull} />
           <Stat label="Escaped" value={`${result.escapes}/4`} icon={Trophy} />
@@ -145,6 +146,8 @@ export default function EndScreen({ result, onPlayAgain, onMenu }) {
                   <Zap className="h-3 w-3" /> Vaults
                 </span>
                 <span className="font-mono">{ps.vaults || 0}</span>
+                <span className="flex items-center gap-1 text-slate-400"><Zap className="h-3 w-3" /> Perk / power uses</span>
+                <span className="font-mono">{ps.abilityUses || 0}</span>
               </div>
             ) : (
               <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-slate-300">
@@ -168,6 +171,10 @@ export default function EndScreen({ result, onPlayAgain, onMenu }) {
                   <Zap className="h-3 w-3" /> Traps placed
                 </span>
                 <span className="font-mono">{ps.trapsPlaced || 0}</span>
+                <span className="flex items-center gap-1 text-slate-400"><Skull className="h-3 w-3" /> Downs</span>
+                <span className="font-mono">{ps.downs || 0}</span>
+                <span className="flex items-center gap-1 text-slate-400"><Zap className="h-3 w-3" /> Traps triggered</span>
+                <span className="font-mono">{ps.trapsTriggered || 0}</span>
               </div>
             )}
           </div>
