@@ -164,7 +164,7 @@
       "id": "windows_opp",
       "icon": "🪟",
       "name": "Windows of Opportunity",
-      "desc": "Reveal the Auras of Windows within 24 metres. Vault Windows 10% faster. After vaulting a Window, the perk has a 30-second cooldown.",
+      "desc": "Reveal the Auras of Pallets and Windows within 24 metres. Vault Windows 10% faster. After vaulting a Window, the perk has a 30-second cooldown.",
       "tag": "awareness",
       "unlock": 5
     },
