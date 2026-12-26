@@ -579,7 +579,6 @@ for (const [id, reference] of Object.entries(DBD_SURVIVOR_REFERENCE)) {
   perk.effects = reference.effects || {};
   perk.implemented = reference.implemented;
   perk.implementationNote = reference.implementationNote || null;
-  perk.implementationNote = reference.implementationNote || null;
 }
 
 const DBD_KILLER_REFERENCE = {
@@ -614,6 +613,7 @@ for (const [id, reference] of Object.entries(DBD_KILLER_REFERENCE)) {
   perk.description = reference.description;
   perk.effects = reference.effects || {};
   perk.implemented = reference.implemented;
+  perk.implementationNote = reference.implementationNote || null;
 }
 
 
