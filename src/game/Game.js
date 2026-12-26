@@ -1846,6 +1846,14 @@ export class Game {
         }
         if (this.cheats.fastGens && this.mode === "survivor") rate *= 4;
         gen.progress = Math.min(100, gen.progress + rate * dt);
+        if (this.killer.mods?.mercilessStorm && gen.progress >= 90 && !gen.mercilessStormTriggered) {
+          gen.mercilessStormTriggered = true;
+          gen.mercilessStormActive = true;
+          for (const id of gen.repairingIds) {
+            const survivor = this.survivors.find((item) => item.id === id);
+            if (survivor) survivor.skillTimer = Math.min(survivor.skillTimer || 0.5, 0.5);
+          }
+        }
         gen.regressing = false;
         if (!gen.nextRepairNoiseAt || this.time >= gen.nextRepairNoiseAt) {
           gen.nextRepairNoiseAt = this.time + 2.4;
