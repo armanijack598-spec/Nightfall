@@ -452,12 +452,19 @@ export function rescueSurvivor(game, s, target) {
   }
   target.hookTimer = 0;
   if (target.adrenalinePending) game.activateAdrenaline?.(target);
-  const protectionTime = Math.max(4, target.isPlayer ? (game.playerMods?.unhookProtectionTime || 0) : (target.mods?.unhookProtectionTime || 0));
+  const targetMods = getMods(game, target);
+  const protectionTime = 4 + (targetMods.unhookProtectionTime || 0);
   target.unhookProtectionUntil = game.time + protectionTime;
   target.hitProtectionUntil = game.time + protectionTime;
+  if (targetMods.unhookEnduranceTime > 0) {
+    target.enduranceUntil = game.time + targetMods.unhookEnduranceTime;
+    target.enduranceAvailable = true;
+  }
   target.recentlyUnhookedUntil = game.time + 18;
-  target.hasteUntil = game.time + 3.0;
-  target.hasteMult = 1.18;
+  const unhookHasteTime = targetMods.unhookHasteTime > 0 ? targetMods.unhookHasteTime : 3;
+  target.hasteUntil = game.time + unhookHasteTime;
+  target.hasteMult = targetMods.unhookHaste > 1 ? targetMods.unhookHaste : 1.18;
+  game.applyStatusEffect?.(target, "haste", unhookHasteTime);
   target.hookId = null;
   target.hookedBy = null;
   target.rescueProgress = 0;
@@ -488,6 +495,29 @@ export function applyHit(game, k, s) {
   if (s.vault && s.vault.type === "window" && s.vault.t > 0.25) return false; // already through window
   if (s.inLockerId) return false;
   if (s.status === "downed") return false;
+  if (s.enduranceAvailable && game.time < (s.enduranceUntil || 0)) {
+    s.enduranceAvailable = false;
+    s.enduranceUntil = 0;
+    s.hitProtectionUntil = game.time + 1.8;
+    s.hasteUntil = game.time + 1.8;
+    s.hasteMult = 1.5;
+    game.applyStatusEffect?.(s, "haste", 1.8);
+    k.stats.hits++;
+    if (k.ai) {
+      k.ai.bloodlust = 0;
+      k.ai.chaseTime = 0;
+      k.ai.lastHitTargetId = s.id;
+      k.ai.lastHitAt = game.time;
+      k.ai.targetLastLOSTAt = game.time;
+    }
+    s.killerCollisionIgnoreUntil = game.time + 0.65;
+    game.audio.hit();
+    game.spawnBurst(s.x, s.y, "#facc15", 10);
+    addClue(game, s.x, s.y, "hit");
+    game.alertKillerTo(s.x, s.y, "hit");
+    game.pushMessage(`${s.isPlayer ? "Your" : s.name + "'s"} Endurance absorbed the hit!`);
+    return true;
+  }
   const mods = s.mods || (s.isPlayer ? game.playerMods : game.emptyMods);
   if (mods.avoidHitChance > 0 && Math.random() < mods.avoidHitChance) {
     game.pushMessage(`${s.isPlayer ? "You" : s.name} narrowly avoided the hit!`);
