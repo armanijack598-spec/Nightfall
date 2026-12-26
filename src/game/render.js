@@ -581,6 +581,17 @@ export class Renderer {
       const gh = g.h * TILE;
       // frame
       ctx.fillStyle = "#0b1220";
+      if (game.mode === "survivor" && game.powerOn && game.playerMods?.showGateAuras) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(251,191,36,0.95)";
+        ctx.shadowColor = "#fbbf24";
+        ctx.shadowBlur = 18;
+        ctx.lineWidth = 3;
+        ctx.setLineDash([5, 3]);
+        ctx.strokeRect(px - 7, py - 7, gw + 14, gh + 14);
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
       ctx.fillRect(px, py, gw, gh);
       if (g.open) {
         ctx.fillStyle = "rgba(34,197,94,0.28)";
@@ -641,8 +652,9 @@ export class Renderer {
       ctx.fill();
       const playerMods = game.mode === "survivor" ? (game.playerMods || {}) : {};
       const nearestMarked = playerMods.nearestGeneratorAura && !gen.repaired && game.generators.filter((g) => !g.repaired).sort((a, b) => dist(a.x, a.y, game.killer.x, game.killer.y) - dist(b.x, b.y, game.killer.x, game.killer.y))[0]?.id === gen.id;
-      if ((playerMods.showStartedGenerators && gen.progress > 0) || nearestMarked) {
-        const auraColor = nearestMarked ? "56,189,248" : "74,222,128";
+      const gearheadMarked = game.mode === "killer" && game.killer?.mods?.gearhead && game.time < (gen.gearheadRevealedUntil || 0);
+      if ((playerMods.showStartedGenerators && gen.progress > 0) || nearestMarked || gearheadMarked) {
+        const auraColor = gearheadMarked ? "125,211,252" : nearestMarked ? "56,189,248" : "74,222,128";
         const auraPulse = 0.72 + Math.sin(game.time * 5 + x) * 0.2;
         ctx.shadowColor = nearestMarked ? "#38bdf8" : "#4ade80";
         ctx.shadowBlur = 20;
@@ -659,7 +671,7 @@ export class Renderer {
         ctx.fillStyle = nearestMarked ? "#e0f2fe" : "#dcfce7";
         ctx.font = "bold 8px ui-monospace, monospace";
         ctx.textAlign = "center";
-        ctx.fillText(nearestMarked ? "NEAREST GEN" : "WORKED GEN", x, y - 37);
+        ctx.fillText(gearheadMarked ? "GEARHEAD" : nearestMarked ? "NEAREST GEN" : "WORKED GEN", x, y - 37);
       }
       if (blocked) {
         ctx.strokeStyle = "rgba(248,113,113,0.95)"; ctx.lineWidth = 2.5; ctx.setLineDash([5, 3]);
@@ -1129,6 +1141,7 @@ export class Renderer {
           time < (s.pinnedUntil || 0) ||
           (mods.auraRange > 0 && dist(killer.x, killer.y, s.x, s.y) < mods.auraRange) ||
           (s.hasImplant && mods.implantAuraRangeBonus > 0 && dist(killer.x, killer.y, s.x, s.y) < mods.implantAuraRangeBonus) ||
+          (mods.healingAuraRange > 0 && dist(killer.x, killer.y, s.x, s.y) < mods.healingAuraRange && (s.selfHealing || s.healingTargetId || s.healProgress > 0)) ||
           time - (s._lastSeenByKiller || -99) < 1.6;
         if (visible) s._lastSeenByKiller = time;
       }
@@ -1136,6 +1149,27 @@ export class Renderer {
 
       const x = s.x;
       const y = s.y;
+      if (!isKillerView && ps && s.id !== ps.id) {
+        const playerMods = game.playerMods || {};
+        const empathyAura = playerMods.injuredSurvivorAuraRange > 0 &&
+          ["injured", "downed"].includes(s.status) &&
+          dist(ps.x, ps.y, s.x, s.y) <= playerMods.injuredSurvivorAuraRange;
+        const hookedTeammate = game.survivors.some((survivor) => survivor.status === "hooked");
+        const kindredAura = playerMods.kindred && (ps.status === "hooked" || hookedTeammate);
+        if (empathyAura || kindredAura) {
+          const pulse = 0.72 + Math.sin(time * 7 + x) * 0.2;
+          ctx.save();
+          ctx.globalAlpha = pulse;
+          ctx.strokeStyle = empathyAura ? "#fda4af" : "#f9a8d4";
+          ctx.shadowColor = ctx.strokeStyle;
+          ctx.shadowBlur = 20;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(x, y, 17 + Math.sin(time * 6 + y) * 2, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
       const auraOnly = isKillerView && !killerSight(game, killer, s) && s.status !== "downed" && s.status !== "carried" && time >= (s.pinnedUntil || 0);
 
       ctx.save();
