@@ -537,8 +537,8 @@ export const ALL_PERKS = [...SURVIVOR_PERKS, ...KILLER_PERKS];
 // Unsupported DBD effects remain visible with accurate descriptions rather than a misleading substitute.
 const DBD_SURVIVOR_REFERENCE = {
   adrenaline_rush: { name: "Adrenaline", description: "When the Exit Gates are powered, heal one Health State and gain 50% Haste for 4 seconds. This can activate while Exhausted; it then causes Exhausted for 40 seconds.", implemented: false },
-  sprint_burst: { description: "When you start running, gain 50% Haste for up to 2 seconds. Then become Exhausted for 40 seconds. Sprint Burst cannot be used while Exhausted.", implemented: false },
-  lithe: { description: "After performing a rushed vault, gain 50% Haste for 3 seconds. Then become Exhausted for 40 seconds. Lithe cannot be used while Exhausted.", implemented: false },
+  sprint_burst: { description: "When you start running, gain 50% Haste for up to 2 seconds. Then become Exhausted for 40 seconds. Sprint Burst cannot be used while Exhausted.", implemented: true, effects: { chaseHaste: 1.5, chaseHasteTime: 2, chaseCooldown: 40 } },
+  lithe: { description: "After performing a rushed vault, gain 50% Haste for 3 seconds. Then become Exhausted for 40 seconds. Lithe cannot be used while Exhausted.", implemented: true, effects: { postVaultHaste: 1.5, postVaultHasteTime: 3, postVaultCooldown: 40, exhaustOnVault: true } },
   dead_hard: { description: "After being unhooked, while injured and running, activate the ability to gain Endurance for 0.5 seconds. Then become Exhausted for 40 seconds.", implemented: false },
   balanced_landing: { description: "After falling from a height, suppress the related landing noises, reduce landing stagger by 75%, and gain 50% Haste for 3 seconds. Then become Exhausted for 40 seconds.", implemented: false },
   hyperfocus: { description: "Great Skill Checks while repairing or healing grant up to 6 tokens. Each token increases Skill Check frequency and needle speed by 4%, and increases Great Skill Check bonus progress by 30% of its base value. Tokens are lost after a Good or failed check, or when the action ends.", implemented: false },
@@ -666,6 +666,7 @@ export function emptyModifiers() {
     palletStunBonus: 0,
     postVaultHaste: 0,
     postVaultHasteTime: 0,
+    exhaustOnVault: false,
     runSpeed: 1,
     injuredRunSpeed: 1,
     selfRecoverSpeed: 1,
@@ -748,6 +749,7 @@ export function computeModifiers(perkIds, addonIds = []) {
     if (e.postVaultHaste) {
       mods.postVaultHaste = Math.max(mods.postVaultHaste, e.postVaultHaste);
       mods.postVaultHasteTime = Math.max(mods.postVaultHasteTime, e.postVaultHasteTime ?? 0);
+      mods.exhaustOnVault = mods.exhaustOnVault || !!e.exhaustOnVault;
     }
     mods.runSpeed *= e.runSpeed ?? 1;
     mods.injuredRunSpeed *= e.injuredRunSpeed ?? 1;
