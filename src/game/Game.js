@@ -1023,10 +1023,12 @@ export class Game {
       else this.updatePlayerKiller(dt * this.recorderScale(this.killer, "pace"));
     }
 
-    // AI decisions at 30 Hz reduce pathfinding and perception work on mobile.
-    // Core simulation and player movement still run at the fixed 60 Hz step.
+    // Normal matches make AI decisions at 30 Hz. The headless RL trainer uses
+    // 15 Hz decisions to reduce repeated pathfinding/perception cost; core
+    // movement, interactions, collisions, and timers retain their normal dt.
     this.aiAccumulator += dt;
-    if (this.aiAccumulator >= 1 / 30) {
+    const aiDecisionInterval = this.config.rlTraining ? 1 / 15 : 1 / 30;
+    if (this.aiAccumulator >= aiDecisionInterval) {
       const aiDt = this.aiAccumulator;
       this.aiAccumulator = 0;
       const t0 = performance.now();
