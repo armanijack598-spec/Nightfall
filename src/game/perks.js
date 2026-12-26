@@ -536,7 +536,7 @@ export const ALL_PERKS = [...SURVIVOR_PERKS, ...KILLER_PERKS];
 // Perks are only marked implemented when Nightfall currently reproduces the core effect.
 // Unsupported DBD effects remain visible with accurate descriptions rather than a misleading substitute.
 const DBD_SURVIVOR_REFERENCE = {
-  adrenaline_rush: { name: "Adrenaline", description: "When the Exit Gates are powered, heal one Health State and gain 50% Haste for 4 seconds. This can activate while Exhausted; it then causes Exhausted for 40 seconds.", implemented: false },
+  adrenaline_rush: { name: "Adrenaline", description: "When the Exit Gates are powered, heal one Health State and gain 50% Haste for 4 seconds. This can activate while Exhausted; it then causes Exhausted for 40 seconds.", implemented: true, effects: { endgameHaste: 1.5, endgameHasteTime: 4 } },
   sprint_burst: { description: "When you start running, gain 50% Haste for up to 2 seconds. Then become Exhausted for 40 seconds. Sprint Burst cannot be used while Exhausted.", implemented: true, effects: { chaseHaste: 1.5, chaseHasteTime: 2, chaseCooldown: 40 } },
   lithe: { description: "After performing a rushed vault, gain 50% Haste for 3 seconds. Then become Exhausted for 40 seconds. Lithe cannot be used while Exhausted.", implemented: true, effects: { postVaultHaste: 1.5, postVaultHasteTime: 3, postVaultCooldown: 40, exhaustOnVault: true } },
   dead_hard: { description: "After being unhooked, while injured and running, activate the ability to gain Endurance for 0.5 seconds. Then become Exhausted for 40 seconds.", implemented: false },
