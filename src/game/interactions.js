@@ -412,6 +412,10 @@ export function hookSurvivor(game, k, s, hook) {
   k.status = "idle";
   k.action = null;
   k.stats.hooks++;
+  for (const survivor of game.survivors) {
+    if (survivor.id === s.id) continue;
+    if (getMods(game, survivor).fastTrack) survivor.fastTrackTokens = Math.min(7, (survivor.fastTrackTokens || 0) + 1);
+  }
   game.audio.hook();
   game.pushMessage(`${s.isPlayer ? "You are" : s.name + " is"} hooked — stage ${Math.min(3, s.hookStage)}`);
   addClue(game, hook.x, hook.y, "hook");
@@ -453,6 +457,16 @@ export function rescueSurvivor(game, s, target) {
   target.hookTimer = 0;
   if (target.adrenalinePending) game.activateAdrenaline?.(target);
   const targetMods = getMods(game, target);
+  if (targetMods.secondWind && target.secondWindArmed) {
+    target.secondWindArmed = false;
+    target.secondWindReadyAt = game.time + 20;
+    game.applyStatusEffect?.(target, "broken", 20);
+  }
+  const rescuerMods = getMods(game, s);
+  if (rescuerMods.deliverance && !s.deliveranceUsed) {
+    s.deliverancePendingUntil = game.time + 10;
+    target.deliveranceRescuerId = s.id;
+  }
   const protectionTime = 4 + (targetMods.unhookProtectionTime || 0);
   target.unhookProtectionUntil = game.time + protectionTime;
   target.hitProtectionUntil = game.time + protectionTime;
@@ -472,7 +486,6 @@ export function rescueSurvivor(game, s, target) {
   target.recoverProgress = 0;
   target.stunTimer = 0;
   s.stats.rescued++;
-  const rescuerMods = getMods(game, s);
   if (rescuerMods.wellMakeIt) s.wellMakeItUntil = game.time + 90;
   if (rescuerMods.rescueHaste > 1) {
     const hasteUntil = game.time + (rescuerMods.rescueHasteTime || 4);
@@ -518,7 +531,12 @@ export function applyHit(game, k, s) {
     game.pushMessage(`${s.isPlayer ? "Your" : s.name + "'s"} Endurance absorbed the hit!`);
     return true;
   }
-  const mods = s.mods || (s.isPlayer ? game.playerMods : game.emptyMods);
+  const mods = getMods(game, s);
+  if (s.deliveranceRescuerId) {
+    const rescuer = game.survivors.find((survivor) => survivor.id === s.deliveranceRescuerId);
+    if (rescuer) { rescuer.deliverancePendingUntil = 0; rescuer.deliveranceReady = false; }
+    s.deliveranceRescuerId = null;
+  }
   if (mods.avoidHitChance > 0 && Math.random() < mods.avoidHitChance) {
     game.pushMessage(`${s.isPlayer ? "You" : s.name} narrowly avoided the hit!`);
     return false;
@@ -550,9 +568,12 @@ export function applyHit(game, k, s) {
     s.status = "injured";
     s.healProgress = 0;
     s.selfHealing = false;
-    s.hasteUntil = game.time + 1.8;
+    const overcomeReady = mods.overcome && !game.hasStatusEffect?.(s, "exhausted");
+    const sprintDuration = overcomeReady ? 3.8 : 1.8;
+    s.hasteUntil = game.time + sprintDuration;
     s.hasteMult = 1.5;
-    game.applyStatusEffect?.(s, "haste", 1.8);
+    game.applyStatusEffect?.(s, "haste", sprintDuration);
+    if (overcomeReady) game.applyStatusEffect?.(s, "exhausted", 40);
     s.hitProtectionUntil = game.time + 2.2;
 
   } else if (s.status === "injured" && mods.extraHit && (s.perkHitCount || 0) < 1) {
