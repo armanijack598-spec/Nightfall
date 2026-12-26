@@ -154,8 +154,8 @@ assert.match(game, /type: "gate_opening"/, "Gate opening should emit a medium-ra
 assert.match(audio, /gateOpeningAt\(x, y\)[\s\S]*?toneAt\(/, "Gate opening audio should be spatialized");
 assert.match(await read("../src/game/config.js"), /gateOpenTime: 20/, "Exit gates should use the 20-second baseline");
 checks.push("Known generator map intel", "local-only generator work intel", "side-aware pallet drops", "20-second exit gates", "spatial gate audio", "rebuilt authored map blockouts");
-assert.match(perks, /DBD_SURVIVOR_REFERENCE[\s\S]{0,600}perk\.implementationNote = reference\.implementationNote/ , "Survivor perk detail cards must show missing-system notes");
-assert.match(perks, /DBD_KILLER_REFERENCE[\s\S]{0,600}perk\.implementationNote = reference\.implementationNote/ , "Killer perk detail cards must show missing-system notes");
+assert.match(perks, /for \(const \[id, reference\] of Object\.entries\(DBD_SURVIVOR_REFERENCE\)\)[\s\S]{0,400}perk\.implementationNote = reference\.implementationNote/ , "Survivor perk detail cards must show missing-system notes");
+assert.match(perks, /for \(const \[id, reference\] of Object\.entries\(DBD_KILLER_REFERENCE\)\)[\s\S]{0,400}perk\.implementationNote = reference\.implementationNote/ , "Killer perk detail cards must show missing-system notes");
 const parsePerkReferences = (name, endMarker) => {
   const start = perks.indexOf("const " + name + " = {");
   const end = perks.indexOf(endMarker, start);
