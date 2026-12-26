@@ -127,6 +127,7 @@ for (let i = 0; i < MATCHES; i++) {
   assert.equal(result.mapName, game.layout.mapName, "Match result must retain the authored map name");
   assert.equal(result.mapTheme, game.layout.theme || game.layout.mapTheme || null, "Match result must retain the authored map theme");
   assert.ok(result.playerStats && typeof result.playerStats === "object", "Match result must include player statistics");
+  assert.ok(result.killerStats && ["hits", "hooks", "kicks", "palletsBroken", "trapsPlaced", "trapsTriggered", "downs", "sacrifices", "powerUses"].every((key) => typeof result.killerStats[key] === "number"), "Match result must preserve the killer's real gameplay statistics");
   assert.ok(result.survivors.every((survivor) => survivor.stats && ["repaired", "rescued", "healed", "vaults", "stuns", "abilityUses"].every((key) => typeof survivor.stats[key] === "number")), "Match result must preserve each survivor's real gameplay statistics");
   const row = {
     match: i + 1,
@@ -141,6 +142,16 @@ for (let i = 0; i < MATCHES; i++) {
     escapes: game.survivors.filter((s) => s.status === "escaped").length,
     killerPowerUses: game.killer.stats.powerUses || 0,
     killerTrapsPlaced: game.killer.stats.trapsPlaced || 0,
+    killerHits: game.killer.stats.hits || 0,
+    killerHooks: game.killer.stats.hooks || 0,
+    killerDowns: game.killer.stats.downs || 0,
+    killerPalletsBroken: game.killer.stats.palletsBroken || 0,
+    killerGensKicked: game.killer.stats.kicks || 0,
+    survivorRepairs: game.survivors.reduce((sum, s) => sum + (s.stats.repaired || 0), 0),
+    survivorRescues: game.survivors.reduce((sum, s) => sum + (s.stats.rescued || 0), 0),
+    survivorHeals: game.survivors.reduce((sum, s) => sum + (s.stats.healed || 0), 0),
+    survivorVaults: game.survivors.reduce((sum, s) => sum + (s.stats.vaults || 0), 0),
+    survivorStuns: game.survivors.reduce((sum, s) => sum + (s.stats.stuns || 0), 0),
     survivorAbilityUses: game.survivors.reduce((sum, s) => sum + (s.stats.abilityUses || 0), 0),
     survivorPerks: [...(game.playerSurvivor?.perkIds || [])],
     survivorPerkNames: (game.playerSurvivor?.perkIds || []).map(perkName),
@@ -197,7 +208,7 @@ const csvColumns = [
   ["match", "Match"], ["mode", "Mode"], ["killer", "Killer"],
   ["outcome", "Outcome"], ["winner", "Winner"], ["ended", "Ended normally"],
   ["generatorsCompleted", "Generators completed"], ["kills", "Kills"],
-  ["escapes", "Escapes"], ["killerPowerUses", "Killer power uses"], ["killerTrapsPlaced", "Killer traps placed"], ["survivorAbilityUses", "Survivor active ability uses"], ["simulatedSeconds", "Simulated seconds"],
+  ["escapes", "Escapes"], ["killerPowerUses", "Killer power uses"], ["killerTrapsPlaced", "Killer traps placed"], ["killerHits", "Killer hits"], ["killerHooks", "Killer hooks"], ["killerDowns", "Killer downs"], ["killerPalletsBroken", "Killer pallets broken"], ["killerGensKicked", "Killer gens kicked"], ["survivorAbilityUses", "Survivor active ability uses"], ["survivorRepairs", "Survivor repairs"], ["survivorRescues", "Survivor rescues"], ["survivorHeals", "Survivor heals"], ["survivorVaults", "Survivor vaults"], ["survivorStuns", "Survivor stuns"], ["simulatedSeconds", "Simulated seconds"],
   ["survivorPerks", "Survivor perks"], ["survivorAddons", "Survivor add-ons"],
   ["killerPerks", "Killer perks"], ["killerAddons", "Killer add-ons"],
   ["runtimeMs", "Runtime (ms)"],
