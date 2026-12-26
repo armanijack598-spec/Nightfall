@@ -122,6 +122,11 @@ for (let i = 0; i < MATCHES; i++) {
   }
 
   const result = game.result;
+  assert.ok(result, "Every simulated match must produce a result");
+  assert.equal(result.mapId, game.layout.mapId, "Match result must retain the selected authored map ID");
+  assert.equal(result.mapName, game.layout.mapName, "Match result must retain the authored map name");
+  assert.equal(result.mapTheme, game.layout.theme || game.layout.mapTheme || null, "Match result must retain the authored map theme");
+  assert.ok(result.playerStats && typeof result.playerStats === "object", "Match result must include player statistics");
   const row = {
     match: i + 1,
     mode,
