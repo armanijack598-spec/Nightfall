@@ -224,9 +224,11 @@ export class Game {
     this.killer.color = this.mode === "killer" ? PLAYER_KILLER_COLOR : this.killerDef.color;
     initKillerAI(this, this.killer);
     if (this.killer.mods?.corruptBlock) {
-      const blocked = [...this.generators].sort(() => Math.random() - 0.5).slice(0, 2);
-      for (const gen of blocked) gen.blockedUntil = 30;
-      this.pushMessage("Corrupt Intervention: two generators are blocked briefly.");
+      const blocked = [...this.generators].sort((a, b) =>
+        I.dist(this.killer.x, this.killer.y, b.x, b.y) - I.dist(this.killer.x, this.killer.y, a.x, a.y)
+      ).slice(0, 3);
+      for (const gen of blocked) { gen.blockedUntil = 120; gen.corruptBlocked = true; }
+      this.pushMessage("Corrupt Intervention: the three farthest generators are blocked.");
     }
   }
 
@@ -970,6 +972,16 @@ export class Game {
   // ---------- update ----------
   update(dt) {
     this.time += dt;
+    if (this.killer?.mods?.whispers) {
+      const nearby = this.survivors.some((survivor) =>
+        !["escaped", "sacrificed"].includes(survivor.status) && I.dist(this.killer.x, this.killer.y, survivor.x, survivor.y) <= 32 * 28
+      );
+      if (nearby && !this.killer.whispersActive) {
+        this.pushMessage("Whispers: a Survivor is nearby.");
+        this.audio.tone(620, 0.14, "sine", 0.12);
+      }
+      this.killer.whispersActive = nearby;
+    }
     this.advanceRecorderCooldowns(dt);
     if (this.endgameCollapse && !this.ended) {
       this.endgameCollapse.remaining = Math.max(0, this.endgameCollapse.remaining - dt);
@@ -1622,6 +1634,8 @@ export class Game {
       }
       const mods = s.mods || (s.isPlayer ? this.playerMods : this.emptyMods);
       const resilienceMultiplier = mods.resilience && s.status === "injured" ? 1.09 : 1;
+      const afflictedCount = this.survivors.filter((survivor) => ["injured", "downed", "hooked"].includes(survivor.status)).length;
+      const thanatophobiaFactor = this.killer.mods?.thanatophobia ? Math.max(0.88, 1 - 0.03 * afflictedCount) : 1;
       const wellMakeItMultiplier = mods.wellMakeIt && this.time < (s.wellMakeItUntil || 0) ? 2 : 1;
       if (s.hasImplant && s.removingImplant) {
         const station = this.removalBoxes.find((b) => I.dist(s.x, s.y, b.x, b.y) < 56);
@@ -1706,7 +1720,7 @@ export class Game {
       if (s.healingTargetId) {
         const t = this.survivors.find((o) => o.id === s.healingTargetId);
         if (t && t.status === "injured" && !this.hasStatusEffect(t, "broken") && I.dist(s.x, s.y, t.x, t.y) < 46) {
-          t.healProgress += (actionDt / SURVIVOR_BASE.healTime) * (mods.healSpeed || 1) * (mods.allActionSpeed || 1) * resilienceMultiplier * wellMakeItMultiplier * (s.hasImplant ? 0.5 * (this.killer.mods?.implantActionMult || 1) : 1) * (this.hasStatusEffect(t, "mangled") ? 0.75 : 1);
+          t.healProgress += (actionDt / SURVIVOR_BASE.healTime) * (mods.healSpeed || 1) * (mods.allActionSpeed || 1) * resilienceMultiplier * thanatophobiaFactor * wellMakeItMultiplier * (s.hasImplant ? 0.5 * (this.killer.mods?.implantActionMult || 1) : 1) * (this.hasStatusEffect(t, "mangled") ? 0.75 : 1);
           if (t.healProgress >= 1) {
             t.healProgress = 0;
             t.status = "healthy";
@@ -1726,7 +1740,7 @@ export class Game {
 
       // SELF HEAL
       if (s.selfHealing && s.status === "injured" && !this.hasStatusEffect(s, "broken")) {
-        s.healProgress += (actionDt / SURVIVOR_BASE.selfHealTime) * (mods.selfHealSpeed || 1) * (mods.allActionSpeed || 1) * resilienceMultiplier * (this.hasStatusEffect(s, "mangled") ? 0.75 : 1);
+        s.healProgress += (actionDt / SURVIVOR_BASE.selfHealTime) * (mods.selfHealSpeed || 1) * (mods.allActionSpeed || 1) * resilienceMultiplier * thanatophobiaFactor * (this.hasStatusEffect(s, "mangled") ? 0.75 : 1);
         if (s.healProgress >= 1) {
           s.healProgress = 0;
           s.status = "healthy";
@@ -1754,9 +1768,15 @@ export class Game {
       }
 
       // EXIT GATE OPENING
+      if (s.openingGateId && this.powerOn && this.killer.mods?.noWayOut && !this.killer.noWayOutTriggered) {
+        this.killer.noWayOutTriggered = true;
+        const blockDuration = Math.min(60, 12 + 12 * (this.killer.noWayOutTokens || 0));
+        for (const gate of this.gates) gate.blockedUntil = this.time + blockDuration;
+        this.pushMessage("No Way Out: the Exit Gates are blocked!");
+      }
       if (s.openingGateId && this.powerOn) {
         const g = this.gates.find((gg) => gg.id === s.openingGateId);
-        if (g && !g.open && I.dist(s.x, s.y, g.x, g.y) < 68 && (s.status === "healthy" || s.status === "injured")) {
+        if (g && !g.open && I.dist(s.x, s.y, g.x, g.y) < 68 && (s.status === "healthy" || s.status === "injured") && this.time >= (g.blockedUntil || 0)) {
           g.progress += (actionDt * (this.isRecorderActor(s) ? this.recorderScale(s, "gate") : 1)) / (SURVIVOR_BASE.gateOpenTime * (this.killer.mods?.gateSlow || 1)) * (mods.gateSpeed || 1) * (mods.allActionSpeed || 1) * resilienceMultiplier * (s.hasImplant ? 0.5 * (this.killer.mods?.implantActionMult || 1) : 1);
           g.opening = true;
           if (!g.nextNoiseAt || this.time >= g.nextNoiseAt) {
@@ -1846,6 +1866,7 @@ export class Game {
           }
           gen.repairingIds.length = 0;
           this.gensDone++;
+          if (this.killer.mods?.fireUp) this.killer.fireUpStacks = Math.min(5, (this.killer.fireUpStacks || 0) + 1);
           if (this.killer.mods?.deadlockDuration > 0) {
             const blockedTarget = this.generators.filter((candidate) => !candidate.repaired && candidate.id !== gen.id).sort((a, b) => b.progress - a.progress)[0];
             if (blockedTarget) blockedTarget.blockedUntil = Math.max(blockedTarget.blockedUntil || 0, this.time + this.killer.mods.deadlockDuration);
@@ -1980,7 +2001,7 @@ export class Game {
         }
         atk.phase = "recover";
         atk.recoveryKind = hit ? "hit" : "miss";
-        atk.recoveryDuration = this.cheats.noCooldowns ? 0.08 : (hit ? 2.7 : 1.5) * (mods.attackCooldown || 1);
+        atk.recoveryDuration = this.cheats.noCooldowns ? 0.08 : (hit ? 2.7 * (mods.attackRecoveryHit || 1) : 1.5 * (mods.attackRecoveryMiss || 1)) * (mods.attackCooldown || 1);
         atk.recoveryMinSpeed = hit ? 0.125 : 0.25;
         atk.timer = atk.recoveryDuration;
         atk.cooldown = atk.timer;
@@ -2023,7 +2044,7 @@ export class Game {
         k.vy = 0;
         k.attack.phase = "recover";
         k.attack.recoveryKind = st.didHit ? "hit" : "miss";
-        k.attack.recoveryDuration = this.cheats.noCooldowns ? 0.08 : (st.didHit ? 2.7 : 1.5) * (mods.attackCooldown || 1);
+        k.attack.recoveryDuration = this.cheats.noCooldowns ? 0.08 : (st.didHit ? 2.7 * (mods.attackRecoveryHit || 1) : 1.5 * (mods.attackRecoveryMiss || 1)) * (mods.attackCooldown || 1);
         k.attack.recoveryMinSpeed = st.didHit ? 0.125 : 0.25;
         k.attack.timer = k.attack.recoveryDuration;
         k.attack.cooldown = k.attack.timer;
