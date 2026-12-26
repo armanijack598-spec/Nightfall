@@ -372,6 +372,7 @@ export function dropCarried(game, k, reason) {
   s.x = fixed.x;
   s.y = fixed.y;
   s.wiggle = 0;
+  if (s.adrenalinePending) game.activateAdrenaline?.(s);
   if (reason === "wiggle") {
     k.status = "stunned";
     k.stunTimer = 1.2;
@@ -450,6 +451,7 @@ export function rescueSurvivor(game, s, target) {
     game.applyStatusEffect?.(target, "broken", 14);
   }
   target.hookTimer = 0;
+  if (target.adrenalinePending) game.activateAdrenaline?.(target);
   const protectionTime = Math.max(4, target.isPlayer ? (game.playerMods?.unhookProtectionTime || 0) : (target.mods?.unhookProtectionTime || 0));
   target.unhookProtectionUntil = game.time + protectionTime;
   target.hitProtectionUntil = game.time + protectionTime;
