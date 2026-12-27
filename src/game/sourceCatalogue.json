@@ -429,12 +429,12 @@
     {
       "id": "hex_ruin",
       "name": "Hex: Ruin",
-      "desc": "A Hex that causes all Generators not currently being repaired to regress automatically at 150% of the normal regression rate. Its effects end when its Hex Totem is cleansed or blessed."
+      "desc": "A Hex that causes all Generators not currently being repaired to regress automatically at 150% of the normal regression rate. Hex Totem cleansing is not modeled."
     },
     {
       "id": "hex_noed",
       "name": "Hex: No One Escapes Death",
-      "desc": "When the Exit Gates are powered, if a Dull Totem remains, it becomes a Hex Totem. Survivors become Exposed and you gain 4% Haste. Survivors can locate the Hex Totem as its Aura gradually becomes visible."
+      "desc": "When the Exit Gates are powered, Survivors become Exposed and you gain 4% Haste. Dull/Hex Totem spawning, aura reveal, and cleansing are not modeled."
     },
     {
       "id": "overwhelming",
