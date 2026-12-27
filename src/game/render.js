@@ -309,6 +309,7 @@ export class Renderer {
           this._drawHatch(ctx, game, inView);
           this._drawRemovalBoxes(ctx, game, inView);
           this._drawGenerators(ctx, game, inView);
+          this._drawTrails(ctx, game, inView);
           this._drawHooks(ctx, game, inView);
           this._drawTotems(ctx, game, inView);
           this._drawLockers(ctx, game, inView);
@@ -837,6 +838,30 @@ export class Renderer {
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.arc(x + 10, y - 20, 5, -0.4, Math.PI * 1.1);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  _drawTrails(ctx, game, inView) {
+    if (game.mode !== "killer") return;
+    for (const trail of game.trails || []) {
+      if (!inView(trail.x, trail.y, 10)) continue;
+      const remaining = Math.max(0, Math.min(1, (trail.expiresAt - game.time) / (trail.type === "blood" ? 8 : 5)));
+      ctx.save();
+      ctx.globalAlpha = remaining * 0.75;
+      if (trail.type === "blood") {
+        ctx.fillStyle = "#b91c1c";
+        ctx.beginPath(); ctx.ellipse(trail.x, trail.y, 4, 3, 0, 0, Math.PI * 2); ctx.fill();
+      } else {
+        ctx.strokeStyle = "#fb7185";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(trail.x - 5, trail.y - 3);
+        ctx.lineTo(trail.x + 4, trail.y + 2);
+        ctx.moveTo(trail.x - 3, trail.y + 4);
+        ctx.lineTo(trail.x + 5, trail.y - 2);
         ctx.stroke();
       }
       ctx.restore();
