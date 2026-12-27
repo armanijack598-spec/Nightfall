@@ -362,3 +362,8 @@ assert.match(killerAI, /hearRange \* \(n\.strength \|\| 1\)/, "Killer hearing mu
 assert.match(game, /if \(this\.hatch\?\.open\)[\s\S]{0,700}this\.killer\.mods\?\.noed[\s\S]{0,300}dullTotem\.hexType = "noed"/, "No One Escapes Death must also activate when the hatch is closed");
 
 assert.match(game, /if \(k\.mods\?\.playWithFood && !this\.config\.simulationAI\)[\s\S]{0,700}playWithFoodTokens = Math\.min\(3/, "Player-controlled Killers must gain Play With Your Food tokens after losing the Obsession");
+
+assert.ok(!perks.includes("balanced_landing"), "Balanced Landing must be removed from the 2D perk catalogue");
+assert.ok(!perks.includes("balanced_landing: { vaultSpeed"), "Balanced Landing must not leave behind a fake vault-speed effect");
+assert.match(perks, /streetwise: \{ description:[^\n]*Reduce Item consumption by 25%/, "Streetwise must remain in the perk catalogue");
+assert.match(perks, /overwhelming: \{ name: "Overwhelming Presence", description:[^\n]*consume Item charges 150% faster/, "Overwhelming Presence must remain in the perk catalogue");
