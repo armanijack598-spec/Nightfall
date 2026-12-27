@@ -180,7 +180,7 @@ function step(action) {
   };
   // Prioritize converting pressure into sacrifices, while still rewarding
   // hooks and generator regression. Escapes and completed generators are costly.
-  const reward =
+  let reward =
     (current.hits - previous.hits) * 0.2 +
     (current.downs - previous.downs) * 0.5 +
     (current.hooks - previous.hooks) * 1.3 +
