@@ -1,4 +1,4 @@
-"""Train a Nightfall tactical Killer policy with Stable-Baselines3 PPO."""
+"""Train a Nightfall tactical Killer policy with parallel Stable-Baselines3 PPO."""
 from __future__ import annotations
 
 import argparse
@@ -7,6 +7,7 @@ from pathlib import Path
 from stable_baselines3 import PPO
 from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.callbacks import BaseCallback
+from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv
 
 from nightfall_env import MAP_IDS, NightfallKillerEnv
 
@@ -47,32 +48,47 @@ class MapRewardCallback(BaseCallback):
         return True
 
 
+def make_env(rank: int):
+    """Create one independent simulator and stagger its first map for balanced coverage."""
+    def _init():
+        return Monitor(NightfallKillerEnv(killer_type="stalker", map_offset=rank))
+    return _init
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--timesteps", type=int, default=50_000)
     parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--envs", type=int, choices=(1, 2, 4), default=4)
     args = parser.parse_args()
     MODEL_DIR.mkdir(parents=True, exist_ok=True)
-    env = Monitor(NightfallKillerEnv(killer_type="stalker"))
+
+    # Keep the total rollout size constant as workers change. Four independent
+    # Node simulations collect more diverse experience concurrently.
+    rollout_size = 2048
+    n_steps = rollout_size // args.envs
+    env_fns = [make_env(rank) for rank in range(args.envs)]
+    env = DummyVecEnv(env_fns) if args.envs == 1 else SubprocVecEnv(env_fns, start_method="spawn")
+
     model_path = MODEL_DIR / "nightfall-stalker-ppo.zip"
     checkpoint_path = MODEL_DIR / "nightfall-stalker-ppo-checkpoint.zip"
     resume_path = checkpoint_path if checkpoint_path.exists() else model_path
 
-    if args.resume and resume_path.exists():
-        model = PPO.load(str(resume_path), env=env, device="cpu")
-        reset_steps = False
-    else:
-        model = PPO(
-            "MlpPolicy", env, learning_rate=3e-4, n_steps=1024,
-            batch_size=128, n_epochs=10, gamma=0.995, gae_lambda=0.95,
-            ent_coef=0.01,
-            policy_kwargs={"net_arch": {"pi": [64, 64], "vf": [64, 64]}},
-            tensorboard_log=str(ROOT / "training" / "logs"),
-            device="cpu", verbose=1, seed=20261224,
-        )
-        reset_steps = True
-
     try:
+        if args.resume and resume_path.exists():
+            model = PPO.load(str(resume_path), env=env, device="cpu")
+            reset_steps = False
+        else:
+            model = PPO(
+                "MlpPolicy", env, learning_rate=3e-4, n_steps=n_steps,
+                batch_size=256, n_epochs=5, gamma=0.995, gae_lambda=0.95,
+                ent_coef=0.01,
+                policy_kwargs={"net_arch": {"pi": [64, 64], "vf": [64, 64]}},
+                tensorboard_log=str(ROOT / "training" / "logs"),
+                device="cpu", verbose=1, seed=20261224,
+            )
+            reset_steps = True
+
         map_callback = MapRewardCallback(checkpoint_path)
         model.learn(
             total_timesteps=max(1, args.timesteps),
