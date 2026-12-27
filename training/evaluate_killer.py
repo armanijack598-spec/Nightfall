@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from collections import Counter
 from pathlib import Path
 from statistics import mean
 
@@ -12,7 +13,7 @@ from nightfall_env import MAP_IDS, NightfallKillerEnv
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_MODEL = ROOT / "training" / "models" / "nightfall-stalker-ppo.zip"
-METRICS = ("time", "hits", "downs", "hooks", "sacrifices", "escapes", "gens_done", "reward")
+METRICS = ("time", "hits", "downs", "hooks", "sacrifices", "escapes", "gens_done", "reward", "survivors_remaining")
 
 
 def run_episode(env: NightfallKillerEnv, seed: int, map_id: str, model: PPO | None) -> dict:
@@ -21,12 +22,14 @@ def run_episode(env: NightfallKillerEnv, seed: int, map_id: str, model: PPO | No
         raise RuntimeError(f"Map mismatch for seed {seed}: expected {map_id}, got {info.get('mapId')}")
     total_reward = 0.0
     terminated = truncated = False
+    action_counts: Counter[str] = Counter()
     while not (terminated or truncated):
         if model is None:
             action = 0
         else:
             action, _ = model.predict(observation, deterministic=True)
             action = int(action)
+        action_counts[str(action)] += 1
         observation, reward, terminated, truncated, info = env.step(action)
         total_reward += float(reward)
     return {
@@ -41,7 +44,14 @@ def run_episode(env: NightfallKillerEnv, seed: int, map_id: str, model: PPO | No
         "escapes": info.get("escapes", 0),
         "gens_done": info.get("gensDone", 0),
         "reward": round(total_reward, 3),
-        "ended": terminated,
+        "ended": bool(terminated),
+        "end_type": "match_end" if terminated else "time_limit",
+        "winner": info.get("winner"),
+        "outcome": info.get("outcome"),
+        "survivor_statuses": info.get("survivorStatuses", {}),
+        "survivors_remaining": info.get("survivorsRemaining", 0),
+        "gates_open": info.get("gatesOpen", 0),
+        "action_counts": dict(action_counts),
     }
 
 
@@ -50,15 +60,22 @@ def summarize(rows: list[dict]) -> dict:
         "episodes": len(rows),
         "averages": {key: round(mean(float(row[key] or 0) for row in rows), 3) for key in METRICS},
         "completed_matches": sum(bool(row["ended"]) for row in rows),
+        "time_limit_matches": sum(row["end_type"] == "time_limit" for row in rows),
+        "winner_counts": dict(Counter(row["winner"] or "time_limit" for row in rows)),
+        "survivor_status_totals": dict(sum((Counter(row["survivor_statuses"]) for row in rows), Counter())),
+        "action_counts": dict(sum((Counter(row["action_counts"]) for row in rows), Counter())),
         "maps": {
             map_id: {
                 "episodes": sum(row["map_id"] == map_id for row in rows),
                 "map_name": next((row["map"] for row in rows if row["map_id"] == map_id), None),
                 "completed_matches": sum(bool(row["ended"]) for row in rows if row["map_id"] == map_id),
+                "time_limit_matches": sum(row["end_type"] == "time_limit" for row in rows if row["map_id"] == map_id),
                 "averages": {
                     key: round(mean(float(row[key] or 0) for row in rows if row["map_id"] == map_id), 3)
                     for key in METRICS
                 },
+                "action_counts": dict(sum((Counter(row["action_counts"]) for row in rows if row["map_id"] == map_id), Counter())),
+                "winner_counts": dict(Counter(row["winner"] or "time_limit" for row in rows if row["map_id"] == map_id)),
             }
             for map_id in MAP_IDS
         },
@@ -67,7 +84,7 @@ def summarize(rows: list[dict]) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--episodes", type=int, default=12, help="Total episodes per AI; must divide evenly across all authored maps.")
+    parser.add_argument("--episodes", type=int, default=16, help="Total episodes per AI; must divide evenly across all authored maps.")
     parser.add_argument("--seed-start", type=int, default=81000)
     parser.add_argument("--episode-seconds", type=int, default=240)
     parser.add_argument("--mode", choices=("both", "baseline", "policy"), default="both")
@@ -82,10 +99,7 @@ def main() -> None:
             parser.error(f"Trained model not found: {args.model}. Train one first.")
         model = PPO.load(str(args.model), device="cpu")
 
-    cases = [
-        (args.seed_start + i, MAP_IDS[i % len(MAP_IDS)])
-        for i in range(args.episodes)
-    ]
+    cases = [(args.seed_start + i, MAP_IDS[i % len(MAP_IDS)]) for i in range(args.episodes)]
     report: dict[str, object] = {
         "seed_start": args.seed_start,
         "episode_seconds": args.episode_seconds,
