@@ -24,7 +24,7 @@ import {
   createGate,
   createTrap,
 } from "./entities";
-import { computeModifiers, emptyModifiers, SURVIVOR_PERKS, KILLER_PERKS, ALL_PERKS, ADDON_CATALOGUE, KILLER_ADDONS } from "./perks";
+import { computeModifiers, emptyModifiers, SURVIVOR_PERKS, KILLER_PERKS, ALL_PERKS, ADDON_CATALOGUE, KILLER_ADDONS, SURVIVOR_ITEMS } from "./perks";
 import * as I from "./interactions";
 import { updateSurvivorAI } from "./ai/survivorAI";
 import { updateKillerAI, initKillerAI } from "./ai/killerAI";
@@ -167,6 +167,8 @@ export class Game {
           y: sp.y,
         });
         this.playerSurvivor = s;
+        s.itemId = SURVIVOR_ITEMS.some((item) => item.id === config.itemId) ? config.itemId : null;
+        s.itemCharges = s.itemId ? SURVIVOR_ITEMS.find((item) => item.id === s.itemId).charges : 0;
         if ((this.config.perks || []).includes("no_mither")) s.status = "injured";
         this.survivors.push(s);
       } else {
@@ -186,6 +188,8 @@ export class Game {
           { type: "rescue", perks: ["deliverance", "borrowed_time", "wells_make_it", "kindred"] },
         ];
         const metaBuild = Math.random() < 0.09 ? metaBuilds[Math.floor(Math.random() * metaBuilds.length)] : null;
+        s.itemId = Math.random() < 0.5 ? "medkit" : "toolbox";
+        s.itemCharges = SURVIVOR_ITEMS.find((item) => item.id === s.itemId).charges;
         const shuffled = [...SURVIVOR_PERKS].sort(() => Math.random() - 0.5);
         s.metaBuildType = metaBuild?.type || null;
         s.perkIds = metaBuild ? metaBuild.perks.filter((id) => SURVIVOR_PERKS.some((perk) => perk.id === id)) : shuffled.slice(0, 4).map((perk) => perk.id);
@@ -1910,7 +1914,14 @@ export class Game {
       if (s.healingTargetId) {
         const t = this.survivors.find((o) => o.id === s.healingTargetId);
         if (t && t.status === "injured" && !this.hasStatusEffect(t, "broken") && !I.getMods(this, t).noMither && I.dist(s.x, s.y, t.x, t.y) < 46) {
-          t.healProgress += (actionDt / SURVIVOR_BASE.healTime) * (mods.healSpeed || 1) * (mods.allActionSpeed || 1) * resilienceMultiplier * thanatophobiaFactor * wellMakeItMultiplier * (s.hasImplant ? 0.5 * (this.killer.mods?.implantActionMult || 1) : 1) * (this.hasStatusEffect(t, "mangled") ? 0.75 : 1);
+          const medkitActive = s.itemId === "medkit" && (s.itemCharges || 0) > 0;
+          t.healProgress += (actionDt / SURVIVOR_BASE.healTime) * (mods.healSpeed || 1) * (mods.allActionSpeed || 1) * resilienceMultiplier * thanatophobiaFactor * wellMakeItMultiplier * (medkitActive ? 1.5 : 1) * (s.hasImplant ? 0.5 * (this.killer.mods?.implantActionMult || 1) : 1) * (this.hasStatusEffect(t, "mangled") ? 0.75 : 1);
+          if (medkitActive) {
+            const nearbyStreetwise = this.survivors.some((ally) => ally !== s && ally.status !== "escaped" && ally.status !== "sacrificed" && (ally.mods?.streetwise || (ally.isPlayer && this.playerMods.streetwise)) && I.dist(ally.x, ally.y, s.x, s.y) <= 8 * 28);
+            const streetwiseFactor = mods.streetwise || nearbyStreetwise ? 0.75 : 1;
+            const overwhelmingFactor = this.killer.mods?.overwhelming && I.dist(this.killer.x, this.killer.y, s.x, s.y) <= 32 * 28 ? 2.5 : 1;
+            s.itemCharges = Math.max(0, s.itemCharges - actionDt * streetwiseFactor * overwhelmingFactor);
+          }
           if (t.healProgress >= 1) {
             t.healProgress = 0;
             t.status = "healthy";
@@ -1935,7 +1946,14 @@ export class Game {
 
       // SELF HEAL
       if (s.selfHealing && s.status === "injured" && !mods.noMither && !this.hasStatusEffect(s, "broken")) {
-        s.healProgress += (actionDt / SURVIVOR_BASE.selfHealTime) * (mods.selfHealSpeed || 1) * (mods.allActionSpeed || 1) * resilienceMultiplier * thanatophobiaFactor * (this.hasStatusEffect(s, "mangled") ? 0.75 : 1);
+        const medkitActive = s.itemId === "medkit" && (s.itemCharges || 0) > 0;
+        s.healProgress += (actionDt / SURVIVOR_BASE.selfHealTime) * (mods.selfHealSpeed || 1) * (mods.allActionSpeed || 1) * resilienceMultiplier * thanatophobiaFactor * (medkitActive ? 1.5 : 1) * (this.hasStatusEffect(s, "mangled") ? 0.75 : 1);
+        if (medkitActive) {
+          const nearbyStreetwise = this.survivors.some((ally) => ally !== s && ally.status !== "escaped" && ally.status !== "sacrificed" && (ally.mods?.streetwise || (ally.isPlayer && this.playerMods.streetwise)) && I.dist(ally.x, ally.y, s.x, s.y) <= 8 * 28);
+          const streetwiseFactor = mods.streetwise || nearbyStreetwise ? 0.75 : 1;
+          const overwhelmingFactor = this.killer.mods?.overwhelming && I.dist(this.killer.x, this.killer.y, s.x, s.y) <= 32 * 28 ? 2.5 : 1;
+          s.itemCharges = Math.max(0, s.itemCharges - actionDt * streetwiseFactor * overwhelmingFactor);
+        }
         if (s.healProgress >= 1) {
           s.healProgress = 0;
           s.status = "healthy";
@@ -2039,7 +2057,16 @@ export class Game {
           const perkIds = sv?.isPlayer ? (this.config.perks || []) : (sv?.perkIds || []);
           const resilienceFactor = mods.resilience && sv?.status === "injured" ? 1.09 : 1;
           const implantAction = sv?.hasImplant ? ((this.killerDef.implant?.actionSpeedMult || 0.5) * (this.killer.mods?.implantActionMult || 1)) : 1;
-          const contribution = SURVIVOR_BASE.repairRate * mult * mods.repairSpeed * resilienceFactor * thanatophobiaRepairFactor * (mods.allActionSpeed || 1) * implantAction * this.recorderScale(sv, "pace") * (this.isRecorderActor(sv) ? this.recorderScale(sv, "generator") : 1);
+          const itemActive = sv?.itemId === "toolbox" && (sv.itemCharges || 0) > 0;
+          const itemSpeed = itemActive ? 1.5 : 1;
+          const contribution = SURVIVOR_BASE.repairRate * mult * mods.repairSpeed * resilienceFactor * thanatophobiaRepairFactor * (mods.allActionSpeed || 1) * implantAction * itemSpeed * this.recorderScale(sv, "pace") * (this.isRecorderActor(sv) ? this.recorderScale(sv, "generator") : 1);
+          if (itemActive) {
+            const nearbyStreetwise = this.survivors.some((ally) => ally !== sv && ally.status !== "escaped" && ally.status !== "sacrificed" && (ally.mods?.streetwise || (ally.isPlayer && this.playerMods.streetwise)) && I.dist(ally.x, ally.y, sv.x, sv.y) <= 8 * 28);
+            const ownStreetwise = !!mods.streetwise;
+            const streetwiseFactor = ownStreetwise || nearbyStreetwise ? 0.75 : 1;
+            const overwhelmingFactor = this.killer.mods?.overwhelming && I.dist(this.killer.x, this.killer.y, sv.x, sv.y) <= 32 * 28 ? 2.5 : 1;
+            sv.itemCharges = Math.max(0, sv.itemCharges - dt * streetwiseFactor * overwhelmingFactor);
+          }
           rate += contribution;
           if (mods.wiretap) sv.wiretapRepairCharge = Math.min(50, (sv.wiretapRepairCharge || 0) + contribution * dt);
         }
@@ -2562,6 +2589,7 @@ export class Game {
       survivorLoadouts: this.survivors.map((sv) => ({ name: sv.isPlayer ? "You" : sv.name, build: sv.metaBuildType || null, perks: (sv.isPlayer ? (this.mode === "survivor" ? (this.config.perks || []) : []) : (sv.perkIds || [])).map((id) => { const p = ALL_PERKS.find((item) => item.id === id); return p ? { id: p.id, name: p.name, icon: p.icon || "✦", description: p.description } : null; }).filter(Boolean), addons: (sv.isPlayer && this.mode === "survivor" ? (this.config.addons || []) : (sv.addonIds || [])).map((id) => { const a = ADDON_CATALOGUE.find((item) => item.id === id); return a ? { id: a.id, name: a.name, rarity: a.rarity, description: a.description } : null; }).filter(Boolean) })),
       survivorPerks: (this.mode === "survivor" ? (this.config.perks || []) : []).map((id) => { const p = ALL_PERKS.find((item) => item.id === id); return p ? { id: p.id, name: p.name, icon: p.icon || "✦", description: p.description } : null; }).filter(Boolean),
       playerAddons: (this.mode === "survivor" ? (this.config.addons || []) : []).map((id) => { const a = ADDON_CATALOGUE.find((item) => item.id === id); return a ? { id: a.id, name: a.name, rarity: a.rarity, description: a.description } : null; }).filter(Boolean),
+      playerItem: this.mode === "survivor" && ps.itemId ? { id: ps.itemId, name: SURVIVOR_ITEMS.find((item) => item.id === ps.itemId)?.name || ps.itemId, charges: ps.itemCharges || 0, maxCharges: SURVIVOR_ITEMS.find((item) => item.id === ps.itemId)?.charges || 0 } : null,
       playerStats: this.mode === "survivor" ? { ...this.playerSurvivor.stats } : { ...this.killer.stats },
     };
     this.emitSnapshot(true);
