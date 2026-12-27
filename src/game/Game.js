@@ -1739,13 +1739,13 @@ export class Game {
       }
       if (s.status === "injured" && this.time >= (s.nextBloodAt || 0)) {
         s.nextBloodAt = this.time + 1.1;
-        if (!lowProfileActive) {
+        if (!lowProfileActive && !mods.noMither) {
           this.trails.push({ type: "blood", x: s.x, y: s.y, ownerId: s.id, t: this.time, expiresAt: this.time + 8 });
         }
       }
       if (s.status === "injured" && this.time >= (s.nextGruntAt || 0)) {
         s.nextGruntAt = this.time + 4.5;
-        if (!lowProfileActive) this.noiseEvents.push({ type: "grunt", x: s.x, y: s.y, survivorId: s.id, t: this.time });
+        if (!lowProfileActive) this.noiseEvents.push({ type: "grunt", x: s.x, y: s.y, survivorId: s.id, strength: mods.noMither ? 0.25 : 1, t: this.time });
       }
       if (mods.spineChill && this.killer && this.time >= (s.spineChillReadyAt || 0) && this.time >= (s.spineChillUntil || 0)) {
         const gazeDistance = I.dist(s.x, s.y, this.killer.x, this.killer.y);
@@ -2319,6 +2319,20 @@ export class Game {
             this.hatch.open = false;
             this.hatch.closed = true;
             this.powerOn = true;
+            if (this.killer.mods?.noed) {
+              const dullTotem = this.totems.find((totem) => !totem.cleansed && !totem.hex);
+              if (dullTotem) {
+                dullTotem.hex = true;
+                dullTotem.hexType = "noed";
+                this.killer.noedActive = true;
+                for (const survivor of this.survivors) survivor.statusEffects.exposed = Infinity;
+                this.pushMessage("Hex: No One Escapes Death has activated!");
+              }
+            }
+            if (this.killer.mods?.rancor) {
+              const obsession = this.survivors.find((survivor) => survivor.id === this.obsessionId);
+              if (obsession) obsession.statusEffects.exposed = Infinity;
+            }
             for (const gate of this.gates) gate.powered = true;
             for (const gen of this.generators) {
               if (!gen.repaired) {
