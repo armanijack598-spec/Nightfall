@@ -6,11 +6,12 @@ on:
       timesteps:
         description: "Fresh PPO training run across all four authored maps"
         required: true
-        default: "50000"
+        default: "75000"
         type: choice
         options:
           - "25000"
           - "50000"
+          - "75000"
       resume_run_id:
         description: "Optional previous training run ID whose artifact should be resumed"
         required: false
