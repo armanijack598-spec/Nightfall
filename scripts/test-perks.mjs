@@ -360,3 +360,5 @@ assert.match(game, /!lowProfileActive && !mods\.noMither[\s\S]{0,120}type: "bloo
 assert.match(game, /strength: mods\.noMither \? 0\.25 : 1/, "No Mither must reduce tracking-noise range by 75 percent");
 assert.match(killerAI, /hearRange \* \(n\.strength \|\| 1\)/, "Killer hearing must respect reduced Grunt noise range");
 assert.match(game, /if \(this\.hatch\?\.open\)[\s\S]{0,700}this\.killer\.mods\?\.noed[\s\S]{0,300}dullTotem\.hexType = "noed"/, "No One Escapes Death must also activate when the hatch is closed");
+
+assert.match(game, /if \(k\.mods\?\.playWithFood && !this\.config\.simulationAI\)[\s\S]{0,700}playWithFoodTokens = Math\.min\(3/, "Player-controlled Killers must gain Play With Your Food tokens after losing the Obsession");
