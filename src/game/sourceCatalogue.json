@@ -121,14 +121,6 @@
       "unlock": 10
     },
     {
-      "id": "balanced_landing",
-      "icon": "🪶",
-      "name": "Balanced Landing",
-      "desc": "After falling from a height, suppress the related landing noises, reduce landing stagger by 75%, and gain 50% Haste for 3 seconds. Then become Exhausted for 40 seconds.",
-      "tag": "defense",
-      "unlock": 5
-    },
-    {
       "id": "self_medicate",
       "icon": "🧴",
       "name": "Self Medicate",
