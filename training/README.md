@@ -8,7 +8,8 @@ This is an **offline, free-to-run PPO experiment** using Stable-Baselines3. It r
 - Observations include Killer state, visible Survivor information, generator intel, gate discovery, and map identity for all four authored maps.
 - Actions: use normal AI behavior, or select one of seven generator slots as the patrol objective.
 - Existing chase, pickup, carry, search, ability, attack, collision, and A* movement behavior stays in the normal Killer AI. The learned policy only chooses generator pressure when the Killer is not in an active chase/search/carry state.
-- Rewards reflect hits, downs, hooks, sacrifices, generator completion/progress, escapes, and generator kicks.
+- Rewards reflect hits, downs, hooks, sacrifices, generator completion/progress, escapes, generator kicks, and match outcomes. Generator regression earns positive reward, elapsed time has a small cost, killer match wins receive a terminal bonus, and time-limit outcomes receive a penalty.
+- The seven generator action slots are shuffled deterministically per episode, with observation slots using the same mapping. This prevents PPO from relying on a fixed generator index and encourages decisions based on the observed generator state.
 
 This is intentionally a narrow first experiment. It does **not** claim to learn chase mind-games, pallet decisions, or ability timing. Those are later action layers after this patrol policy is evaluated.
 
