@@ -376,3 +376,7 @@ assert.match(game, /medkitActive \? 1\.5 : 1/, "Med-Kits must increase healing s
 assert.match(game, /streetwiseFactor = ownStreetwise \|\| nearbyStreetwise \? 0\.75 : 1/, "Streetwise must reduce item consumption for nearby Survivors");
 assert.match(game, /overwhelmingFactor = this\.killer\.mods\?\.overwhelming && I\.dist\(this\.killer\.x, this\.killer\.y, sv\.x, sv\.y\) <= 32 \* 28 \? 2\.5 : 1/, "Overwhelming Presence must increase item consumption in Terror Radius");
 assert.match(menu, /id="survivor-item"[\s\S]{0,400}SURVIVOR_ITEMS\.map/, "Survivor item selection must be available in the loadout");
+
+assert.match(perks, /mods\.streetwise = mods\.streetwise \|\| !!e\.streetwise/, "Streetwise must be included in modifier aggregation");
+assert.match(perks, /mods\.overwhelming = mods\.overwhelming \|\| !!e\.overwhelming/, "Overwhelming Presence must be included in modifier aggregation");
+assert.match(perks, /streetwise: false,[\s\S]{0,50}overwhelming: false/, "Item perk modifier flags must have defaults");
