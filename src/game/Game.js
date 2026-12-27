@@ -180,7 +180,7 @@ export class Game {
         });
         const metaBuilds = [
           { type: "chase", perks: ["sprint_burst", "lithe", "overcome", "fixated"] },
-          { type: "loop", perks: ["balanced_landing", "windows_opp", "lithe", "fixated"] },
+          { type: "loop", perks: ["windows_opp", "lithe", "fixated", "resilience"] },
           { type: "heal", perks: ["field_medic", "botany_knowledge", "wells_make_it", "borrowed_time"] },
           { type: "repair", perks: ["technician", "hyperfocus", "streetwise", "resilience"] },
           { type: "rescue", perks: ["deliverance", "borrowed_time", "wells_make_it", "kindred"] },
