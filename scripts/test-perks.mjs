@@ -347,8 +347,8 @@ assert.match(render, /mods\.clairvoyance && game\.time < \(ps\.clairvoyanceUntil
 
 assert.match(perks, /low_profile: \{ description:[^\n]*implemented: true, effects: \{ lowProfile: true \}/, "Low Profile must be implemented");
 assert.match(game, /remainingSurvivors\.length === 1 && !s\.lowProfileTriggered[\s\S]{0,120}s\.lowProfileUntil = this\.time \+ 90/, "Low Profile must activate for 90 seconds when the Survivor is last alive");
-assert.match(game, /type: "scratch"[\s\S]{0,180}if \(!lowProfileActive\)/, "Low Profile must suppress Scratch Mark trails");
-assert.match(game, /type: "blood"[\s\S]{0,180}if \(!lowProfileActive\)/, "Low Profile must suppress Blood Pool trails");
+assert.match(game, /if \(!lowProfileActive\)[\s\S]{0,180}type: "scratch"/, "Low Profile must suppress Scratch Mark trails");
+assert.match(game, /if \(!lowProfileActive && !mods\.noMither\)[\s\S]{0,180}type: "blood"/, "Low Profile and No Mither must suppress Blood Pool trails");
 assert.match(render, /_drawTrails\(ctx, game, inView\)[\s\S]{0,120}game\.mode !== "killer"/, "Only the Killer must see survivor tracking trails");
 
 assert.match(game, /type: "scratch"[\s\S]{0,120}expiresAt: this\.time \+ 5/, "Running Survivors must leave temporary Scratch Mark trails");
