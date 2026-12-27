@@ -1,3 +1,8 @@
+export const SURVIVOR_ITEMS = [
+  { id: "medkit", name: "Med-Kit", charges: 16, description: "Use while healing yourself or another Survivor. Increases healing speed by 50% and consumes charges while healing." },
+  { id: "toolbox", name: "Toolbox", charges: 20, description: "Use while repairing a Generator. Increases repair speed by 50% and consumes charges while repairing." },
+];
+
 // Extensible perk system: definitions + modifier aggregation
 import sourceCatalogue from "./sourceCatalogue.json";
 export const SURVIVOR_PERKS = [
@@ -553,7 +558,7 @@ const DBD_SURVIVOR_REFERENCE = {
   low_profile: { description: "When you are the last Survivor remaining, suppress your Scratch Marks, Pools of Blood, and Grunts of Pain for 90 seconds.", implemented: true, effects: { lowProfile: true }, implementationNote: "Scratch Marks and Blood Pools are generated as Killer-visible trails and hidden for 90 seconds when you are the last Survivor. Grunts are represented by tracking-noise clues rather than a dedicated audio cue." },
   overcome: { description: "When you lose a Health State from full health, extend the resulting sprint burst by 2 seconds. Then become Exhausted for 40 seconds.", implemented: true, effects: { overcome: true } },
   fixated: { description: "Increase your Walking speed by 20% and gain the ability to see your own Scratch Marks.", implemented: true, effects: { walkSpeed: 1.2 }, implementationNote: "The 20% walking-speed bonus is active. Personal Scratch Mark visualization is not modeled." },
-  streetwise: { description: "Reduce Item consumption by 25% for yourself and Survivors within 8 metres.", implemented: false, implementationNote: "The game has no Item charge or shared Item-consumption system." },
+  streetwise: { description: "Reduce Item consumption by 25% for yourself and Survivors within 8 metres.", implemented: true, effects: { streetwise: true }, implementationNote: "Reduces Med-Kit and Toolbox charge consumption by 25% for you and nearby Survivors carrying an Item." },
   unbreakable: { description: "Recover from the Dying State 35% faster. Once per Trial, you can fully recover from the Dying State without help.", implemented: true, effects: { selfRecoverSpeed: 1.35, unbreakable: true } },
   resilience: { description: "While injured, increase healing, repairing, unhooking, vaulting, gate-opening, chest-searching, and totem interaction speeds by 9%.", implemented: true, effects: { resilience: true } },
   deliverance: { description: "After safely unhooking another Survivor, gain one guaranteed successful Self-Unhook during your first Hook Stage. You then suffer Broken for 120 seconds.", implemented: true, effects: { deliverance: true } },
@@ -584,7 +589,7 @@ const DBD_KILLER_REFERENCE = {
   ruin: { description: "A Hex that causes all Generators not currently being repaired to regress automatically at 150% of the normal regression rate. Its effect ends when its Hex Totem is cleansed.", implemented: true, effects: { hexRuin: true }, implementationNote: "Automatic 150% regression is active and ends when the Hex Totem is cleansed." },
   hex_ruin: { description: "A Hex that causes all Generators not currently being repaired to regress automatically at 150% of the normal regression rate. Its effect ends when its Hex Totem is cleansed.", implemented: true, effects: { hexRuin: true }, implementationNote: "Automatic 150% regression is active and ends when the Hex Totem is cleansed." },
   hex_noed: { name: "Hex: No One Escapes Death", description: "When the Exit Gates are powered, if a Dull Totem remains, it becomes a Hex Totem. Survivors become Exposed and you gain 4% Haste until it is cleansed.", implemented: true, effects: { noed: true }, implementationNote: "No One Escapes Death activates only if a Dull Totem remains; cleansing that Totem removes its Haste and Exposed effects." },
-  overwhelming: { name: "Overwhelming Presence", description: "Survivors within your Terror Radius consume Item charges 150% faster.", implemented: false, implementationNote: "The game has no Item charge-consumption system." },
+  overwhelming: { name: "Overwhelming Presence", description: "Survivors within your Terror Radius consume Item charges 150% faster.", implemented: true, effects: { overwhelming: true }, implementationNote: "Survivors within the Killer's 32-metre Terror Radius consume Med-Kit and Toolbox charges at 250% of their normal rate." },
   unnerving: { name: "Unnerving Presence", description: "While Survivors are within your Terror Radius, Skill Checks occur 10% more often and their success zones are reduced by 60%.", implemented: true, effects: { unnervingPresence: true } },
   thanatophobia: { description: "For each injured, dying, or hooked Survivor, all Survivors repair, heal, and sabotage 3% slower, up to 12%.", implemented: true, effects: { thanatophobia: true } },
   nurses_calling: { name: "A Nurse's Calling", description: "Reveal the Auras of Survivors who are healing or being healed within 32 metres.", implemented: true, effects: { healingAuraRange: 32 * 28 } },
