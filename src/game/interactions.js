@@ -54,8 +54,7 @@ export function startSkillCheck(game, s, gen) {
     return;
   }
   if (s.isPlayer && !game.config?.simulationAI) {
-    const saveBestStacks = Math.min(8, game.killer?.perkStacks?.save_best || 0);
-    const killerPressure = (game.killer?.mods?.skillZonePressure || 1) * (1 - saveBestStacks * 0.05) * (unnervingActive ? 0.4 : 1);
+    const killerPressure = (game.killer?.mods?.skillZonePressure || 1) * (unnervingActive ? 0.4 : 1);
     const zoneWidth = Math.PI * 2 * SURVIVOR_BASE.skillZone * mods.skillZone * killerPressure;
     s.skillCheck = {
       genId: gen.id,
@@ -70,8 +69,7 @@ export function startSkillCheck(game, s, gen) {
   } else {
     // AI auto-resolves after a short beat
     const baseChance = game.config?.simulationAI && s.isPlayer ? 0.94 : (s.archetype ? s.archetype.skillChance : 0.8);
-    const saveBestStacks = Math.min(8, game.killer?.perkStacks?.save_best || 0);
-    const pressure = (game.killer?.mods?.skillZonePressure || 1) * (1 - saveBestStacks * 0.05) * (unnervingActive ? 0.4 : 1);
+    const pressure = (game.killer?.mods?.skillZonePressure || 1) * (unnervingActive ? 0.4 : 1);
     const chance = Math.max(0.05, Math.min(0.98, baseChance * pressure + Math.max(0, mods.skillZone - 1) * 0.2));
     s.ai.pendingSkill = { genId: gen.id, at: game.time + 0.45, willSucceed: Math.random() < chance, willBonus: Math.random() < 0.25 };
   }
@@ -83,8 +81,7 @@ export function startHealingSkillCheck(game, s, target) {
   const mods = getMods(game, s);
   const killerMods = game.killer?.mods || game.emptyMods;
   const unnervingActive = !!killerMods.unnervingPresence && dist(s.x, s.y, game.killer.x, game.killer.y) <= 32 * 28;
-  const saveBestStacks = Math.min(8, game.killer?.perkStacks?.save_best || 0);
-  const pressure = (killerMods.skillZonePressure || 1) * (1 - saveBestStacks * 0.05) * (unnervingActive ? 0.4 : 1);
+  const pressure = (killerMods.skillZonePressure || 1) * (unnervingActive ? 0.4 : 1);
   const zoneWidth = Math.PI * 2 * SURVIVOR_BASE.skillZone * mods.skillZone * pressure;
   const duration = SURVIVOR_BASE.skillSweep / (mods.skillSweepSpeed || 1) / (killerMods.skillSweepSpeed || 1) / (unnervingActive ? 1.1 : 1) / (1 + (s.hyperfocusStacks || 0) * 0.04);
   if (s.isPlayer && !game.config?.simulationAI) {
@@ -121,7 +118,6 @@ export function resolveSkillCheck(game, s, success, bonus = false) {
   s.skillCheck = null;
   if (healingCheck ? (!healTarget || healTarget.status !== "injured") : (!gen || gen.repaired)) return;
   if (success) {
-    if (gen && game.config?.perks?.includes("save_best") && game.killer?.perkStacks) game.killer.perkStacks.save_best = Math.min(8, game.killer.perkStacks.save_best + 1);
     let hyperfocusBonus = 0;
     if (mods.hyperfocus) {
       if (bonus) {
@@ -498,6 +494,10 @@ export function hookSurvivor(game, k, s, hook) {
   k.status = "idle";
   k.action = null;
   k.stats.hooks++;
+  if (s.id === game.obsessionId && getMods(game, s).bloodPact) {
+    const replacement = game.survivors.find((survivor) => survivor.id !== s.id && !["hooked", "carried", "sacrificed", "escaped"].includes(survivor.status));
+    game.obsessionId = replacement?.id || null;
+  }
   if (k.mods?.noWayOut && !s.noWayOutTokenGranted) {
     k.noWayOutTokens = Math.min(4, (k.noWayOutTokens || 0) + 1);
     s.noWayOutTokenGranted = true;
@@ -592,7 +592,14 @@ export function rescueSurvivor(game, s, target) {
 }
 
 // ---- Attacks ----
-export function applyHit(game, k, s) {
+function recordSaveBestToken(game, k, s, isBasicAttack) {
+  if (!isBasicAttack || !k.mods?.saveBest) return;
+  k.perkStacks = k.perkStacks || {};
+  const stacks = k.perkStacks.save_best || 0;
+  k.perkStacks.save_best = s.id === game.obsessionId ? Math.max(0, stacks - 2) : Math.min(8, stacks + 1);
+}
+
+export function applyHit(game, k, s, isBasicAttack = false) {
   if (game.isSurvivorInvincible?.(s)) return false;
   if (game.mode === "survivor" && s?.isPlayer && game.cheats?.godMode) return false;
   if (!s || game.time < (s.hitProtectionUntil || 0) || s.status === "hooked" || s.status === "carried" || s.status === "sacrificed" || s.status === "escaped") return false;
@@ -607,6 +614,7 @@ export function applyHit(game, k, s) {
     s.hasteMult = 1.5;
     game.applyStatusEffect?.(s, "haste", 1.8);
     k.stats.hits++;
+    recordSaveBestToken(game, k, s, isBasicAttack);
     if (k.ai) {
       k.ai.bloodlust = 0;
       k.ai.chaseTime = 0;
@@ -633,6 +641,7 @@ export function applyHit(game, k, s) {
     return false;
   }
   k.stats.hits++;
+  recordSaveBestToken(game, k, s, isBasicAttack);
   if(k.ai){k.ai.bloodlust=0;k.ai.chaseTime=0;k.ai.lastHitTargetId=s.id;k.ai.lastHitAt=game.time;k.ai.targetLastLOSTAt=game.time;}
   s.killerCollisionIgnoreUntil=game.time+0.65;
   game.audio.hit();
