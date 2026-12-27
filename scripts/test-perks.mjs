@@ -299,3 +299,8 @@ assert.match(game, /const canNoMither = !!mods\.noMither[\s\S]{0,450}if \(canSel
 assert.match(game, /if \(mods\.buckleUp\)[\s\S]{0,180}t\.hasteMult = 1\.5/, "Buckle Up must grant 50% Haste after a revive");
 assert.match(render, /const buckleUpReveal = [\s\S]{0,600}buckleUp/, "Buckle Up must reveal the Killer Aura during a revive");
 assert.match(game, /Hold to recover yourself/, "No Mither and Unbreakable must expose a clear self-recovery prompt");
+
+assert.match(perks, /ruin: \{[^\n]*implemented: true, effects: \{ passiveRegression: 0\.275 \}/, "Hex: Ruin must add 50% to the normal generator regression rate");
+assert.match(perks, /hex_ruin: \{[^\n]*implemented: true, effects: \{ passiveRegression: 0\.275 \}/, "Hex: Ruin alias must use the same regression effect");
+assert.match(perks, /hex_noed: \{[^\n]*implemented: true, effects: \{ endgameSpeed: 1\.04, endgameExposed: true \}/, "No One Escapes Death must provide endgame Haste and Exposed");
+assert.match(game, /this\.killer\.mods\?\.endgameExposed[\s\S]{0,180}statusEffects\.exposed = Infinity/, "No One Escapes Death must expose Survivors when gates are powered");
