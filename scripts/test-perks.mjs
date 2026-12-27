@@ -367,3 +367,12 @@ assert.ok(!perks.includes("balanced_landing"), "Balanced Landing must be removed
 assert.ok(!perks.includes("balanced_landing: { vaultSpeed"), "Balanced Landing must not leave behind a fake vault-speed effect");
 assert.match(perks, /streetwise: \{ description:[^\n]*Reduce Item consumption by 25%/, "Streetwise must remain in the perk catalogue");
 assert.match(perks, /overwhelming: \{ name: "Overwhelming Presence", description:[^\n]*consume Item charges 150% faster/, "Overwhelming Presence must remain in the perk catalogue");
+
+assert.match(perks, /export const SURVIVOR_ITEMS = \[[\s\S]*id: "medkit"[\s\S]*id: "toolbox"/, "Survivor Med-Kit and Toolbox items must exist");
+assert.match(perks, /streetwise: \{ description:[^\n]*implemented: true, effects: \{ streetwise: true \}/, "Streetwise must be implemented");
+assert.match(perks, /overwhelming: \{ name: "Overwhelming Presence", description:[^\n]*implemented: true, effects: \{ overwhelming: true \}/, "Overwhelming Presence must be implemented");
+assert.match(game, /itemSpeed = itemActive \? 1\.5 : 1/, "Toolboxes must increase Generator repair speed while consuming charges");
+assert.match(game, /medkitActive \? 1\.5 : 1/, "Med-Kits must increase healing speed while consuming charges");
+assert.match(game, /streetwiseFactor = ownStreetwise \|\| nearbyStreetwise \? 0\.75 : 1/, "Streetwise must reduce item consumption for nearby Survivors");
+assert.match(game, /overwhelmingFactor = this\.killer\.mods\?\.overwhelming && I\.dist\(this\.killer\.x, this\.killer\.y, sv\.x, sv\.y\) <= 32 \* 28 \? 2\.5 : 1/, "Overwhelming Presence must increase item consumption in Terror Radius");
+assert.match(menu, /id="survivor-item"[\s\S]{0,400}SURVIVOR_ITEMS\.map/, "Survivor item selection must be available in the loadout");
