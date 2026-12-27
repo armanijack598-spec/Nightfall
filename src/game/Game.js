@@ -1734,16 +1734,18 @@ export class Game {
       if (movingForTrail && this.time >= (s.nextScratchAt || 0)) {
         s.nextScratchAt = this.time + 0.22;
         if (!lowProfileActive) {
-          this.trails.push({ type: "scratch", x: s.x, y: s.y, ownerId: s.id, expiresAt: this.time + 5 });
-          this.noiseEvents.push({ type: "scratch", x: s.x, y: s.y, survivorId: s.id, t: this.time });
+          this.trails.push({ type: "scratch", x: s.x, y: s.y, ownerId: s.id, t: this.time, expiresAt: this.time + 5 });
         }
       }
       if (s.status === "injured" && this.time >= (s.nextBloodAt || 0)) {
         s.nextBloodAt = this.time + 1.1;
         if (!lowProfileActive) {
-          this.trails.push({ type: "blood", x: s.x, y: s.y, ownerId: s.id, expiresAt: this.time + 8 });
-          this.noiseEvents.push({ type: "grunt", x: s.x, y: s.y, survivorId: s.id, t: this.time });
+          this.trails.push({ type: "blood", x: s.x, y: s.y, ownerId: s.id, t: this.time, expiresAt: this.time + 8 });
         }
+      }
+      if (s.status === "injured" && this.time >= (s.nextGruntAt || 0)) {
+        s.nextGruntAt = this.time + 4.5;
+        if (!lowProfileActive) this.noiseEvents.push({ type: "grunt", x: s.x, y: s.y, survivorId: s.id, t: this.time });
       }
       if (mods.spineChill && this.killer && this.time >= (s.spineChillReadyAt || 0) && this.time >= (s.spineChillUntil || 0)) {
         const gazeDistance = I.dist(s.x, s.y, this.killer.x, this.killer.y);
