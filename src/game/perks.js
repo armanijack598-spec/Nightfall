@@ -546,8 +546,8 @@ const DBD_SURVIVOR_REFERENCE = {
   second_wind: { description: "After you finish healing another Survivor, Second Wind activates. After you are unhooked, you become Broken; after 20 seconds, you automatically heal one Health State. The effect is cancelled if you are put into the Dying State first.", implemented: true, effects: { secondWind: true } },
   windows_opp: { description: "Reveal the Auras of Pallets and Windows within 24 metres. Vault Windows 10% faster. After vaulting a Window, the perk has a 30-second cooldown.", implemented: true, effects: { showPalletAuras: true, showWindowAuras: true, palletAuraRange: 24 * 28, windowAuraRange: 24 * 28, vaultSpeed: 1.1, windowVaultCooldown: 30 } },
   empathy: { description: "Reveal the Auras of injured and dying Survivors within 128 metres.", implemented: true, effects: { injuredSurvivorAuraRange: 128 * 28 } },
-  spine_chill: { description: "When the Killer looks at you from within 40 metres, receive a warning, become unable to scream for 12 seconds, and vault 10% faster for 12 seconds. Then the perk has a 30-second cooldown.", implemented: false, implementationNote: "The game has no directional Killer-gaze warning or scream-suppression system." },
-  shadowborn: { description: "Increases your Field of View by 15 degrees.", implemented: false, implementationNote: "The game has no adjustable field-of-view camera setting." },
+  spine_chill: { description: "When the Killer looks at you from within 40 metres, receive a warning and vault 10% faster for 12 seconds. Then the perk has a 30-second cooldown. Scream suppression is not modeled.", implemented: true, effects: { spineChill: true }, implementationNote: "Directional warning and the timed vault bonus are active. Scream suppression is not modeled." },
+  shadowborn: { description: "Widens the top-down camera view by 15% to show more of the surrounding area.", implemented: true, effects: { visionRangeMult: 1.15 }, implementationNote: "Nightfall uses a top-down camera, so this uses a wider-view equivalent rather than a perspective Field of View slider." },
   saboteur: { description: "While the Killer is carrying a Survivor, reveal Hook Auras within 56 metres of the carried Survivor. You can sabotage Hooks without a Toolbox; sabotage speed is increased by 50%, with a 90-second cooldown.", implemented: false, implementationNote: "Hook sabotage and Toolbox interactions are not implemented." },
   wiretap: { description: "After completing 50% worth of Generator repairs, install a Wiretap on a Generator. For 120 seconds, Survivors within 14 metres of that Generator see the Killer's Aura. The Killer can disable the Wiretap by damaging the Generator.", implemented: false, implementationNote: "Generator device installation and Killer-disable interactions are not implemented." },
   blood_pact: { description: "When you or the Obsession is injured, you see each other's Auras. Healing one another grants both of you 7% Haste while you remain within 16 metres. If you are the Obsession and are hooked, another Survivor becomes the Obsession.", implemented: false, implementationNote: "The game has no Obsession assignment or transfer system." },
@@ -755,6 +755,7 @@ export function emptyModifiers() {
     kindred: false,
     buckleUp: false,
     noMither: false,
+    spineChill: false,
     wakeUp: false,
     windowVaultCooldown: 0,
     showStartedGenerators: false,
@@ -795,6 +796,7 @@ export function computeModifiers(perkIds, addonIds = []) {
     mods.deadHard = mods.deadHard || !!e.deadHard;
     mods.buckleUp = mods.buckleUp || !!e.buckleUp;
     mods.noMither = mods.noMither || !!e.noMither;
+    mods.spineChill = mods.spineChill || !!e.spineChill;
     mods.overcome = mods.overcome || !!e.overcome;
     mods.hyperfocus = mods.hyperfocus || !!e.hyperfocus;
     mods.fastTrack = mods.fastTrack || !!e.fastTrack;
