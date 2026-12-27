@@ -1529,6 +1529,21 @@ export class Game {
     const interactPressed = input.consumePressed("secondary");
     const abilityPressed = input.consumePressed("ability");
     const dropPressed = input.consumePressed("drop");
+    if (k.mods?.playWithFood && !this.config.simulationAI) {
+      const obsession = this.survivors.find((survivor) => survivor.id === this.obsessionId);
+      const visible = obsession && ["healthy", "injured"].includes(obsession.status) &&
+        I.dist(k.x, k.y, obsession.x, obsession.y) <= 18 * 28 &&
+        hasLOS(this.map, k.x, k.y, obsession.x, obsession.y);
+      if (visible) {
+        k.playWithFoodChaseTargetId = obsession.id;
+        k.playWithFoodLastSeenAt = this.time;
+      } else if (k.playWithFoodChaseTargetId === this.obsessionId && this.time - (k.playWithFoodLastSeenAt || 0) >= 8) {
+        k.playWithFoodTokens = Math.min(3, (k.playWithFoodTokens || 0) + 1);
+        k.playWithFoodChaseTargetId = null;
+        k.playWithFoodLastSeenAt = 0;
+        this.pushMessage("Play With Your Food — token gained.");
+      }
+    }
     if (dropPressed && k.carryingId) {
       I.dropCarried(this, k, "manual");
       this.playerContext = null;
