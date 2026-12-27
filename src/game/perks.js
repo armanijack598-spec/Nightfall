@@ -564,7 +564,7 @@ const DBD_SURVIVOR_REFERENCE = {
   resilience: { description: "While injured, increase healing, repairing, unhooking, vaulting, gate-opening, chest-searching, and totem interaction speeds by 9%.", implemented: true, effects: { resilience: true } },
   deliverance: { description: "After safely unhooking another Survivor, gain one guaranteed successful Self-Unhook during your first Hook Stage. You then suffer Broken for 120 seconds.", implemented: true, effects: { deliverance: true } },
   botany_knowledge: { description: "Increase healing speed when healing another Survivor by 50%, but reduce Med-Kit efficiency by 20%.", implemented: true, effects: { healSpeed: 1.5 }, implementationNote: "The 50% altruistic-healing bonus is active. Med-Kit efficiency has no effect because Nightfall does not currently model Med-Kits." },
-  clairvoyance: { description: "After cleansing or blessing a Totem, hold the ability button with empty hands to reveal the Auras of Generators, Exit Gates, the Hatch, and Chests within 64 metres.", implemented: false, implementationNote: "Totem cleansing/blessing and Chest aura systems are not implemented." },
+  clairvoyance: { description: "After cleansing a Totem, activate Clairvoyance to reveal Generator, Exit Gate, and Hatch Auras within 64 metres. Chest auras are not modeled.", implemented: true, effects: { clairvoyance: true }, implementationNote: "Totem cleansing unlocks the ability; Generator, Exit Gate, and Hatch Aura reveals are active. Chests are not modeled." },
   made_for_this: { description: "While injured, gain 3% Haste while running. After completing a healing action on another Survivor, gain Endurance for 10 seconds.", implemented: true, effects: { injuredHaste: 1.03, enduranceOnAltruisticHeal: true } },
   no_mither: { description: "Start the Trial injured, cannot be healed, and can recover from the Dying State without help. Blood-pool suppression and reduced Grunts of Pain are not modeled.", implemented: true, effects: { noMither: true }, implementationNote: "Starting injured, preventing healing, and self-recovery are active. Blood-pool suppression and reduced Grunts of Pain are not modeled." },
   buckle_up: { description: "While healing a dying Survivor, reveal the Killer's Aura to both of you. After completing the revive, the rescued Survivor gains 50% Haste for 5 seconds. Scratch Mark suppression is not modeled.", implemented: true, effects: { buckleUp: true }, implementationNote: "Aura sharing during a revive and the 5-second Haste are active. Scratch Mark suppression is not modeled." },
@@ -587,16 +587,16 @@ const DBD_KILLER_REFERENCE = {
   enduring: { description: "Reduce the duration of Pallet stuns by 50%.", implemented: true, effects: { stunResist: 0.5 } },
   whispers: { description: "Receive an audio and visual notification whenever a Survivor is within 32 metres. Whispers does not reveal Survivor Auras.", implemented: true, effects: { whispers: true } },
   relentless: { description: "Recover from missed Basic Attacks 40% faster and from successful Basic Attacks 10% faster.", implemented: true, effects: { attackRecoveryHit: 0.9, attackRecoveryMiss: 0.6 } },
-  ruin: { description: "A Hex that causes all Generators not currently being repaired to regress automatically at 150% of the normal regression rate. Hex Totem cleansing is not modeled.", implemented: true, effects: { passiveRegression: 0.275 }, implementationNote: "The additional 50% regression rate is active; Hex Totem cleansing is not modeled." },
-  hex_ruin: { description: "A Hex that causes all Generators not currently being repaired to regress automatically at 150% of the normal regression rate. Hex Totem cleansing is not modeled.", implemented: true, effects: { passiveRegression: 0.275 }, implementationNote: "The additional 50% regression rate is active; Hex Totem cleansing is not modeled." },
-  hex_noed: { name: "Hex: No One Escapes Death", description: "When the Exit Gates are powered, Survivors become Exposed and you gain 4% Haste. Dull/Hex Totem spawning, aura reveal, and cleansing are not modeled.", implemented: true, effects: { endgameSpeed: 1.04, endgameExposed: true }, implementationNote: "Endgame Haste and Exposed are active. Totem spawning, aura reveal, and cleansing are not modeled." },
+  ruin: { description: "A Hex that causes all Generators not currently being repaired to regress automatically at 150% of the normal regression rate. Its effect ends when its Hex Totem is cleansed.", implemented: true, effects: { hexRuin: true }, implementationNote: "Automatic 150% regression is active and ends when the Hex Totem is cleansed." },
+  hex_ruin: { description: "A Hex that causes all Generators not currently being repaired to regress automatically at 150% of the normal regression rate. Its effect ends when its Hex Totem is cleansed.", implemented: true, effects: { hexRuin: true }, implementationNote: "Automatic 150% regression is active and ends when the Hex Totem is cleansed." },
+  hex_noed: { name: "Hex: No One Escapes Death", description: "When the Exit Gates are powered, if a Dull Totem remains, it becomes a Hex Totem. Survivors become Exposed and you gain 4% Haste until it is cleansed.", implemented: true, effects: { noed: true }, implementationNote: "No One Escapes Death activates only if a Dull Totem remains; cleansing that Totem removes its Haste and Exposed effects." },
   overwhelming: { name: "Overwhelming Presence", description: "Survivors within your Terror Radius consume Item charges 150% faster.", implemented: false, implementationNote: "The game has no Item charge-consumption system." },
   unnerving: { name: "Unnerving Presence", description: "While Survivors are within your Terror Radius, Skill Checks occur 10% more often and their success zones are reduced by 60%.", implemented: true, effects: { unnervingPresence: true } },
   thanatophobia: { description: "For each injured, dying, or hooked Survivor, all Survivors repair, heal, and sabotage 3% slower, up to 12%.", implemented: true, effects: { thanatophobia: true } },
   nurses_calling: { name: "A Nurse's Calling", description: "Reveal the Auras of Survivors who are healing or being healed within 32 metres.", implemented: true, effects: { healingAuraRange: 32 * 28 } },
   play_food: { name: "Play With Your Food", description: "Losing the Obsession in a chase grants a token, up to 3. Each token grants 5% Haste. Performing a Basic or Special Attack consumes one token.", implemented: true, effects: { playWithFood: true }, implementationNote: "Obsession chase-loss tokens and Basic/Lunge attack consumption are active. Other killer power attacks do not consume tokens." },
   fire_up: { description: "Gain one token whenever a Generator is completed, up to 5. Each token increases your Pallet and Breakable Wall breaking, Generator damaging, Survivor pickup/drop, and Window vaulting speeds by 8%.", implemented: true, effects: { fireUp: true } },
-  hex_devour: { description: "A Hex that gains a token whenever a Survivor is unhooked at least 24 metres away. At 2 tokens, gain 5% Haste for 10 seconds after hooking a Survivor; at 3 tokens, all Survivors become Exposed; at 5 tokens, you can kill dying Survivors by your own hand. Effects end when the Hex Totem is cleansed or blessed.", implemented: false, implementationNote: "The game has no Hex Totem, token lifecycle, or Mori interaction." },
+  hex_devour: { description: "A Hex that gains a token whenever a Survivor is unhooked at least 24 metres away. At 2 tokens, gain 5% Haste for 10 seconds after hooking a Survivor; at 3 tokens, all Survivors become Exposed. Mori is not modeled. Effects end when its Hex Totem is cleansed.", implemented: true, effects: { devourHope: true }, implementationNote: "Distance-based tokens, 5% post-hook Haste, and Exposed at 3 tokens are active. The Mori interaction is not modeled." },
   corrupt: { description: "At the start of the Trial, the three Generators farthest from you are blocked for 120 seconds. The effect ends early when the first Survivor enters the Dying State.", implemented: true, effects: { corruptBlock: true } },
   save_best: { name: "Save the Best for Last", description: "Gain a token when a Basic Attack hits a Survivor other than the Obsession, up to 8. Each token reduces successful Basic Attack recovery by 5%. Hitting the Obsession removes 2 tokens.", implemented: true, effects: { saveBest: true }, implementationNote: "Obsession-aware Basic Attack tokens and successful-hit recovery reduction are active." },
   merciless_storm: { description: "When a Generator reaches 90% progress, Survivors repairing it face continuous Skill Checks. Missing one blocks that Generator for 20 seconds.", implemented: true, effects: { mercilessStorm: true } },
@@ -760,6 +760,10 @@ export function emptyModifiers() {
     playWithFood: false,
     rancor: false,
     rancorEndgameExposed: false,
+    hexRuin: false,
+    noed: false,
+    devourHope: false,
+    clairvoyance: false,
     spineChill: false,
     saboteur: false,
     wiretap: false,
@@ -808,6 +812,10 @@ export function computeModifiers(perkIds, addonIds = []) {
     mods.playWithFood = mods.playWithFood || !!e.playWithFood;
     mods.rancor = mods.rancor || !!e.rancor;
     mods.rancorEndgameExposed = mods.rancorEndgameExposed || !!e.rancorEndgameExposed;
+    mods.hexRuin = mods.hexRuin || !!e.hexRuin;
+    mods.noed = mods.noed || !!e.noed;
+    mods.devourHope = mods.devourHope || !!e.devourHope;
+    mods.clairvoyance = mods.clairvoyance || !!e.clairvoyance;
     mods.spineChill = mods.spineChill || !!e.spineChill;
     mods.saboteur = mods.saboteur || !!e.saboteur;
     mods.wiretap = mods.wiretap || !!e.wiretap;
