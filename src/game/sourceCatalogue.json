@@ -276,7 +276,7 @@
       "id": "low_profile",
       "icon": "🙈",
       "name": "Low Profile",
-      "desc": "When you are the last Survivor remaining, suppress your Scratch Marks, Pools of Blood, and Grunts of Pain for 90 seconds.",
+      "desc": "When you are the last Survivor remaining, suppress your Scratch Marks, Pools of Blood, and tracking-noise clues for 90 seconds.",
       "tag": "stealth",
       "unlock": 6
     },
