@@ -380,7 +380,7 @@
       "id": "no_mither",
       "icon": "🥀",
       "name": "No Mither",
-      "desc": "Start the Trial injured. Pools of Blood are suppressed, Grunts of Pain are reduced by 75%, and you can recover from the Dying State without help. You remain injured for the entire Trial.",
+      "desc": "Start the Trial injured, cannot be healed, and can recover from the Dying State without help. Blood-pool suppression and reduced Grunts of Pain are not modeled.",
       "tag": "risk",
       "unlock": 8
     },
@@ -396,7 +396,7 @@
       "id": "buckle_up",
       "icon": "🔓",
       "name": "Buckle Up",
-      "desc": "While healing a dying Survivor, reveal the Killer's Aura to both of you. After completing the heal—or recovering by yourself—the other Survivor gains 50% Haste and leaves no Scratch Marks for 5 seconds.",
+      "desc": "While healing a dying Survivor, reveal the Killer's Aura to both of you. After completing the revive, the rescued Survivor gains 50% Haste for 5 seconds. Scratch Mark suppression is not modeled.",
       "tag": "team",
       "unlock": 6
     },
