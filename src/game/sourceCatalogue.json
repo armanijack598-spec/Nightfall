@@ -380,7 +380,7 @@
       "id": "no_mither",
       "icon": "🥀",
       "name": "No Mither",
-      "desc": "Start the Trial injured, cannot be healed, and can recover from the Dying State without help. Blood-pool suppression and reduced Grunts of Pain are not modeled.",
+      "desc": "Start the Trial injured, suppress Pools of Blood, reduce Grunts of Pain by 75%, and recover from the Dying State without help. You remain injured for the entire Trial.",
       "tag": "risk",
       "unlock": 8
     },
