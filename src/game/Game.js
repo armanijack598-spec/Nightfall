@@ -584,6 +584,7 @@ export class Game {
       }
     }
     if (nearest && (this.input.autoHit || nearestDistance <= def.attackRange + (this.cheats.longReach ? 24 : 10))) aim = Math.atan2(nearest.y - k.y, nearest.x - k.x);
+    if (k.mods?.playWithFood && (k.playWithFoodTokens || 0) > 0) k.playWithFoodTokens--;
     k.attack.phase = "windup";
     k.attack.timer = def.attackWindup * (k.mods?.attackWindupMult || 1);
     k.attack.dirX = Math.cos(aim);
@@ -595,6 +596,7 @@ export class Game {
     if (k.abilityState || k.abilityCooldown > 0 || k.carryingId) return;
     if (k.status !== "idle" || k.vault || k.action || k.attack.phase !== "ready") return;
     const ab = this.killerDef.ability;
+    if (k.mods?.playWithFood && (k.playWithFoodTokens || 0) > 0) k.playWithFoodTokens--;
     k.abilityState = {
       type: "lunge",
       timer: ab.duration * (k.mods?.abilityDurationMult || 1),
@@ -998,7 +1000,8 @@ export class Game {
     }
     this._opts = null;
     const killerMods = this.killer.mods || this.emptyMods;
-    const killerPerkSpeed = 1 + (killerMods.speedPerGen || 0) * this.gensDone + Math.min(0.4, (killerMods.speedPerHook || 0) * this.killer.stats.hooks);
+    const playWithFoodSpeed = killerMods.playWithFood ? 1 + 0.05 * Math.min(3, this.killer.playWithFoodTokens || 0) : 1;
+    const killerPerkSpeed = (1 + (killerMods.speedPerGen || 0) * this.gensDone + Math.min(0.4, (killerMods.speedPerHook || 0) * this.killer.stats.hooks)) * playWithFoodSpeed;
     const trackingHealing = killerMods.trackHealing && this.survivors.some((s) => s.selfHealing || s.healingTargetId);
     const failureHaste = this.time < (this.killer.perkHasteUntil || 0) ? (killerMods.skillFailSpeedBoost || 1) : 1;
     const chaseMultiplier = this.killer.ai?.state === "chase" ? (killerMods.chaseSpeed || 1) : 1;
@@ -2060,7 +2063,7 @@ export class Game {
           while (diff < -Math.PI) diff += Math.PI * 2;
           const targetAngularAllowance = d > 0 ? Math.asin(Math.min(1, (s.radius + (this.cheats.longReach ? 28 : 16)) / d)) : Math.PI;
           if (Math.abs(diff) > arc / 2 + targetAngularAllowance) continue;
-          if (I.applyHit(this, k, s)) {
+          if (I.applyHit(this, k, s, true)) {
             hit = true;
             hitTarget = s;
             if (k.ai) {
