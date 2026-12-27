@@ -2103,7 +2103,7 @@ export class Game {
         if (s.inLockerId) continue;
         if (I.dist(k.x, k.y, s.x, s.y) < (ab.hitRange + 8) * (mods.abilityRangeMult || 1) + s.radius && hasLOS(this.map, k.x, k.y, s.x, s.y)) {
           st.hitSet.add(s.id);
-          if (I.applyHit(this, k, s)) {
+          if (I.applyHit(this, k, s, true)) {
             st.didHit = true;
             if (k.ai) {
               k.ai.chaseTime = 0;
