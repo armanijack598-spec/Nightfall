@@ -334,3 +334,13 @@ assert.match(game, /wiretapRepairCharge = Math\.min\(50[\s\S]{0,150}contribution
 assert.match(game, /target\.wiretapUntil = this\.time \+ 120/, "Wiretap must remain active for 120 seconds");
 assert.match(render, /wiretapReveal = game\.mode === "survivor"[\s\S]{0,220}14 \* 28/, "Wiretap must reveal the Killer Aura within 14 metres");
 assert.match(game, /g\.wiretapUntil = 0;[\s\S]{0,100}g\.wiretapOwnerId = null/, "Kicking a Generator must disable its Wiretap");
+
+assert.match(perks, /clairvoyance: \{ description:[^\n]*implemented: true, effects: \{ clairvoyance: true \}/, "Clairvoyance must be implemented");
+assert.match(game, /this\.totems = this\.hooks\.slice\(0, 5\)/, "Five Totems must spawn in each Trial");
+assert.match(game, /cleanseProgress = \(totem\.cleanseProgress \|\| 0\) \+ actionDt \/ 8\.5/, "Survivors must be able to cleanse Totems");
+assert.match(game, /if \(km\.hexRuin && this\.isHexActive\("ruin"\)\) reg \+= 0\.275/, "Hex: Ruin must stop regressing Generators after its Totem is cleansed");
+assert.match(game, /if \(this\.killer\.mods\?\.noed\)[\s\S]{0,500}dullTotem\.hexType = "noed"/, "No One Escapes Death must activate only while a Dull Totem remains");
+assert.match(interactions, /game\.killer\.devourTokens = Math\.min\(5[\s\S]{0,300}game\.killer\.devourTokens >= 3/, "Devour Hope must gain distance-based tokens and expose Survivors at three");
+assert.match(interactions, /devourHasteUntil = game\.time \+ 10/, "Devour Hope must grant its 10-second post-hook Haste");
+assert.match(render, /_drawTotems\(ctx, game, inView\)/, "Totems must be visible in the game world");
+assert.match(render, /mods\.clairvoyance && game\.time < \(ps\.clairvoyanceUntil \|\| 0\)/, "Clairvoyance must reveal nearby Generator, Exit Gate, and Hatch Auras");
