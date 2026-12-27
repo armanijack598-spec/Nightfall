@@ -167,7 +167,7 @@ export class Game {
           y: sp.y,
         });
         this.playerSurvivor = s;
-        s.itemId = SURVIVOR_ITEMS.some((item) => item.id === config.itemId) ? config.itemId : null;
+        s.itemId = SURVIVOR_ITEMS.some((item) => item.id === this.config.itemId) ? this.config.itemId : null;
         s.itemCharges = s.itemId ? SURVIVOR_ITEMS.find((item) => item.id === s.itemId).charges : 0;
         if ((this.config.perks || []).includes("no_mither")) s.status = "injured";
         this.survivors.push(s);
