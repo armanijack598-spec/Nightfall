@@ -12,6 +12,15 @@ on:
           - "25000"
           - "50000"
           - "75000"
+      envs:
+        description: "Number of independent Nightfall simulations to train in parallel"
+        required: true
+        default: "4"
+        type: choice
+        options:
+          - "1"
+          - "2"
+          - "4"
       resume_run_id:
         description: "Optional previous training run ID whose artifact should be resumed"
         required: false
@@ -59,7 +68,7 @@ jobs:
         run: |
           RESUME_FLAG=""
           if [ -f training/models/nightfall-stalker-ppo-checkpoint.zip ] || [ -f training/models/nightfall-stalker-ppo.zip ]; then RESUME_FLAG="--resume"; fi
-          python training/train_killer.py --timesteps "${{ inputs.timesteps }}" $RESUME_FLAG
+          python training/train_killer.py --timesteps "${{ inputs.timesteps }}" --envs "${{ inputs.envs }}" $RESUME_FLAG
       - name: Upload trained model, resumable checkpoint, and logs
         if: always()
         uses: actions/upload-artifact@v4
