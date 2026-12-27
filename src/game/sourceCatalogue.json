@@ -489,7 +489,7 @@
     {
       "id": "rancor",
       "name": "Rancor",
-      "desc": "Whenever a Generator is completed, briefly reveal all Survivors' Auras and reveal your Aura to the Obsession. Once the Exit Gates are powered, the Obsession is permanently Exposed and can be killed by your own hand."
+      "desc": "Whenever a Generator is completed, reveal all Survivors' Auras to you and your Aura to the Obsession for 3 seconds. When the Exit Gates are powered, the Obsession becomes Exposed. The Mori interaction is not modeled."
     },
     {
       "id": "gearhead",
