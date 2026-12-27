@@ -550,7 +550,7 @@ const DBD_SURVIVOR_REFERENCE = {
   shadowborn: { description: "Widens the top-down camera view by 15% to show more of the surrounding area.", implemented: true, effects: { visionRangeMult: 1.15 }, implementationNote: "Nightfall uses a top-down camera, so this uses a wider-view equivalent rather than a perspective Field of View slider." },
   saboteur: { description: "While the Killer is carrying a Survivor, reveal Hook Auras within 56 metres of the carried Survivor. You can sabotage Hooks without a Toolbox; sabotage speed is increased by 50%, with a 90-second cooldown.", implemented: false, implementationNote: "Hook sabotage and Toolbox interactions are not implemented." },
   wiretap: { description: "After completing 50% worth of Generator repairs, install a Wiretap on a Generator. For 120 seconds, Survivors within 14 metres of that Generator see the Killer's Aura. The Killer can disable the Wiretap by damaging the Generator.", implemented: false, implementationNote: "Generator device installation and Killer-disable interactions are not implemented." },
-  blood_pact: { description: "When you or the Obsession is injured, you see each other's Auras. Healing one another grants both of you 7% Haste while you remain within 16 metres. If you are the Obsession and are hooked, another Survivor becomes the Obsession.", implemented: false, implementationNote: "The game has no Obsession assignment or transfer system." },
+  blood_pact: { description: "When you or the Obsession is injured, you see each other's Auras. Healing one another grants both of you 7% Haste while you remain within 16 metres. If you are the Obsession and are hooked, another Survivor becomes the Obsession.", implemented: true, effects: { bloodPact: true }, implementationNote: "Obsession assignment/transfer, conditional Auras, and proximity Haste are active." },
   kindred: { description: "While you are hooked, all Survivors see one another's Auras; they also see the Killer's Aura when the Killer is within 16 metres of you. While another Survivor is hooked, you see the other Survivors' Auras and the Killer's Aura within 16 metres of the hooked Survivor.", implemented: true, effects: { kindred: true } },
   borrowed_time: { description: "Survivors you unhook retain their Endurance for an additional 10 seconds and their Haste for an additional 10 seconds.", implemented: true, effects: { unhookEnduranceTime: 10, unhookHaste: 1.1, unhookHasteTime: 10 } },
   wells_make_it: { description: "After unhooking a Survivor, your altruistic healing speed is increased by 100% for 90 seconds.", implemented: true, effects: { wellMakeIt: true } },
@@ -598,9 +598,9 @@ const DBD_KILLER_REFERENCE = {
   fire_up: { description: "Gain one token whenever a Generator is completed, up to 5. Each token increases your Pallet and Breakable Wall breaking, Generator damaging, Survivor pickup/drop, and Window vaulting speeds by 8%.", implemented: true, effects: { fireUp: true } },
   hex_devour: { description: "A Hex that gains a token whenever a Survivor is unhooked at least 24 metres away. At 2 tokens, gain 5% Haste for 10 seconds after hooking a Survivor; at 3 tokens, all Survivors become Exposed; at 5 tokens, you can kill dying Survivors by your own hand. Effects end when the Hex Totem is cleansed or blessed.", implemented: false, implementationNote: "The game has no Hex Totem, token lifecycle, or Mori interaction." },
   corrupt: { description: "At the start of the Trial, the three Generators farthest from you are blocked for 120 seconds. The effect ends early when the first Survivor enters the Dying State.", implemented: true, effects: { corruptBlock: true } },
-  save_best: { name: "Save the Best for Last", description: "Gain a token when a Basic Attack hits a Survivor other than the Obsession, up to 8. Each token reduces successful Basic Attack recovery by 5%. Hitting the Obsession removes 2 tokens.", implemented: false, implementationNote: "The game has no Obsession tracking needed to award and remove tokens correctly." },
+  save_best: { name: "Save the Best for Last", description: "Gain a token when a Basic Attack hits a Survivor other than the Obsession, up to 8. Each token reduces successful Basic Attack recovery by 5%. Hitting the Obsession removes 2 tokens.", implemented: true, effects: { saveBest: true }, implementationNote: "Obsession-aware Basic Attack tokens and successful-hit recovery reduction are active." },
   merciless_storm: { description: "When a Generator reaches 90% progress, Survivors repairing it face continuous Skill Checks. Missing one blocks that Generator for 20 seconds.", implemented: true, effects: { mercilessStorm: true } },
-  rancor: { description: "Whenever a Generator is completed, briefly reveal all Survivors' Auras and reveal your Aura to the Obsession. Once the Exit Gates are powered, the Obsession is permanently Exposed and can be killed by your own hand.", implemented: false, implementationNote: "The game has no Obsession tracking or Killer Mori interaction." },
+  rancor: { description: "Whenever a Generator is completed, reveal all Survivors' Auras to you and your Aura to the Obsession for 3 seconds. When the Exit Gates are powered, the Obsession becomes Exposed. The Mori interaction is not modeled.", implemented: true, effects: { rancor: true }, implementationNote: "Generator-completion Aura reveals and endgame Exposed are active. The Mori interaction is not modeled." },
   gearhead: { description: "After a Survivor loses a Health State, Gearhead activates for 30 seconds. When a Survivor hits a Great Skill Check while repairing, that Generator's Aura is revealed to you.", implemented: true, effects: { gearhead: true } },
   iron_grip: { description: "While carrying a Survivor, reduce the effectiveness of their wiggle struggle by 75% and increase the time they need to escape your grasp by 12%.", implemented: true, effects: { wiggleStrengthMult: 0.25, carryEscapeTimeMult: 1.12 } },
   no_way_out: { description: "Gain one token the first time you hook each Survivor. After the Exit Gates are powered, the first time a Survivor interacts with an Exit Gate switch, the Entity blocks both gates for 12 seconds plus 12 seconds per token, up to 60 seconds.", implemented: true, effects: { noWayOut: true } },
@@ -755,6 +755,10 @@ export function emptyModifiers() {
     kindred: false,
     buckleUp: false,
     noMither: false,
+    bloodPact: false,
+    saveBest: false,
+    rancor: false,
+    rancorEndgameExposed: false,
     spineChill: false,
     wakeUp: false,
     windowVaultCooldown: 0,
@@ -796,6 +800,10 @@ export function computeModifiers(perkIds, addonIds = []) {
     mods.deadHard = mods.deadHard || !!e.deadHard;
     mods.buckleUp = mods.buckleUp || !!e.buckleUp;
     mods.noMither = mods.noMither || !!e.noMither;
+    mods.bloodPact = mods.bloodPact || !!e.bloodPact;
+    mods.saveBest = mods.saveBest || !!e.saveBest;
+    mods.rancor = mods.rancor || !!e.rancor;
+    mods.rancorEndgameExposed = mods.rancorEndgameExposed || !!e.rancorEndgameExposed;
     mods.spineChill = mods.spineChill || !!e.spineChill;
     mods.overcome = mods.overcome || !!e.overcome;
     mods.hyperfocus = mods.hyperfocus || !!e.hyperfocus;
