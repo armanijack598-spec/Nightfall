@@ -431,7 +431,7 @@
     {
       "id": "overwhelming",
       "name": "Overwhelming Presence",
-      "desc": "Survivors within your Terror Radius consume Item charges 150% faster."
+      "desc": "Survivors within your Terror Radius consume Item charges 100% faster."
     },
     {
       "id": "unnerving",
