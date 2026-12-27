@@ -198,6 +198,8 @@ export function createHook(pos, idx) {
     y: pos.y,
     survivorId: null,
     cooldownUntil: 0,
+    sabotagedUntil: 0,
+    sabotageProgress: 0,
   };
 }
 
