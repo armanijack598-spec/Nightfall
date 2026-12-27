@@ -7,6 +7,7 @@ from pathlib import Path
 from stable_baselines3 import PPO
 from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.callbacks import BaseCallback
+from stable_baselines3.common.buffers import RolloutBuffer
 from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv
 
 from nightfall_env import MAP_IDS, NightfallKillerEnv
@@ -77,6 +78,21 @@ def main() -> None:
     try:
         if args.resume and resume_path.exists():
             model = PPO.load(str(resume_path), env=env, device="cpu")
+            # Older checkpoints may have been trained with one simulator and a
+            # different rollout layout. Keep their learned weights, but rebuild
+            # the rollout buffer for the selected worker count and current settings.
+            model.n_steps = n_steps
+            model.batch_size = 256
+            model.n_epochs = 5
+            model.rollout_buffer = RolloutBuffer(
+                n_steps,
+                env.observation_space,
+                env.action_space,
+                device=model.device,
+                gamma=model.gamma,
+                gae_lambda=model.gae_lambda,
+                n_envs=env.num_envs,
+            )
             reset_steps = False
         else:
             model = PPO(
