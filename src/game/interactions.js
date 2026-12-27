@@ -494,6 +494,7 @@ export function hookSurvivor(game, k, s, hook) {
   k.status = "idle";
   k.action = null;
   k.stats.hooks++;
+  if (k.mods?.devourHope && game.isHexActive?.("devour") && (k.devourTokens || 0) >= 2) k.devourHasteUntil = game.time + 10;
   if (s.id === game.obsessionId && getMods(game, s).bloodPact) {
     const replacement = game.survivors.find((survivor) => survivor.id !== s.id && !["hooked", "carried", "sacrificed", "escaped"].includes(survivor.status));
     game.obsessionId = replacement?.id || null;
@@ -535,6 +536,13 @@ export function rescueSurvivor(game, s, target) {
     const dir = target.x > hook.x ? 1 : -1;
     target.x = hook.x + dir * 26;
     target.y = hook.y + 14;
+  }
+  if (game.killer?.mods?.devourHope && game.isHexActive?.("devour") && hook && dist(game.killer.x, game.killer.y, hook.x, hook.y) >= 24 * 28) {
+    game.killer.devourTokens = Math.min(5, (game.killer.devourTokens || 0) + 1);
+    if (game.killer.devourTokens >= 3) {
+      for (const survivor of game.survivors) survivor.statusEffects.exposed = Infinity;
+      game.pushMessage("Hex: Devour Hope — Survivors are Exposed!");
+    }
   }
   target.status = "injured";
   target.unhookedAt = game.time;
