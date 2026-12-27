@@ -556,7 +556,7 @@ const DBD_SURVIVOR_REFERENCE = {
   wells_make_it: { description: "After unhooking a Survivor, your altruistic healing speed is increased by 100% for 90 seconds.", implemented: true, effects: { wellMakeIt: true } },
   hope: { description: "When the Exit Gates are powered, gain 9% Haste for the remainder of the Trial.", implemented: true, effects: { endgameRunSpeed: 1.09 } },
   wake_up: { description: "After all Generators are completed, reveal Exit Gate Switch Auras. Open Exit Gates 10% faster, plus 20% faster for each other living Survivor.", implemented: true, effects: { wakeUp: true, showGateAuras: true } },
-  low_profile: { description: "When you are the last Survivor remaining, suppress your Scratch Marks, Pools of Blood, and Grunts of Pain for 90 seconds.", implemented: false, implementationNote: "Scratch Marks, Pools of Blood, and Grunt-of-Pain noise are not modeled." },
+  low_profile: { description: "When you are the last Survivor remaining, suppress your Scratch Marks, Pools of Blood, and tracking-noise clues for 90 seconds.", implemented: true, effects: { lowProfile: true }, implementationNote: "Scratch Marks and Blood Pools are now generated as Killer-visible trails and hidden for 90 seconds when you are the last Survivor. Grunts are represented by suppressed tracking-noise clues rather than a dedicated audio cue." },
   overcome: { description: "When you lose a Health State from full health, extend the resulting sprint burst by 2 seconds. Then become Exhausted for 40 seconds.", implemented: true, effects: { overcome: true } },
   fixated: { description: "Increase your Walking speed by 20% and gain the ability to see your own Scratch Marks.", implemented: true, effects: { walkSpeed: 1.2 }, implementationNote: "The 20% walking-speed bonus is active. Personal Scratch Mark visualization is not modeled." },
   streetwise: { description: "Reduce Item consumption by 25% for yourself and Survivors within 8 metres.", implemented: false, implementationNote: "The game has no Item charge or shared Item-consumption system." },
@@ -764,6 +764,7 @@ export function emptyModifiers() {
     noed: false,
     devourHope: false,
     clairvoyance: false,
+    lowProfile: false,
     spineChill: false,
     saboteur: false,
     wiretap: false,
@@ -816,6 +817,7 @@ export function computeModifiers(perkIds, addonIds = []) {
     mods.noed = mods.noed || !!e.noed;
     mods.devourHope = mods.devourHope || !!e.devourHope;
     mods.clairvoyance = mods.clairvoyance || !!e.clairvoyance;
+    mods.lowProfile = mods.lowProfile || !!e.lowProfile;
     mods.spineChill = mods.spineChill || !!e.spineChill;
     mods.saboteur = mods.saboteur || !!e.saboteur;
     mods.wiretap = mods.wiretap || !!e.wiretap;
