@@ -418,8 +418,12 @@ export class Renderer {
           if (anchor && dist(game.killer.x, game.killer.y, anchor.x, anchor.y) <= 16 * 28) add(game.killer, "KILLER", "#7dd3fc", ps, 3);
         }
       }
-      if (mods.showHookAuras) {
-        for (const hook of game.hooks || []) add(hook, "HOOK", game.killerType === "infector" ? "#a3e635" : "#fca5a5", ps);
+      if (mods.showHookAuras || (mods.saboteur && game.killer?.carryingId)) {
+        const carried = game.survivors.find((survivor) => survivor.id === game.killer.carryingId);
+        for (const hook of game.hooks || []) {
+          if (mods.saboteur && carried && dist(carried.x, carried.y, hook.x, hook.y) > 56 * 28) continue;
+          add(hook, "HOOK", game.killerType === "infector" ? "#a3e635" : "#fca5a5", carried || ps);
+        }
       }
       const unfinished = (game.generators || []).filter((g) => !g.repaired);
       const nearest = mods.nearestGeneratorAura
@@ -1440,7 +1444,8 @@ export class Renderer {
     const y = k.y;
     const killerDistance = ps ? dist(ps.x, ps.y, x, y) : Infinity;
     const buckleUpReveal = game.mode === "survivor" && ps && !game.cheats?.revealAll && ((ps.reviveTargetId && game.playerMods?.buckleUp && (game.survivors.find((s) => s.id === ps.reviveTargetId)?.reviveProgress || 0) > 0) || game.survivors.some((s) => s.reviveTargetId === ps.id && s.mods?.buckleUp && (ps.reviveProgress || 0) > 0));
-    const auraReveal = game.mode === "survivor" && ps && !ps.statusEffects?.oblivious && !ps.statusEffects?.blindness && !game.cheats?.revealAll && (buckleUpReveal || (killerDistance < (game.playerMods?.survivorAuraRange || 0) && !hasLOS(game.map, ps.x, ps.y, x, y)));
+    const wiretapReveal = game.mode === "survivor" && ps && game.generators.some((gen) => game.time < (gen.wiretapUntil || 0) && dist(ps.x, ps.y, gen.x, gen.y) <= 14 * 28);
+    const auraReveal = game.mode === "survivor" && ps && !ps.statusEffects?.oblivious && !ps.statusEffects?.blindness && !game.cheats?.revealAll && (buckleUpReveal || wiretapReveal || (killerDistance < (game.playerMods?.survivorAuraRange || 0) && !hasLOS(game.map, ps.x, ps.y, x, y)));
     const def = game.killerDef;
     const time = game.time;
     const fx = Math.cos(k.facing);
