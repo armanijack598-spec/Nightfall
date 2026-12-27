@@ -189,6 +189,10 @@ assert.match(perks, /windows_opp: \{ description:[^\n]*implemented: true, effect
 assert.match(interactions, /mods\.windowVaultCooldown > 0 && game\.time < \(entity\.windowVaultReadyAt \|\| 0\)/, "Windows of Opportunity must enforce its window-vault cooldown");
 assert.match(render, /mods\.windowAuraRange > 0 && ps && dist\(ps\.x, ps\.y, w\.x, w\.y\) > mods\.windowAuraRange/, "Windows of Opportunity auras must respect 24-metre range");
 assert.match(perks, /empathy: \{ description:[^\n]*implemented: true, effects: \{ injuredSurvivorAuraRange: 128 \* 28 \} \}/, "Empathy must reveal injured and dying teammates within 128 metres");
+assert.match(perks, /fixated: \{ description:[^\n]*implemented: true, effects: \{ walkSpeed: 1\.2 \}, implementationNote:/, "Fixated must grant 20% walking speed while clearly noting that personal Scratch Mark visibility is not modeled");
+assert.match(perks, /botany_knowledge: \{ description:[^\n]*implemented: true, effects: \{ healSpeed: 1\.5 \}, implementationNote:/, "Botany Knowledge must grant 50% altruistic healing speed and disclose the missing Med-Kit penalty");
+assert.match(game, /speed \*= mods\.walkSpeed \|\| 1/, "Fixated walking speed must affect actual survivor movement");
+assert.match(game, /mods\.healSpeed/, "Botany Knowledge healing speed must feed the shared healing interaction");
 assert.match(render, /mods\.injuredSurvivorAuraRange > 0[\s\S]{0,260}\["injured", "downed"\]/, "Empathy must render the correct teammate auras");
 assert.match(perks, /kindred: \{ description:[^\n]*implemented: true, effects: \{ kindred: true \} \}/, "Kindred must be implemented");
 assert.match(render, /if \(mods\.kindred\)[\s\S]{0,500}16 \* 28/, "Kindred must reveal teammates and the nearby Killer around a Hook");
