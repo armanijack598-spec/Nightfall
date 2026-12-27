@@ -355,3 +355,8 @@ assert.match(game, /type: "scratch"[\s\S]{0,120}expiresAt: this\.time \+ 5/, "Ru
 assert.match(game, /type: "blood"[\s\S]{0,120}expiresAt: this\.time \+ 8/, "Injured Survivors must leave temporary Blood Pool trails");
 assert.match(game, /type: "grunt"[\s\S]{0,160}nextGruntAt = this\.time \+ 4\.5/, "Injured Survivors must create periodic tracking-noise clues");
 assert.match(killerAI, /const newestTrail = \[\.\.\.\(game\.trails \|\| \[\]\)\][\s\S]{0,450}ai\.state = "investigate"/, "Killer AI must be able to investigate visible Survivor trails");
+
+assert.match(game, /!lowProfileActive && !mods\.noMither[\s\S]{0,120}type: "blood"/, "No Mither must suppress Blood Pool trails");
+assert.match(game, /strength: mods\.noMither \? 0\.25 : 1/, "No Mither must reduce tracking-noise range by 75 percent");
+assert.match(killerAI, /hearRange \* \(n\.strength \|\| 1\)/, "Killer hearing must respect reduced Grunt noise range");
+assert.match(game, /if \(this\.hatch\?\.open\)[\s\S]{0,700}this\.killer\.mods\?\.noed[\s\S]{0,300}dullTotem\.hexType = "noed"/, "No One Escapes Death must also activate when the hatch is closed");
