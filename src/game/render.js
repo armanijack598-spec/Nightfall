@@ -269,7 +269,7 @@ export class Renderer {
       focus = game.killer;
     }
     const viewHeight = game.mode === "survivor" ? 440 : 500;
-    const scale = Math.max(0.8, Math.min(1.55, h / viewHeight));
+    const scale = Math.max(0.8, Math.min(1.55, h / viewHeight)) / (game.mode === "survivor" ? (game.playerMods?.visionRangeMult || 1) : 1);
     const viewW = w / scale;
     const viewH = h / scale;
     const camTX = focus.x;
