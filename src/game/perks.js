@@ -764,6 +764,8 @@ export function emptyModifiers() {
     devourHope: false,
     clairvoyance: false,
     lowProfile: false,
+    streetwise: false,
+    overwhelming: false,
     spineChill: false,
     saboteur: false,
     wiretap: false,
@@ -817,6 +819,8 @@ export function computeModifiers(perkIds, addonIds = []) {
     mods.devourHope = mods.devourHope || !!e.devourHope;
     mods.clairvoyance = mods.clairvoyance || !!e.clairvoyance;
     mods.lowProfile = mods.lowProfile || !!e.lowProfile;
+    mods.streetwise = mods.streetwise || !!e.streetwise;
+    mods.overwhelming = mods.overwhelming || !!e.overwhelming;
     mods.spineChill = mods.spineChill || !!e.spineChill;
     mods.saboteur = mods.saboteur || !!e.saboteur;
     mods.wiretap = mods.wiretap || !!e.wiretap;
