@@ -180,7 +180,7 @@
       "id": "spine_chill",
       "icon": "❄️",
       "name": "Spine Chill",
-      "desc": "When the Killer looks at you from within 40 metres, receive a warning, become unable to scream for 12 seconds, and vault 10% faster for 12 seconds. Then the perk has a 30-second cooldown.",
+      "desc": "When the Killer looks at you from within 40 metres, receive a warning and vault 10% faster for 12 seconds. Then the perk has a 30-second cooldown. Scream suppression is not modeled.",
       "tag": "awareness",
       "unlock": 3
     },
@@ -188,7 +188,7 @@
       "id": "shadowborn",
       "icon": "🌒",
       "name": "Shadowborn",
-      "desc": "Increases your Field of View by 15 degrees.",
+      "desc": "Widens the top-down camera view by 15% to show more of the surrounding area.",
       "tag": "awareness",
       "unlock": 7
     },
