@@ -1294,7 +1294,7 @@ export class Game {
   getSurvivorContext(s) {
     if (s.inLockerId) return { type: "locker_exit", hold: false, label: "Leave locker" };
     if (s.status === "downed" && this.hatch?.open && this.survivors.filter((sv) => sv.status !== "escaped" && sv.status !== "sacrificed").length === 1 && I.dist(s.x, s.y, this.hatch.x, this.hatch.y) < 48) return { type: "hatch", hold: true, obj: this.hatch, label: "Hold to crawl through the hatch" };
-    if (s.status === "downed") return { type: "self_recover", hold: true, label: "Hold to recover (another survivor must revive you)" };
+    if (s.status === "downed") return { type: "self_recover", hold: true, label: (this.playerMods.noMither || this.playerMods.unbreakable) ? "Hold to recover yourself" : "Hold to recover (another survivor must revive you)" };
     if (s.hasImplant && s.status !== "hooked" && s.status !== "carried") {
       const box = this.removalBoxes.find((b) => I.dist(s.x, s.y, b.x, b.y) < 56 && !s.implantSearched.includes(b.id));
       if (box) return { type: "remove_implant", hold: true, obj: box, label: `Search station (${(s.implantSearched || []).length + 1}/${this.removalBoxes.length})` };
