@@ -1429,7 +1429,8 @@ export class Renderer {
     const x = k.x;
     const y = k.y;
     const killerDistance = ps ? dist(ps.x, ps.y, x, y) : Infinity;
-    const auraReveal = game.mode === "survivor" && ps && !ps.statusEffects?.oblivious && !ps.statusEffects?.blindness && !game.cheats?.revealAll && killerDistance < (game.playerMods?.survivorAuraRange || 0) && !hasLOS(game.map, ps.x, ps.y, x, y);
+    const buckleUpReveal = game.mode === "survivor" && ps && !game.cheats?.revealAll && ((ps.reviveTargetId && game.playerMods?.buckleUp && (game.survivors.find((s) => s.id === ps.reviveTargetId)?.reviveProgress || 0) > 0) || game.survivors.some((s) => s.reviveTargetId === ps.id && s.mods?.buckleUp && (ps.reviveProgress || 0) > 0));
+    const auraReveal = game.mode === "survivor" && ps && !ps.statusEffects?.oblivious && !ps.statusEffects?.blindness && !game.cheats?.revealAll && (buckleUpReveal || (killerDistance < (game.playerMods?.survivorAuraRange || 0) && !hasLOS(game.map, ps.x, ps.y, x, y)));
     const def = game.killerDef;
     const time = game.time;
     const fx = Math.cos(k.facing);
