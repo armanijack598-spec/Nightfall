@@ -350,3 +350,8 @@ assert.match(game, /remainingSurvivors\.length === 1 && !s\.lowProfileTriggered[
 assert.match(game, /type: "scratch"[\s\S]{0,180}if \(!lowProfileActive\)/, "Low Profile must suppress Scratch Mark trails");
 assert.match(game, /type: "blood"[\s\S]{0,180}if \(!lowProfileActive\)/, "Low Profile must suppress Blood Pool trails");
 assert.match(render, /_drawTrails\(ctx, game, inView\)[\s\S]{0,120}game\.mode !== "killer"/, "Only the Killer must see survivor tracking trails");
+
+assert.match(game, /type: "scratch"[\s\S]{0,120}expiresAt: this\.time \+ 5/, "Running Survivors must leave temporary Scratch Mark trails");
+assert.match(game, /type: "blood"[\s\S]{0,120}expiresAt: this\.time \+ 8/, "Injured Survivors must leave temporary Blood Pool trails");
+assert.match(game, /type: "grunt"[\s\S]{0,160}nextGruntAt = this\.time \+ 4\.5/, "Injured Survivors must create periodic tracking-noise clues");
+assert.match(killerAI, /const newestTrail = \[\.\.\.\(game\.trails \|\| \[\]\)\][\s\S]{0,450}ai\.state = "investigate"/, "Killer AI must be able to investigate visible Survivor trails");
