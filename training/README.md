@@ -9,7 +9,7 @@ This is an **offline, free-to-run PPO experiment** using Stable-Baselines3. It r
 - Actions: use normal AI behavior, or select one of seven generator slots as the patrol objective.
 - Existing chase, pickup, carry, search, ability, attack, collision, and A* movement behavior stays in the normal Killer AI. The learned policy only chooses generator pressure when the Killer is not in an active chase/search/carry state.
 - Rewards reflect hits, downs, hooks, sacrifices, generator completion/progress, escapes, generator kicks, and match outcomes. Generator regression earns positive reward, elapsed time has a small cost, killer match wins receive a terminal bonus, and time-limit outcomes receive a penalty.
-- The seven generator action slots are shuffled deterministically per episode, with observation slots using the same mapping. This prevents PPO from relying on a fixed generator index and encourages decisions based on the observed generator state.
+- The seven generator action slots are shuffled deterministically per episode, with observation slots using the same mapping. This prevents PPO from relying on a fixed generator index and encourages decisions based on the observed generator state.\n- Training can run 1, 2, or 4 independent headless Nightfall simulations in parallel. Worker map schedules are staggered to keep all four maps represented throughout collection. The total PPO rollout remains 2,048 transitions, regardless of worker count.
 
 This is intentionally a narrow first experiment. It does **not** claim to learn chase mind-games, pallet decisions, or ability timing. Those are later action layers after this patrol policy is evaluated.
 
@@ -25,16 +25,16 @@ python -m venv .venv
 # macOS/Linux:
 source .venv/bin/activate
 python -m pip install -r training/requirements.txt
-python training/train_killer.py --timesteps 50000
+python training/train_killer.py --timesteps 50000 --envs 4
 ```
 
 Resume training:
 
 ```bash
-python training/train_killer.py --resume --timesteps 50000
+python training/train_killer.py --resume --timesteps 50000 --envs 4
 ```
 
-The model is saved locally to `training/models/nightfall-stalker-ppo.zip`; TensorBoard logs go to `training/logs`. Generated model files are intentionally not committed. PPO uses CPU by default, so no GPU or paid service is required. Runtime depends on your computer and simulation throughput. The GitHub Actions workflow defaults to 75,000 additional steps so a run is more likely to finish within the hosted-runner limit. It saves a resumable checkpoint every 10,000 steps and uploads the checkpoint even if the run is cancelled. To continue a previous hosted run, dispatch the workflow again and enter that run's ID in `resume_run_id`; choose 75,000 additional steps for the follow-up training cycle. RL training uses a 15 Hz AI decision interval to reduce pathfinding cost; normal matches retain the standard 30 Hz AI decision interval.
+The model is saved locally to `training/models/nightfall-stalker-ppo.zip`; TensorBoard logs go to `training/logs`. Generated model files are intentionally not committed. PPO uses CPU by default, so no GPU or paid service is required. Runtime depends on your computer and simulation throughput. The GitHub Actions workflow defaults to 75,000 additional steps and four parallel simulations. PPO uses five optimization epochs over larger minibatches to reduce optimizer overhead while retaining the same total rollout size. This is intended to improve sample diversity and wall-clock throughput; benchmark the run before assuming a particular speedup. It saves a resumable checkpoint every 10,000 steps and uploads the checkpoint even if the run is cancelled. To continue a previous hosted run, dispatch the workflow again and enter that run's ID in `resume_run_id`; choose 75,000 additional steps for the follow-up training cycle. RL training uses a 15 Hz AI decision interval to reduce pathfinding cost; normal matches retain the standard 30 Hz AI decision interval.
 
 ## Evaluate before integrating
 
