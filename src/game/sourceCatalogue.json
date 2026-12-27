@@ -196,7 +196,7 @@
       "id": "saboteur",
       "icon": "🔨",
       "name": "Saboteur",
-      "desc": "While the Killer is carrying a Survivor, reveal Hook Auras within 56 metres of the carried Survivor. You can sabotage Hooks without a Toolbox; sabotage speed is increased by 50%, with a 90-second cooldown.",
+      "desc": "While the Killer is carrying a Survivor, reveal Hook Auras within 56 metres of the carried Survivor. Sabotage Hooks 50% faster without a Toolbox. The action has a 90-second cooldown.",
       "tag": "utility",
       "unlock": 4
     },
@@ -204,7 +204,7 @@
       "id": "wiretap",
       "icon": "📡",
       "name": "Wiretap",
-      "desc": "After completing 50% worth of Generator repairs, install a Wiretap on a Generator. For 120 seconds, Survivors within 14 metres of that Generator see the Killer's Aura. The Killer can disable the Wiretap by damaging the Generator.",
+      "desc": "After completing 50% worth of Generator repairs, use your ability near a Generator to install a Wiretap. For 120 seconds, Survivors within 14 metres of that Generator see the Killer's Aura. The Killer can disable it by damaging the Generator.",
       "tag": "utility",
       "unlock": 7
     },
