@@ -324,3 +324,13 @@ assert.match(perks, /play_food: \{ name: "Play With Your Food"[\s\S]{0,320}imple
 assert.match(killerAI, /target\.id === game\.obsessionId && k\.mods\?\.playWithFood[\s\S]{0,120}playWithFoodTokens = Math\.min\(3/, "Play With Your Food must gain tokens when the Obsession escapes a chase");
 assert.match(game, /playWithFoodSpeed = killerMods\.playWithFood \? 1 \+ 0\.05 \* Math\.min\(3/, "Play With Your Food must grant 5% Haste per token");
 assert.match(game, /if \(k\.mods\?\.playWithFood && \(k\.playWithFoodTokens \|\| 0\) > 0\) k\.playWithFoodTokens--/, "Play With Your Food must consume tokens on Basic and Lunge attacks");
+
+assert.match(perks, /saboteur: \{ description:[^\n]*implemented: true, effects: \{ saboteur: true \}/, "Saboteur must be implemented");
+assert.match(game, /hook\.sabotagedUntil = this\.time \+ 30[\s\S]{0,100}s\.saboteurReadyAt = this\.time \+ 90/, "Saboteur must disable a Hook for 30 seconds and apply a 90-second cooldown");
+assert.match(game, /this\.time < \(hook\.sabotagedUntil \|\| 0\)\) return/, "Killer must not hook a Survivor on a sabotaged Hook");
+assert.match(render, /mods\.saboteur && game\.killer\?\.carryingId/, "Saboteur must reveal nearby Hook Auras while the Killer carries a Survivor");
+assert.match(perks, /wiretap: \{ description:[^\n]*implemented: true, effects: \{ wiretap: true \}/, "Wiretap must be implemented");
+assert.match(game, /wiretapRepairCharge = Math\.min\(50[\s\S]{0,150}contribution \* dt/, "Wiretap must charge from actual Generator repair work");
+assert.match(game, /target\.wiretapUntil = this\.time \+ 120/, "Wiretap must remain active for 120 seconds");
+assert.match(render, /wiretapReveal = game\.mode === "survivor"[\s\S]{0,220}14 \* 28/, "Wiretap must reveal the Killer Aura within 14 metres");
+assert.match(game, /g\.wiretapUntil = 0;[\s\S]{0,100}g\.wiretapOwnerId = null/, "Kicking a Generator must disable its Wiretap");
