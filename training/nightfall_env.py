@@ -26,7 +26,7 @@ class NightfallKillerEnv(gym.Env):
 
     metadata = {"render_modes": []}
 
-    def __init__(self, killer_type: str = "stalker", episode_seconds: int = 240):
+    def __init__(self, killer_type: str = "stalker", episode_seconds: int = 240, map_offset: int = 0):
         super().__init__()
         if killer_type != "stalker":
             raise ValueError("The first training baseline is The Stalker; expand after validation.")
@@ -35,7 +35,7 @@ class NightfallKillerEnv(gym.Env):
         self.action_space = spaces.Discrete(8)
         self.observation_space = spaces.Box(-1.0, 1.0, shape=(OBSERVATION_SIZE,), dtype=np.float32)
         self.process: subprocess.Popen[str] | None = None
-        self.training_episode_index = 0
+        self.training_episode_index = int(map_offset) % len(MAP_IDS)
 
     def _start_bridge(self) -> None:
         if self.process and self.process.poll() is None:
