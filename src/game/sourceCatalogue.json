@@ -348,7 +348,7 @@
       "id": "clairvoyance",
       "icon": "🔍",
       "name": "Clairvoyance",
-      "desc": "After cleansing or blessing a Totem, hold the ability button with empty hands to reveal the Auras of Generators, Exit Gates, the Hatch, and Chests within 64 metres.",
+      "desc": "After cleansing a Totem, activate Clairvoyance to reveal Generator, Exit Gate, and Hatch Auras within 64 metres. Chest auras are not modeled.",
       "tag": "awareness",
       "unlock": 4
     },
@@ -429,12 +429,12 @@
     {
       "id": "hex_ruin",
       "name": "Hex: Ruin",
-      "desc": "A Hex that causes all Generators not currently being repaired to regress automatically at 150% of the normal regression rate. Hex Totem cleansing is not modeled."
+      "desc": "A Hex that causes all Generators not currently being repaired to regress automatically at 150% of the normal regression rate. Its effect ends when its Hex Totem is cleansed."
     },
     {
       "id": "hex_noed",
       "name": "Hex: No One Escapes Death",
-      "desc": "When the Exit Gates are powered, Survivors become Exposed and you gain 4% Haste. Dull/Hex Totem spawning, aura reveal, and cleansing are not modeled."
+      "desc": "When the Exit Gates are powered, if a Dull Totem remains, it becomes a Hex Totem. Survivors become Exposed and you gain 4% Haste until it is cleansed."
     },
     {
       "id": "overwhelming",
@@ -469,7 +469,7 @@
     {
       "id": "hex_devour",
       "name": "Hex: Devour Hope",
-      "desc": "A Hex that gains a token whenever a Survivor is unhooked at least 24 metres away. At 2 tokens, gain 5% Haste for 10 seconds after hooking a Survivor; at 3 tokens, all Survivors become Exposed; at 5 tokens, you can kill dying Survivors by your own hand. Effects end when the Hex Totem is cleansed or blessed."
+      "desc": "A Hex that gains a token whenever a Survivor is unhooked at least 24 metres away. At 2 tokens, gain 5% Haste for 10 seconds after hooking a Survivor; at 3 tokens, all Survivors become Exposed. Mori is not modeled. Effects end when its Hex Totem is cleansed."
     },
     {
       "id": "corrupt",
@@ -544,7 +544,7 @@
     {
       "id": "ruin",
       "name": "Hex: Ruin",
-      "desc": "A Hex that causes all Generators not currently being repaired to regress automatically at 150% of the normal regression rate. Hex Totem cleansing is not modeled."
+      "desc": "A Hex that causes all Generators not currently being repaired to regress automatically at 150% of the normal regression rate. Its effect ends when its Hex Totem is cleansed."
     }
   ],
   "ADDONS": [
