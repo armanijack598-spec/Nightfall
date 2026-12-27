@@ -736,7 +736,11 @@ export class Game {
     let duration = 0.5;
     const fireUpMultiplier = mods.fireUp ? 1 + 0.08 * Math.min(5, k.fireUpStacks || 0) : 1;
     if (type === "pickup") duration = 0.45 / fireUpMultiplier;
-    else if (type === "hook") duration = 0.65;
+    else if (type === "hook") {
+      const hook = this.hooks.find((item) => item.id === data.hookId);
+      if (!hook || this.time < (hook.sabotagedUntil || 0)) return;
+      duration = 0.65;
+    }
     else if (type === "break_pallet") {
       const p = this.pallets.find((pl) => pl.id === data.palletId);
       if (!p || p.state !== "down") return;
@@ -1124,6 +1128,7 @@ export class Game {
     s.healingTargetId = null;
     s.rescueTargetId = null;
     s.reviveTargetId = null;
+    s.sabotageTargetId = null;
     s.selfHealing = false;
     s.recovering = false;
     s.openingGateId = null;
@@ -1145,6 +1150,15 @@ export class Game {
       s.deadHardReadyAt = this.time + 40 / this.recorderScale(s, "cooldown");
       this.applyStatusEffect(s, "exhausted", 40);
       this.pushMessage("Dead Hard — Endurance!");
+    }
+    else if (abilityPressed && survivorMods.wiretap && (s.wiretapRepairCharge || 0) >= 50) {
+      const target = this.generators.find((gen) => !gen.repaired && I.dist(s.x, s.y, gen.x, gen.y) < 56);
+      if (target) {
+        target.wiretapUntil = this.time + 120;
+        target.wiretapOwnerId = s.id;
+        s.wiretapRepairCharge = Math.max(0, s.wiretapRepairCharge - 50);
+        this.pushMessage("Wiretap installed — nearby Survivors can see the Killer's Aura.");
+      }
     }
 
     // skill check takes priority
@@ -1254,6 +1268,9 @@ export class Game {
               case "revive":
                 s.reviveTargetId = ctx.obj.id;
                 break;
+              case "sabotage":
+                s.sabotageTargetId = ctx.obj.id;
+                break;
               case "heal":
                 s.healingTargetId = ctx.obj.id;
                 break;
@@ -1345,6 +1362,13 @@ export class Game {
       }
     }
     if (best) return { type: "revive", hold: true, obj: best, label: `Hold to revive ${best.name}` };
+
+    // Saboteur — sabotage a nearby available Hook without a Toolbox.
+    const survivorMods = s.mods || (s.isPlayer ? this.playerMods : this.emptyMods);
+    if (survivorMods.saboteur && time >= (s.saboteurReadyAt || 0)) {
+      const hook = this.hooks.find((item) => !item.survivorId && time >= (item.sabotagedUntil || 0) && I.dist(s.x, s.y, item.x, item.y) < 48);
+      if (hook) return { type: "sabotage", hold: true, obj: hook, label: "Hold to sabotage Hook" };
+    }
 
     // generator
     best = null;
@@ -1730,6 +1754,25 @@ export class Game {
         }
       }
 
+      // SABOTEUR
+      if (s.sabotageTargetId) {
+        const hook = this.hooks.find((item) => item.id === s.sabotageTargetId);
+        if (hook && !hook.survivorId && this.time >= (hook.sabotagedUntil || 0) && I.dist(s.x, s.y, hook.x, hook.y) < 50) {
+          hook.sabotageProgress = (hook.sabotageProgress || 0) + actionDt / (3.5 / 1.5);
+          if (hook.sabotageProgress >= 1) {
+            hook.sabotageProgress = 0;
+            hook.sabotagedUntil = this.time + 30;
+            s.saboteurReadyAt = this.time + 90;
+            s.sabotageTargetId = null;
+            s.stats.abilityUses++;
+            this.pushMessage("Hook sabotaged — unavailable for 30 seconds.");
+          }
+        } else {
+          if (hook) hook.sabotageProgress = 0;
+          s.sabotageTargetId = null;
+        }
+      }
+
       // REVIVE
       if (s.reviveTargetId) {
         const t = this.survivors.find((o) => o.id === s.reviveTargetId);
@@ -1888,7 +1931,9 @@ export class Game {
           const perkIds = sv?.isPlayer ? (this.config.perks || []) : (sv?.perkIds || []);
           const resilienceFactor = mods.resilience && sv?.status === "injured" ? 1.09 : 1;
           const implantAction = sv?.hasImplant ? ((this.killerDef.implant?.actionSpeedMult || 0.5) * (this.killer.mods?.implantActionMult || 1)) : 1;
-          rate += SURVIVOR_BASE.repairRate * mult * mods.repairSpeed * resilienceFactor * thanatophobiaRepairFactor * (mods.allActionSpeed || 1) * implantAction * this.recorderScale(sv, "pace") * (this.isRecorderActor(sv) ? this.recorderScale(sv, "generator") : 1);
+          const contribution = SURVIVOR_BASE.repairRate * mult * mods.repairSpeed * resilienceFactor * thanatophobiaRepairFactor * (mods.allActionSpeed || 1) * implantAction * this.recorderScale(sv, "pace") * (this.isRecorderActor(sv) ? this.recorderScale(sv, "generator") : 1);
+          rate += contribution;
+          if (mods.wiretap) sv.wiretapRepairCharge = Math.min(50, (sv.wiretapRepairCharge || 0) + contribution * dt);
         }
         if (this.cheats.fastGens && this.mode === "survivor") rate *= 4;
         gen.progress = Math.min(100, gen.progress + rate * dt);
@@ -2186,6 +2231,8 @@ export class Game {
         } else if (a.type === "kick_gen") {
           const g = this.generators.find((gg) => gg.id === a.genId);
           if (g && !g.repaired && !g.kickLocked && g.regressionEvents < 8 && g.progress > 0 && g.repairingIds.length === 0) {
+            g.wiretapUntil = 0;
+            g.wiretapOwnerId = null;
             const before = g.progress;
             const damage = Math.min(before, (5 + (mods.kickDamage || 0)) * this.recorderScale(k, "generator"));
             g.progress = Math.max(0, before - damage);
