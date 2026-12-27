@@ -566,8 +566,8 @@ const DBD_SURVIVOR_REFERENCE = {
   botany_knowledge: { description: "Increase healing speed when healing another Survivor by 50%, but reduce Med-Kit efficiency by 20%.", implemented: true, effects: { healSpeed: 1.5 }, implementationNote: "The 50% altruistic-healing bonus is active. Med-Kit efficiency has no effect because Nightfall does not currently model Med-Kits." },
   clairvoyance: { description: "After cleansing or blessing a Totem, hold the ability button with empty hands to reveal the Auras of Generators, Exit Gates, the Hatch, and Chests within 64 metres.", implemented: false, implementationNote: "Totem cleansing/blessing and Chest aura systems are not implemented." },
   made_for_this: { description: "While injured, gain 3% Haste while running. After completing a healing action on another Survivor, gain Endurance for 10 seconds.", implemented: true, effects: { injuredHaste: 1.03, enduranceOnAltruisticHeal: true } },
-  no_mither: { description: "Start the Trial injured. Pools of Blood are suppressed, Grunts of Pain are reduced by 75%, and you can recover from the Dying State without help. You remain injured for the entire Trial.", implemented: false, implementationNote: "The game lacks the blood-pool and Grunt-of-Pain suppression systems required for full parity." },
-  buckle_up: { description: "While healing a dying Survivor, reveal the Killer's Aura to both of you. After completing the heal—or recovering by yourself—the other Survivor gains 50% Haste and leaves no Scratch Marks for 5 seconds.", implemented: false, implementationNote: "The game lacks Scratch Mark suppression and the complete paired aura-reveal behavior." },
+  no_mither: { description: "Start the Trial injured, cannot be healed, and can recover from the Dying State without help. Blood-pool suppression and reduced Grunts of Pain are not modeled.", implemented: true, effects: { noMither: true }, implementationNote: "Starting injured, preventing healing, and self-recovery are active. Blood-pool suppression and reduced Grunts of Pain are not modeled." },
+  buckle_up: { description: "While healing a dying Survivor, reveal the Killer's Aura to both of you. After completing the revive, the rescued Survivor gains 50% Haste for 5 seconds. Scratch Mark suppression is not modeled.", implemented: true, effects: { buckleUp: true }, implementationNote: "Aura sharing during a revive and the 5-second Haste are active. Scratch Mark suppression is not modeled." },
   fast_track: { description: "Whenever another Survivor is hooked, gain a token, up to 7. After hitting a Great Skill Check while repairing, consume all tokens to gain 1% bonus Generator progress per token.", implemented: true, effects: { fastTrack: true } },
 };
 
@@ -752,6 +752,8 @@ export function emptyModifiers() {
     injuredSurvivorAuraRange: 0,
     healingAuraRange: 0,
     kindred: false,
+    buckleUp: false,
+    noMither: false,
     wakeUp: false,
     windowVaultCooldown: 0,
     showStartedGenerators: false,
@@ -790,6 +792,8 @@ export function computeModifiers(perkIds, addonIds = []) {
     mods.injuredRunSpeed *= e.injuredRunSpeed ?? 1;
     mods.injuredHaste = Math.max(mods.injuredHaste, e.injuredHaste ?? 1);
     mods.deadHard = mods.deadHard || !!e.deadHard;
+    mods.buckleUp = mods.buckleUp || !!e.buckleUp;
+    mods.noMither = mods.noMither || !!e.noMither;
     mods.overcome = mods.overcome || !!e.overcome;
     mods.hyperfocus = mods.hyperfocus || !!e.hyperfocus;
     mods.fastTrack = mods.fastTrack || !!e.fastTrack;
