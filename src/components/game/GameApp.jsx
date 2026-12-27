@@ -13,7 +13,7 @@ import PauseMenu from "@/components/game/PauseMenu";
 import ReplayViewer from "@/components/game/ReplayViewer";
 import { ALL_PERKS, ADDON_CATALOGUE, KILLER_ADDONS } from "@/game/perks";
 
-const DEFAULT_CONFIG = { mode: "survivor", killerType: "stalker", perks: [], addons: [] };
+const DEFAULT_CONFIG = { mode: "survivor", killerType: "stalker", perks: [], addons: [], itemId: null };
 const DEFAULT_SETTINGS = { sound: true, debug: false };
 const SHOWCASE_COMMANDS = [
   { id:"godMode", name:"God mode", syntax:"god_mode on", description:"Survivor damage is ignored. Watch the player remain protected while the trial continues.", before:"Normal survivor damage rules", after:"Survivor is immune to hits", magnitude:5, scope:"Player survivability", mode:"survivor" },
