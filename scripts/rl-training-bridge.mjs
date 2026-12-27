@@ -62,7 +62,7 @@ function snapshot() {
     Math.min(1, (k.abilityCooldown || 0) / 30), Math.min(1, (ai.chaseTime || 0) / 120),
     Math.min(1, (ai.bloodlust || 0) / 3), stateCode,
   ];
-  for (const gen of game.generators) {
+  for (const gen of (game.rlGeneratorOrder || game.generators)) {
     const intel = ai.generatorIntel?.[gen.id];
     obs.push(
       (gen.x - k.x) / w, (gen.y - k.y) / h,
@@ -113,6 +113,8 @@ function info() {
     winner: game.result?.winner || null,
     outcome: game.result?.playerOutcome || null,
     lastRlAction: Number(game.rlTrainingAction) || 0,
+    rlGeneratorOrder: (game.rlGeneratorOrder || game.generators).map((gen) => gen.id),
+    rlTrainingTargetId: game.killer.ai.rlTrainingTarget?.id || null,
   };
 }
 
@@ -139,6 +141,13 @@ function reset(message) {
     onSnapshot: () => {},
     onEnd: () => {},
   });
+  // Randomize action slots per episode; observation slots share this order.
+  game.rlGeneratorOrder = game.generators.slice();
+  for (let i = game.rlGeneratorOrder.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [game.rlGeneratorOrder[i], game.rlGeneratorOrder[j]] = [game.rlGeneratorOrder[j], game.rlGeneratorOrder[i]];
+  }
+  if (game.rlGeneratorOrder.length !== 7) throw new Error("RL action contract requires exactly seven generators.");
   game.rlTrainingAction = 0;
   previous = {
     hits: game.killer.stats.hits,
@@ -179,10 +188,14 @@ function step(action) {
     (current.gensDone - previous.gensDone) * 1.5 -
     (current.escapes - previous.escapes) * 2.25 -
     Math.max(0, current.progress - previous.progress) * 0.01 +
-    (current.kicks - previous.kicks) * 0.15;
-  previous = current;
+    (current.kicks - previous.kicks) * 0.15 +
+    Math.max(0, previous.progress - current.progress) * 0.01 -
+    0.015;
   const terminated = !!game.ended;
   const truncated = !terminated && game.time >= episodeSeconds;
+  if (terminated) reward += game.result?.winner === "killer" ? 8 : -8;
+  if (truncated) reward -= 3 + current.gensDone * 0.75 + current.escapes * 0.5;
+  previous = current;
   return { observation: snapshot(), reward, terminated, truncated, info: info() };
 }
 
