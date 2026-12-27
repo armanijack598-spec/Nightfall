@@ -149,6 +149,7 @@ export default function Hud({ snapshot, settings, onPause, onLoadout, onToggleDe
         </div>
       </div>
 
+      {isSurvivor && snapshot.playerItem && <div className="absolute bottom-[78px] left-1/2 -translate-x-1/2 rounded-lg border border-cyan-400/40 bg-slate-950/85 px-2 py-1 text-[9px] font-bold text-cyan-200 sm:bottom-[88px]">{snapshot.playerItem.name} · {Math.ceil(snapshot.playerItem.charges)}/{snapshot.playerItem.maxCharges}</div>}
       {/* Equipped loadout: compact DBD-style diamond icons */}
       <div className="pointer-events-none absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2 sm:bottom-4">
         <div className="relative h-[58px] w-[58px]">
