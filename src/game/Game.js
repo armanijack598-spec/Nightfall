@@ -91,6 +91,7 @@ export class Game {
     this.powerOn = false;
     this.clues = [];
     this.noiseEvents = [];
+    this.trails = [];
     this.trapAlert = null;
     this.sharedKiller = null;
     this.messages = [];
@@ -1103,6 +1104,7 @@ export class Game {
     this.updateSkillChecks(dt);
     this.updateEscapes();
     this.updateParticles(dt);
+    this.trails = this.trails.filter((trail) => trail.expiresAt > this.time);
     // Last line of defense against any future damage path that misses a guard.
     this.enforceRecorderInvincibility();
     this.checkEnd();
@@ -1722,6 +1724,27 @@ export class Game {
         continue;
       }
       const mods = s.mods || (s.isPlayer ? this.playerMods : this.emptyMods);
+      const remainingSurvivors = this.survivors.filter((survivor) => !["escaped", "sacrificed"].includes(survivor.status));
+      if (mods.lowProfile && remainingSurvivors.length === 1 && !s.lowProfileTriggered) {
+        s.lowProfileTriggered = true;
+        s.lowProfileUntil = this.time + 90;
+      }
+      const lowProfileActive = mods.lowProfile && this.time < (s.lowProfileUntil || 0);
+      const movingForTrail = Math.hypot(s.vx || 0, s.vy || 0) > 8 || !!s.wasRunning;
+      if (movingForTrail && this.time >= (s.nextScratchAt || 0)) {
+        s.nextScratchAt = this.time + 0.22;
+        if (!lowProfileActive) {
+          this.trails.push({ type: "scratch", x: s.x, y: s.y, ownerId: s.id, expiresAt: this.time + 5 });
+          this.noiseEvents.push({ type: "scratch", x: s.x, y: s.y, survivorId: s.id, t: this.time });
+        }
+      }
+      if (s.status === "injured" && this.time >= (s.nextBloodAt || 0)) {
+        s.nextBloodAt = this.time + 1.1;
+        if (!lowProfileActive) {
+          this.trails.push({ type: "blood", x: s.x, y: s.y, ownerId: s.id, expiresAt: this.time + 8 });
+          this.noiseEvents.push({ type: "grunt", x: s.x, y: s.y, survivorId: s.id, t: this.time });
+        }
+      }
       if (mods.spineChill && this.killer && this.time >= (s.spineChillReadyAt || 0) && this.time >= (s.spineChillUntil || 0)) {
         const gazeDistance = I.dist(s.x, s.y, this.killer.x, this.killer.y);
         let gazeDiff = Math.atan2(s.y - this.killer.y, s.x - this.killer.x) - this.killer.facing;
