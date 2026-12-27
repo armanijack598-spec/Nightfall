@@ -104,6 +104,15 @@ function info() {
     hooks: game.killer.stats.hooks,
     sacrifices: game.killer.stats.sacrifices,
     escapes: countEscapes(),
+    survivorStatuses: game.survivors.reduce((counts, survivor) => {
+      counts[survivor.status] = (counts[survivor.status] || 0) + 1;
+      return counts;
+    }, {}),
+    survivorsRemaining: game.survivors.filter((survivor) => !["escaped", "sacrificed"].includes(survivor.status)).length,
+    gatesOpen: game.gates.filter((gate) => gate.open).length,
+    winner: game.result?.winner || null,
+    outcome: game.result?.playerOutcome || null,
+    lastRlAction: Number(game.rlTrainingAction) || 0,
   };
 }
 
