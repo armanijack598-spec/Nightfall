@@ -307,6 +307,6 @@ assert.match(game, /this\.killer\.mods\?\.endgameExposed[\s\S]{0,180}statusEffec
 
 assert.match(perks, /spine_chill: \{[^\n]*implemented: true, effects: \{ spineChill: true \}/, "Spine Chill must be implemented");
 assert.match(game, /gazeDistance <= 40 \* 28[\s\S]{0,500}spineChillUntil = this\.time \+ 12/, "Spine Chill must detect the Killer facing the Survivor and activate for 12 seconds");
-assert.match(interactions, /spineChillMultiplier[\s\S]{0,180}\/ spineChillMultiplier/, "Spine Chill must increase vault speed during its active window");
+assert.match(interactions, /const spineChillMultiplier = [^\n]*;[\s\S]{0,250}const duration = [^\n]*spineChillMultiplier/, "Spine Chill must increase vault speed during its active window");
 assert.match(perks, /shadowborn: \{[^\n]*implemented: true, effects: \{ visionRangeMult: 1\.15 \}/, "Shadowborn must widen the camera view");
 assert.match(render, /const scale = Math\.max\(0\.8, Math\.min\(1\.55, h \/ viewHeight\)\) \/ \(game\.mode === "survivor" \? \(game\.playerMods\?\.visionRangeMult \|\| 1\) : 1\)/, "Shadowborn must change the actual camera framing");
