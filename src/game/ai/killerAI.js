@@ -225,7 +225,7 @@ function think(game, k, seen) {
   for (let i = game.noiseEvents.length - 1; i >= 0; i--) {
     const n = game.noiseEvents[i];
     if (n.t <= (ai.noiseSeenT || 0)) break;
-    if (dist(k.x, k.y, n.x, n.y) <= hearRange) {
+    if (dist(k.x, k.y, n.x, n.y) <= hearRange * (n.strength || 1)) {
       newestNoise = n;
       break;
     }
