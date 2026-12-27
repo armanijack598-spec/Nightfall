@@ -594,7 +594,7 @@ const DBD_KILLER_REFERENCE = {
   unnerving: { name: "Unnerving Presence", description: "While Survivors are within your Terror Radius, Skill Checks occur 10% more often and their success zones are reduced by 60%.", implemented: true, effects: { unnervingPresence: true } },
   thanatophobia: { description: "For each injured, dying, or hooked Survivor, all Survivors repair, heal, and sabotage 3% slower, up to 12%.", implemented: true, effects: { thanatophobia: true } },
   nurses_calling: { name: "A Nurse's Calling", description: "Reveal the Auras of Survivors who are healing or being healed within 32 metres.", implemented: true, effects: { healingAuraRange: 32 * 28 } },
-  play_food: { name: "Play With Your Food", description: "Losing the Obsession in a chase grants a token, up to 3. Each token grants 5% Haste. Performing a Basic or Special Attack consumes one token.", implemented: false, implementationNote: "The game has no Obsession assignment or chase-loss tracking." },
+  play_food: { name: "Play With Your Food", description: "Losing the Obsession in a chase grants a token, up to 3. Each token grants 5% Haste. Performing a Basic or Special Attack consumes one token.", implemented: true, effects: { playWithFood: true }, implementationNote: "Obsession chase-loss tokens and Basic/Lunge attack consumption are active. Other killer power attacks do not consume tokens." },
   fire_up: { description: "Gain one token whenever a Generator is completed, up to 5. Each token increases your Pallet and Breakable Wall breaking, Generator damaging, Survivor pickup/drop, and Window vaulting speeds by 8%.", implemented: true, effects: { fireUp: true } },
   hex_devour: { description: "A Hex that gains a token whenever a Survivor is unhooked at least 24 metres away. At 2 tokens, gain 5% Haste for 10 seconds after hooking a Survivor; at 3 tokens, all Survivors become Exposed; at 5 tokens, you can kill dying Survivors by your own hand. Effects end when the Hex Totem is cleansed or blessed.", implemented: false, implementationNote: "The game has no Hex Totem, token lifecycle, or Mori interaction." },
   corrupt: { description: "At the start of the Trial, the three Generators farthest from you are blocked for 120 seconds. The effect ends early when the first Survivor enters the Dying State.", implemented: true, effects: { corruptBlock: true } },
@@ -757,6 +757,7 @@ export function emptyModifiers() {
     noMither: false,
     bloodPact: false,
     saveBest: false,
+    playWithFood: false,
     rancor: false,
     rancorEndgameExposed: false,
     spineChill: false,
@@ -802,6 +803,7 @@ export function computeModifiers(perkIds, addonIds = []) {
     mods.noMither = mods.noMither || !!e.noMither;
     mods.bloodPact = mods.bloodPact || !!e.bloodPact;
     mods.saveBest = mods.saveBest || !!e.saveBest;
+    mods.playWithFood = mods.playWithFood || !!e.playWithFood;
     mods.rancor = mods.rancor || !!e.rancor;
     mods.rancorEndgameExposed = mods.rancorEndgameExposed || !!e.rancorEndgameExposed;
     mods.spineChill = mods.spineChill || !!e.spineChill;
