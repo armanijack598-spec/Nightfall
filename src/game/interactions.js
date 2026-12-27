@@ -288,7 +288,8 @@ export function startVault(game, entity, type, obj) {
   const baseTime = isKiller ? game.killerDef.vaultTime : SURVIVOR_BASE.vaultTime;
   const resilience = entity.kind === "survivor" && entity.status === "injured" && mods.resilience ? 1.09 : 1;
   const fireUpMultiplier = isKiller && mods.fireUp ? 1 + 0.08 * Math.min(5, entity.fireUpStacks || 0) : 1;
-  const duration = baseTime / (mods.vaultSpeed || 1) / (mods.allActionSpeed || 1) / resilience / fireUpMultiplier;
+  const spineChillMultiplier = !isKiller && game.time < (entity.spineChillUntil || 0) ? 1.1 : 1;
+  const duration = baseTime / (mods.vaultSpeed || 1) / (mods.allActionSpeed || 1) / resilience / fireUpMultiplier / spineChillMultiplier;
   entity.vault = {
     fromX: entity.x,
     fromY: entity.y,
