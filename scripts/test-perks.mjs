@@ -319,3 +319,8 @@ assert.match(game, /saveBestRecovery = Math\.max\(0\.6, 1 - 0\.05 \* Math\.min\(
 assert.match(perks, /save_best: \{ name: "Save the Best for Last"[\s\S]{0,300}implemented: true, effects: \{ saveBest: true \}/, "Save the Best for Last must be implemented");
 assert.match(game, /this\.killer\.mods\?\.rancor[\s\S]{0,260}rancorAuraUntil = this\.time \+ 3/, "Rancor must reveal Survivor Auras when a Generator completes");
 assert.match(game, /if \(this\.killer\.mods\?\.rancor\)[\s\S]{0,250}statusEffects\.exposed = Infinity/, "Rancor must expose the Obsession in the Endgame");
+
+assert.match(perks, /play_food: \{ name: "Play With Your Food"[\s\S]{0,320}implemented: true, effects: \{ playWithFood: true \}/, "Play With Your Food must be implemented");
+assert.match(killerAI, /target\.id === game\.obsessionId && k\.mods\?\.playWithFood[\s\S]{0,120}playWithFoodTokens = Math\.min\(3/, "Play With Your Food must gain tokens when the Obsession escapes a chase");
+assert.match(game, /playWithFoodSpeed = killerMods\.playWithFood \? 1 \+ 0\.05 \* Math\.min\(3/, "Play With Your Food must grant 5% Haste per token");
+assert.match(game, /if \(k\.mods\?\.playWithFood && \(k\.playWithFoodTokens \|\| 0\) > 0\) k\.playWithFoodTokens--/, "Play With Your Food must consume tokens on Basic and Lunge attacks");
