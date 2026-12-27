@@ -310,6 +310,7 @@ export class Renderer {
           this._drawRemovalBoxes(ctx, game, inView);
           this._drawGenerators(ctx, game, inView);
           this._drawHooks(ctx, game, inView);
+          this._drawTotems(ctx, game, inView);
           this._drawLockers(ctx, game, inView);
           this._drawPallets(ctx, game, inView);
           this._drawWindowAuras(ctx, game, inView);
@@ -390,6 +391,11 @@ export class Renderer {
           if (!range || dist(ps.x, ps.y, win.x, win.y) <= range) add(win, "WINDOW", "#7dd3fc", ps);
         }
       }
+      if (mods.clairvoyance && game.time < (ps.clairvoyanceUntil || 0)) {
+        for (const gen of game.generators || []) if (dist(ps.x, ps.y, gen.x, gen.y) <= 64 * 28) add(gen, "CLAIRVOYANCE GEN", "#a78bfa", ps, 2);
+        for (const gate of game.gates || []) if (dist(ps.x, ps.y, gate.x, gate.y) <= 64 * 28) add(gate, "CLAIRVOYANCE EXIT", "#a78bfa", ps, 2);
+        if (game.hatch && dist(ps.x, ps.y, game.hatch.x, game.hatch.y) <= 64 * 28) add(game.hatch, "CLAIRVOYANCE HATCH", "#a78bfa", ps, 2);
+      }
       if (mods.showGateAuras && game.powerOn) {
         for (const gate of game.gates || []) add(gate, "EXIT GATE", "#fbbf24", ps, 2);
       }
@@ -446,8 +452,9 @@ export class Renderer {
         const d = dist(killer.x, killer.y, s.x, s.y);
         const auraRange = (mods.auraRange || 0) > d || (s.hasImplant && (mods.implantAuraRangeBonus || 0) > d);
         const rancorAura = mods.rancor && game.time < (s.rancorAuraUntil || 0);
+        const devourExposed = mods.devourHope && (killer.devourTokens || 0) >= 3 && game.isHexActive("devour");
         const healingAura = (mods.healingAuraRange || 0) > d && (s.selfHealing || s.healingTargetId || s.healProgress > 0);
-        if (auraRange || healingAura || rancorAura) add(s, rancorAura ? "RANCOR" : healingAura ? "HEALING" : (s.status === "hooked" ? "HOOKED" : "SURVIVOR"), rancorAura ? "#f472b6" : healingAura ? "#86efac" : "#fda4af", killer, 3);
+        if (auraRange || healingAura || rancorAura || devourExposed) add(s, rancorAura ? "RANCOR" : devourExposed ? "DEVOUR" : healingAura ? "HEALING" : (s.status === "hooked" ? "HOOKED" : "SURVIVOR"), rancorAura ? "#f472b6" : devourExposed ? "#fb7185" : healingAura ? "#86efac" : "#fda4af", killer, 3);
       }
       if (mods.gearhead && game.time < (killer.gearheadActiveUntil || 0)) {
         for (const gen of game.generators || []) {
@@ -832,6 +839,28 @@ export class Renderer {
         ctx.arc(x + 10, y - 20, 5, -0.4, Math.PI * 1.1);
         ctx.stroke();
       }
+      ctx.restore();
+    }
+  }
+
+  _drawTotems(ctx, game, inView) {
+    for (const totem of game.totems || []) {
+      if (totem.cleansed || !inView(totem.x, totem.y, 30)) continue;
+      const pulse = 0.72 + Math.sin(game.time * 4 + totem.x) * 0.16;
+      ctx.save();
+      ctx.shadowColor = totem.hex ? "#fb7185" : "#fbbf24";
+      ctx.shadowBlur = totem.hex ? 18 : 10;
+      ctx.fillStyle = totem.hex ? "rgba(127,29,29,0.95)" : "rgba(120,82,30,0.9)";
+      ctx.beginPath();
+      ctx.moveTo(totem.x, totem.y + 10);
+      ctx.lineTo(totem.x - 9, totem.y - 6);
+      ctx.lineTo(totem.x, totem.y - 17);
+      ctx.lineTo(totem.x + 9, totem.y - 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = totem.hex ? `rgba(251,113,133,${pulse})` : `rgba(253,230,138,${pulse})`;
+      ctx.lineWidth = 2;
+      ctx.stroke();
       ctx.restore();
     }
   }
