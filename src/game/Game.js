@@ -191,6 +191,7 @@ export class Game {
           .slice(0, 2)
           .map((addon) => addon.id);
         s.mods = computeModifiers(s.perkIds, s.addonIds);
+        if (s.mods.noMither) s.status = "injured";
         this.survivors.push(s);
       }
     }
@@ -1725,6 +1726,11 @@ export class Game {
             t.recoverProgress = 0;
             t.pinnedUntil = 0;
             s.stats.healed++;
+            if (mods.buckleUp) {
+              t.hasteUntil = this.time + 5;
+              t.hasteMult = 1.5;
+              this.applyStatusEffect(t, "haste", 5);
+            }
             this.pushMessage(`${s.isPlayer ? "You" : s.name} revived ${t.isPlayer ? "you" : t.name}`);
             this.spawnBurst(t.x, t.y, "#22c55e", 6);
           }
@@ -1734,7 +1740,7 @@ export class Game {
       // HEAL OTHER
       if (s.healingTargetId) {
         const t = this.survivors.find((o) => o.id === s.healingTargetId);
-        if (t && t.status === "injured" && !this.hasStatusEffect(t, "broken") && I.dist(s.x, s.y, t.x, t.y) < 46) {
+        if (t && t.status === "injured" && !this.hasStatusEffect(t, "broken") && !I.getMods(this, t).noMither && I.dist(s.x, s.y, t.x, t.y) < 46) {
           t.healProgress += (actionDt / SURVIVOR_BASE.healTime) * (mods.healSpeed || 1) * (mods.allActionSpeed || 1) * resilienceMultiplier * thanatophobiaFactor * wellMakeItMultiplier * (s.hasImplant ? 0.5 * (this.killer.mods?.implantActionMult || 1) : 1) * (this.hasStatusEffect(t, "mangled") ? 0.75 : 1);
           if (t.healProgress >= 1) {
             t.healProgress = 0;
@@ -1754,7 +1760,7 @@ export class Game {
       }
 
       // SELF HEAL
-      if (s.selfHealing && s.status === "injured" && !this.hasStatusEffect(s, "broken")) {
+      if (s.selfHealing && s.status === "injured" && !mods.noMither && !this.hasStatusEffect(s, "broken")) {
         s.healProgress += (actionDt / SURVIVOR_BASE.selfHealTime) * (mods.selfHealSpeed || 1) * (mods.allActionSpeed || 1) * resilienceMultiplier * thanatophobiaFactor * (this.hasStatusEffect(s, "mangled") ? 0.75 : 1);
         if (s.healProgress >= 1) {
           s.healProgress = 0;
@@ -1770,15 +1776,19 @@ export class Game {
       // SELF RECOVER
       if (s.recovering && s.status === "downed") {
         const canUnbreakable = !!mods.unbreakable && !s.unbreakableUsed && (!mods.selfUnhookGuaranteed || !s.lastResortUsed);
-        s.recoverProgress = Math.min(canUnbreakable ? 1 : 0.95, s.recoverProgress + (actionDt / SURVIVOR_BASE.selfRecoverTime) * (mods.selfRecoverSpeed || 1) * (mods.allActionSpeed || 1));
-        if (canUnbreakable && s.recoverProgress >= 1) {
+        const canNoMither = !!mods.noMither;
+        const canSelfRecover = canUnbreakable || canNoMither;
+        s.recoverProgress = Math.min(canSelfRecover ? 1 : 0.95, s.recoverProgress + (actionDt / SURVIVOR_BASE.selfRecoverTime) * (mods.selfRecoverSpeed || 1) * (mods.allActionSpeed || 1));
+        if (canSelfRecover && s.recoverProgress >= 1) {
           s.status = "injured";
           s.recoverProgress = 0;
-          s.unbreakableUsed = true;
-          if (mods.selfUnhookGuaranteed) s.lastResortUsed = true;
+          if (canUnbreakable) {
+            s.unbreakableUsed = true;
+            if (mods.selfUnhookGuaranteed) s.lastResortUsed = true;
+          }
           s.bleedoutStarted = false;
           this.spawnBurst(s.x, s.y, "#86efac", 8);
-          this.pushMessage(`${s.isPlayer ? "You" : s.name} recovered with Unbreakable!`);
+          this.pushMessage("Recovered with " + (canUnbreakable ? "Unbreakable" : "No Mither") + "!");
         }
       }
 
