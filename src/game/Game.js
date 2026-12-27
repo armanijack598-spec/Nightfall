@@ -1638,6 +1638,17 @@ export class Game {
         continue;
       }
       const mods = s.mods || (s.isPlayer ? this.playerMods : this.emptyMods);
+      if (mods.spineChill && this.killer && this.time >= (s.spineChillReadyAt || 0) && this.time >= (s.spineChillUntil || 0)) {
+        const gazeDistance = I.dist(s.x, s.y, this.killer.x, this.killer.y);
+        let gazeDiff = Math.atan2(s.y - this.killer.y, s.x - this.killer.x) - this.killer.facing;
+        while (gazeDiff > Math.PI) gazeDiff -= Math.PI * 2;
+        while (gazeDiff < -Math.PI) gazeDiff += Math.PI * 2;
+        if (gazeDistance <= 40 * 28 && Math.abs(gazeDiff) <= this.killerDef.visionHalfAngle && hasLOS(this.map, this.killer.x, this.killer.y, s.x, s.y)) {
+          s.spineChillUntil = this.time + 12;
+          s.spineChillReadyAt = this.time + 42;
+          if (s.isPlayer) this.pushMessage("Spine Chill: the Killer is looking toward you. Vault speed increased.");
+        }
+      }
       const resilienceMultiplier = mods.resilience && s.status === "injured" ? 1.09 : 1;
       const afflictedCount = this.survivors.filter((survivor) => ["injured", "downed", "hooked"].includes(survivor.status)).length;
       const thanatophobiaFactor = this.killer.mods?.thanatophobia ? Math.max(0.88, 1 - 0.03 * afflictedCount) : 1;
