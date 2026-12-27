@@ -310,3 +310,12 @@ assert.match(game, /gazeDistance <= 40 \* 28[\s\S]{0,500}spineChillUntil = this\
 assert.match(interactions, /const spineChillMultiplier = [^\n]*;[\s\S]{0,250}const duration = [^\n]*spineChillMultiplier/, "Spine Chill must increase vault speed during its active window");
 assert.match(perks, /shadowborn: \{[^\n]*implemented: true, effects: \{ visionRangeMult: 1\.15 \}/, "Shadowborn must widen the camera view");
 assert.match(render, /const scale = Math\.max\(0\.8, Math\.min\(1\.55, h \/ viewHeight\)\) \/ \(game\.mode === "survivor" \? \(game\.playerMods\?\.visionRangeMult \|\| 1\) : 1\)/, "Shadowborn must change the actual camera framing");
+
+assert.match(perks, /blood_pact: \{[^\n]*implemented: true, effects: \{ bloodPact: true \}/, "Blood Pact must be implemented");
+assert.match(game, /this\.obsessionId = this\.survivors\[Math\.floor\(Math\.random\(\) \* this\.survivors\.length\)\]/, "Each match must assign one Obsession");
+assert.match(game, /s\.bloodPactHasteActive = true[\s\S]{0,100}t\.bloodPactHasteActive = true/, "Blood Pact must activate proximity Haste for both healers");
+assert.match(interactions, /function recordSaveBestToken[\s\S]{0,350}Math\.min\(8, stacks \+ 1\)/, "Save the Best for Last must award up to eight tokens for non-Obsession Basic Attack hits");
+assert.match(game, /saveBestRecovery = Math\.max\(0\.6, 1 - 0\.05 \* Math\.min\(8/, "Save the Best for Last must reduce successful Basic Attack recovery");
+assert.match(perks, /save_best: \{ name: "Save the Best for Last"[\s\S]{0,300}implemented: true, effects: \{ saveBest: true \}/, "Save the Best for Last must be implemented");
+assert.match(game, /this\.killer\.mods\?\.rancor[\s\S]{0,260}rancorAuraUntil = this\.time \+ 3/, "Rancor must reveal Survivor Auras when a Generator completes");
+assert.match(game, /if \(this\.killer\.mods\?\.rancor\)[\s\S]{0,250}statusEffects\.exposed = Infinity/, "Rancor must expose the Obsession in the Endgame");
