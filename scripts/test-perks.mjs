@@ -300,10 +300,10 @@ assert.match(game, /if \(mods\.buckleUp\)[\s\S]{0,180}t\.hasteMult = 1\.5/, "Buc
 assert.match(render, /const buckleUpReveal = [\s\S]{0,600}buckleUp/, "Buckle Up must reveal the Killer Aura during a revive");
 assert.match(game, /Hold to recover yourself/, "No Mither and Unbreakable must expose a clear self-recovery prompt");
 
-assert.match(perks, /ruin: \{[^\n]*implemented: true, effects: \{ passiveRegression: 0\.275 \}/, "Hex: Ruin must add 50% to the normal generator regression rate");
-assert.match(perks, /hex_ruin: \{[^\n]*implemented: true, effects: \{ passiveRegression: 0\.275 \}/, "Hex: Ruin alias must use the same regression effect");
-assert.match(perks, /hex_noed: \{[^\n]*implemented: true, effects: \{ endgameSpeed: 1\.04, endgameExposed: true \}/, "No One Escapes Death must provide endgame Haste and Exposed");
-assert.match(game, /this\.killer\.mods\?\.endgameExposed[\s\S]{0,180}statusEffects\.exposed = Infinity/, "No One Escapes Death must expose Survivors when gates are powered");
+assert.match(perks, /ruin: \{[^\n]*implemented: true, effects: \{ hexRuin: true \}/, "Hex: Ruin must be linked to its Hex Totem");
+assert.match(perks, /hex_ruin: \{[^\n]*implemented: true, effects: \{ hexRuin: true \}/, "Hex: Ruin alias must use the same totem effect");
+assert.match(perks, /hex_noed: \{[^\n]*implemented: true, effects: \{ noed: true \}/, "No One Escapes Death must require an active Hex Totem");
+assert.match(game, /if \(this\.killer\.mods\?\.noed\)[\s\S]{0,500}dullTotem\.hexType = "noed"/, "No One Escapes Death must expose Survivors only if a Dull Totem remains");
 
 assert.match(perks, /spine_chill: \{[^\n]*implemented: true, effects: \{ spineChill: true \}/, "Spine Chill must be implemented");
 assert.match(game, /gazeDistance <= 40 \* 28[\s\S]{0,500}spineChillUntil = this\.time \+ 12/, "Spine Chill must detect the Killer facing the Survivor and activate for 12 seconds");
