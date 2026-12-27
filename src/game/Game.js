@@ -196,6 +196,8 @@ export class Game {
       }
     }
 
+    this.obsessionId = this.survivors[Math.floor(Math.random() * this.survivors.length)]?.id || null;
+
     // CI-only full-match simulation: let the player slot be driven by the same
     // utility AI as the bots, so neither side is an idle human placeholder.
     if (this.config.simulationAI && this.playerSurvivor) {
@@ -827,6 +829,8 @@ export class Game {
     if (this.config.simulationBalance === "survivor_favored") speed *= 1.06;
     else if (this.config.simulationBalance === "killer_favored") speed *= 0.94;
     if (s.status === "injured") speed *= mods.injuredRunSpeed || 1;
+    const obsession = this.survivors.find((survivor) => survivor.id === this.obsessionId);
+    if (s.bloodPactHasteActive && obsession && I.dist(s.x, s.y, obsession.x, obsession.y) <= 16 * 28) speed *= 1.07;
     if (s.hasImplant) speed *= (this.killerDef.implant?.moveSpeedMult || 0.8) * (this.killer.mods?.implantMoveMult || 1);
     if (this.hasStatusEffect(s, "hindered")) speed *= 0.85;
     if (this.time < (s.hasteUntil || 0)) speed *= s.hasteMult || 1;
@@ -1763,6 +1767,11 @@ export class Game {
               s.enduranceUntil = Math.max(s.enduranceUntil || 0, this.time + 10);
               s.enduranceAvailable = true;
             }
+            const targetMods = I.getMods(this, t);
+            if ((mods.bloodPact && t.id === this.obsessionId) || (targetMods.bloodPact && s.id === this.obsessionId)) {
+              s.bloodPactHasteActive = true;
+              t.bloodPactHasteActive = true;
+            }
             s.stats.healed++;
             this.pushMessage(`${s.isPlayer ? "You" : s.name} healed ${t.isPlayer ? "you" : t.name}`);
             this.spawnBurst(t.x, t.y, "#22c55e", 6);
@@ -1915,6 +1924,11 @@ export class Game {
           gen.repairingIds.length = 0;
           this.gensDone++;
           if (this.killer.mods?.fireUp) this.killer.fireUpStacks = Math.min(5, (this.killer.fireUpStacks || 0) + 1);
+          if (this.killer.mods?.rancor) {
+            for (const survivor of this.survivors) survivor.rancorAuraUntil = this.time + 3;
+            const obsession = this.survivors.find((survivor) => survivor.id === this.obsessionId);
+            if (obsession) obsession.rancorKillerAuraUntil = this.time + 3;
+          }
           if (this.killer.mods?.deadlockDuration > 0) {
             const blockedTarget = this.generators.filter((candidate) => !candidate.repaired && candidate.id !== gen.id).sort((a, b) => b.progress - a.progress)[0];
             if (blockedTarget) blockedTarget.blockedUntil = Math.max(blockedTarget.blockedUntil || 0, this.time + this.killer.mods.deadlockDuration);
@@ -1931,6 +1945,10 @@ export class Game {
             this.powerOn = true;
             if (this.killer.mods?.endgameExposed) {
               for (const survivor of this.survivors) survivor.statusEffects.exposed = Infinity;
+            }
+            if (this.killer.mods?.rancor) {
+              const obsession = this.survivors.find((survivor) => survivor.id === this.obsessionId);
+              if (obsession) obsession.statusEffects.exposed = Infinity;
             }
             this.endgameCollapse = { remaining: 120, duration: 120 };
             for (const survivor of this.survivors) this.activateAdrenaline(survivor);
@@ -2054,7 +2072,8 @@ export class Game {
         }
         atk.phase = "recover";
         atk.recoveryKind = hit ? "hit" : "miss";
-        atk.recoveryDuration = this.cheats.noCooldowns ? 0.08 : (hit ? 2.7 * (mods.attackRecoveryHit || 1) : 1.5 * (mods.attackRecoveryMiss || 1)) * (mods.attackCooldown || 1);
+        const saveBestRecovery = Math.max(0.6, 1 - 0.05 * Math.min(8, k.perkStacks?.save_best || 0));
+        atk.recoveryDuration = this.cheats.noCooldowns ? 0.08 : (hit ? 2.7 * (mods.attackRecoveryHit || 1) * saveBestRecovery : 1.5 * (mods.attackRecoveryMiss || 1)) * (mods.attackCooldown || 1);
         atk.recoveryMinSpeed = hit ? 0.125 : 0.25;
         atk.timer = atk.recoveryDuration;
         atk.cooldown = atk.timer;
