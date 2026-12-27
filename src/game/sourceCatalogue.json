@@ -544,7 +544,7 @@
     {
       "id": "ruin",
       "name": "Hex: Ruin",
-      "desc": "A Hex that causes all Generators not currently being repaired to regress automatically at 150% of the normal regression rate. Its effects end when its Hex Totem is cleansed or blessed."
+      "desc": "A Hex that causes all Generators not currently being repaired to regress automatically at 150% of the normal regression rate. Hex Totem cleansing is not modeled."
     }
   ],
   "ADDONS": [
