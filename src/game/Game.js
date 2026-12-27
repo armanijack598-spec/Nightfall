@@ -12,7 +12,7 @@ import {
   PLAYER_SURVIVOR_COLOR,
   PLAYER_KILLER_COLOR,
 } from "./config";
-import { buildMap, resolveCollision, tileCenter, hasLOS } from "./navigation";
+import { buildMap, resolveCollision, tileCenter, hasLOS, randomFloorNear } from "./navigation";
 import {
   createSurvivor,
   createKiller,
@@ -130,6 +130,11 @@ export class Game {
     this.generators = this.layout.generators.map((p, i) => createGenerator(tileCenter(p.x, p.y), i));
     if (this.mode === "survivor" && this.playerMods.firstGenBonus > 0 && this.generators[0]) this.generators[0].progress = this.playerMods.firstGenBonus;
     this.hooks = this.layout.hooks.map((p, i) => createHook(tileCenter(p.x, p.y), i));
+    this.totems = this.hooks.slice(0, 5).map((hook, i) => {
+      const tileX = Math.floor(hook.x / TILE), tileY = Math.floor(hook.y / TILE);
+      const pos = randomFloorNear(this.map, tileX, tileY, 4);
+      return { kind: "totem", id: "t" + i, x: pos.x, y: pos.y, cleansed: false, hex: false, hexType: null, cleanseProgress: 0 };
+    });
     this.pallets = this.layout.pallets.map((p, i) => createPallet(p, i));
     this.windows = this.layout.windows.map((p, i) => createWindow(p, i));
     this.lockers = this.layout.lockers.map((p, i) => createLocker(p, i));
@@ -224,6 +229,13 @@ export class Game {
     );
     this.killer.perkIds = killerPerkIds;
     this.killer.addonIds = killerAddonIds;
+    const hexTotemTypes = [];
+    if (this.killer.mods?.hexRuin) hexTotemTypes.push("ruin");
+    if (this.killer.mods?.devourHope) hexTotemTypes.push("devour");
+    for (const hexType of hexTotemTypes) {
+      const totem = this.totems.find((item) => !item.cleansed && !item.hex);
+      if (totem) { totem.hex = true; totem.hexType = hexType; }
+    }
     this.killer.color = this.mode === "killer" ? PLAYER_KILLER_COLOR : this.killerDef.color;
     initKillerAI(this, this.killer);
     if (this.killer.mods?.corruptBlock) {
@@ -815,6 +827,32 @@ export class Game {
     return true;
   }
 
+  isHexActive(hexType) {
+    return (this.totems || []).some((totem) => totem.hex && !totem.cleansed && totem.hexType === hexType);
+  }
+
+  cleanseTotem(totem, survivor) {
+    if (!totem || totem.cleansed) return false;
+    totem.cleansed = true;
+    totem.hex = false;
+    totem.cleanseProgress = 0;
+    if (survivor && (survivor.mods?.clairvoyance || (survivor.isPlayer && this.playerMods.clairvoyance))) {
+      survivor.clairvoyanceReady = true;
+      this.pushMessage("Clairvoyance is ready — use your ability to read nearby Auras.");
+    } else {
+      this.pushMessage(totem.hexType ? "Hex Totem cleansed." : "Dull Totem cleansed.");
+    }
+    if (totem.hexType === "noed") {
+      this.killer.noedActive = false;
+      for (const s of this.survivors) delete s.statusEffects.exposed;
+    }
+    if (totem.hexType === "devour") {
+      this.killer.devourTokens = 0;
+      for (const s of this.survivors) delete s.statusEffects.exposed;
+    }
+    return true;
+  }
+
   applyStatusEffect(entity, effect, duration) {
     if (!entity || !effect || duration <= 0) return;
     const allowedSides = STATUS_EFFECT_SIDES[effect];
@@ -1004,8 +1042,10 @@ export class Game {
     }
     this._opts = null;
     const killerMods = this.killer.mods || this.emptyMods;
+    const noedSpeed = this.killer.noedActive ? 1.04 : 1;
+    const devourHaste = this.time < (this.killer.devourHasteUntil || 0) ? 1.05 : 1;
     const playWithFoodSpeed = killerMods.playWithFood ? 1 + 0.05 * Math.min(3, this.killer.playWithFoodTokens || 0) : 1;
-    const killerPerkSpeed = (1 + (killerMods.speedPerGen || 0) * this.gensDone + Math.min(0.4, (killerMods.speedPerHook || 0) * this.killer.stats.hooks)) * playWithFoodSpeed;
+    const killerPerkSpeed = (1 + (killerMods.speedPerGen || 0) * this.gensDone + Math.min(0.4, (killerMods.speedPerHook || 0) * this.killer.stats.hooks)) * playWithFoodSpeed * noedSpeed * devourHaste;
     const trackingHealing = killerMods.trackHealing && this.survivors.some((s) => s.selfHealing || s.healingTargetId);
     const failureHaste = this.time < (this.killer.perkHasteUntil || 0) ? (killerMods.skillFailSpeedBoost || 1) : 1;
     const chaseMultiplier = this.killer.ai?.state === "chase" ? (killerMods.chaseSpeed || 1) : 1;
@@ -1129,6 +1169,7 @@ export class Game {
     s.rescueTargetId = null;
     s.reviveTargetId = null;
     s.sabotageTargetId = null;
+    s.totemTargetId = null;
     s.selfHealing = false;
     s.recovering = false;
     s.openingGateId = null;
@@ -1150,6 +1191,11 @@ export class Game {
       s.deadHardReadyAt = this.time + 40 / this.recorderScale(s, "cooldown");
       this.applyStatusEffect(s, "exhausted", 40);
       this.pushMessage("Dead Hard — Endurance!");
+    }
+    else if (abilityPressed && survivorMods.clairvoyance && s.clairvoyanceReady) {
+      s.clairvoyanceReady = false;
+      s.clairvoyanceUntil = this.time + 8;
+      this.pushMessage("Clairvoyance — nearby objective Auras revealed.");
     }
     else if (abilityPressed && survivorMods.wiretap && (s.wiretapRepairCharge || 0) >= 50) {
       const target = this.generators.find((gen) => !gen.repaired && I.dist(s.x, s.y, gen.x, gen.y) < 56);
@@ -1271,6 +1317,9 @@ export class Game {
               case "sabotage":
                 s.sabotageTargetId = ctx.obj.id;
                 break;
+              case "cleanse_totem":
+                s.totemTargetId = ctx.obj.id;
+                break;
               case "heal":
                 s.healingTargetId = ctx.obj.id;
                 break;
@@ -1362,6 +1411,10 @@ export class Game {
       }
     }
     if (best) return { type: "revive", hold: true, obj: best, label: `Hold to revive ${best.name}` };
+
+    // Totem cleansing unlocks Clairvoyance and disables Hex effects.
+    const nearbyTotem = this.totems.find((totem) => !totem.cleansed && I.dist(s.x, s.y, totem.x, totem.y) < 48);
+    if (nearbyTotem) return { type: "cleanse_totem", hold: true, obj: nearbyTotem, label: nearbyTotem.hex ? "Hold to cleanse Hex Totem" : "Hold to cleanse Totem" };
 
     // Saboteur — sabotage a nearby available Hook without a Toolbox.
     const survivorMods = s.mods || (s.isPlayer ? this.playerMods : this.emptyMods);
@@ -1754,6 +1807,21 @@ export class Game {
         }
       }
 
+      // TOTEM CLEANSING
+      if (s.totemTargetId) {
+        const totem = this.totems.find((item) => item.id === s.totemTargetId);
+        if (totem && !totem.cleansed && I.dist(s.x, s.y, totem.x, totem.y) < 50) {
+          totem.cleanseProgress = (totem.cleanseProgress || 0) + actionDt / 8.5;
+          if (totem.cleanseProgress >= 1) {
+            this.cleanseTotem(totem, s);
+            s.totemTargetId = null;
+          }
+        } else {
+          if (totem) totem.cleanseProgress = 0;
+          s.totemTargetId = null;
+        }
+      }
+
       // SABOTEUR
       if (s.sabotageTargetId) {
         const hook = this.hooks.find((item) => item.id === s.sabotageTargetId);
@@ -1991,6 +2059,16 @@ export class Game {
           }
           if (this.gensDone >= 5 && !this.powerOn) {
             this.powerOn = true;
+            if (this.killer.mods?.noed) {
+              const dullTotem = this.totems.find((totem) => !totem.cleansed && !totem.hex);
+              if (dullTotem) {
+                dullTotem.hex = true;
+                dullTotem.hexType = "noed";
+                this.killer.noedActive = true;
+                for (const survivor of this.survivors) survivor.statusEffects.exposed = Infinity;
+                this.pushMessage("Hex: No One Escapes Death has activated!");
+              }
+            }
             if (this.killer.mods?.endgameExposed) {
               for (const survivor of this.survivors) survivor.statusEffects.exposed = Infinity;
             }
@@ -2019,6 +2097,7 @@ export class Game {
         if (gen.regressing) reg += 0.55;
         const km = this.killer.mods || this.emptyMods;
         if (km.passiveRegression) reg += km.passiveRegression;
+        if (km.hexRuin && this.isHexActive("ruin")) reg += 0.275;
         if (reg > 0) {
           gen.progress = Math.max(0, gen.progress - reg * dt);
           if (gen.kickLocked && gen.kickUnlockProgress !== null && gen.progress <= gen.kickUnlockProgress + 0.0001) {
