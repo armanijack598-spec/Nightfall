@@ -21,7 +21,7 @@ import {
 import { KILLERS } from "@/game/config";
 import { getAuthoredMapCatalog } from "@/game/authoredMaps";
 import { downloadGameFiles } from "@/game/downloadSource";
-import { SURVIVOR_PERKS, KILLER_PERKS, ADDON_CATALOGUE, KILLER_ADDONS } from "@/game/perks";
+import { SURVIVOR_PERKS, KILLER_PERKS, ADDON_CATALOGUE, KILLER_ADDONS, SURVIVOR_ITEMS } from "@/game/perks";
 
 const PERK_ICONS = { Wrench, HeartPulse, Wind, Activity, Hammer, Shield, Ear, Skull, Zap, Eye };
 
@@ -322,6 +322,14 @@ export default function MenuScreen({ config, setConfig, onStart, onTutorial, onS
             <p className="mt-2 text-[9px] leading-snug text-slate-500">
               Select up to four perks. Tap an icon to equip it; long-press (or right-click) to read its full effect.
             </p>
+            {isSurvivor && <div className="mt-3 border-t border-slate-800 pt-3">
+              <label htmlFor="survivor-item" className="mb-1 block text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">Survivor Item</label>
+              <select id="survivor-item" value={config.itemId || ""} onChange={(event) => setConfig({ ...config, itemId: event.target.value || null })} className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-semibold text-slate-100">
+                <option value="">No Item</option>
+                {SURVIVOR_ITEMS.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.charges} charges</option>)}
+              </select>
+              <p className="mt-1 text-[9px] text-slate-500">Med-Kits support healing; Toolboxes support Generator repair. Charges are consumed while the matching action is active.</p>
+            </div>}
             {<div className="mt-3 border-t border-slate-800 pt-3">
               <div className="mb-2 flex items-center justify-between">
                 <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">{isSurvivor ? "Survivor Add-ons" : `${selectedKiller.name} Ability Add-ons`}</h3>
