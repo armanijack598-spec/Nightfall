@@ -344,3 +344,9 @@ assert.match(interactions, /game\.killer\.devourTokens = Math\.min\(5[\s\S]{0,30
 assert.match(interactions, /devourHasteUntil = game\.time \+ 10/, "Devour Hope must grant its 10-second post-hook Haste");
 assert.match(render, /_drawTotems\(ctx, game, inView\)/, "Totems must be visible in the game world");
 assert.match(render, /mods\.clairvoyance && game\.time < \(ps\.clairvoyanceUntil \|\| 0\)/, "Clairvoyance must reveal nearby Generator, Exit Gate, and Hatch Auras");
+
+assert.match(perks, /low_profile: \{ description:[^\n]*implemented: true, effects: \{ lowProfile: true \}/, "Low Profile must be implemented");
+assert.match(game, /remainingSurvivors\.length === 1 && !s\.lowProfileTriggered[\s\S]{0,120}s\.lowProfileUntil = this\.time \+ 90/, "Low Profile must activate for 90 seconds when the Survivor is last alive");
+assert.match(game, /type: "scratch"[\s\S]{0,180}if \(!lowProfileActive\)/, "Low Profile must suppress Scratch Mark trails");
+assert.match(game, /type: "blood"[\s\S]{0,180}if \(!lowProfileActive\)/, "Low Profile must suppress Blood Pool trails");
+assert.match(render, /_drawTrails\(ctx, game, inView\)[\s\S]{0,120}game\.mode !== "killer"/, "Only the Killer must see survivor tracking trails");
