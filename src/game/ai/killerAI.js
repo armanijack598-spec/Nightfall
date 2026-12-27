@@ -180,7 +180,7 @@ function applyRLTrainingChoice(game, k) {
     if (ai.state === "rl_patrol") ai.state = "patrol";
     return;
   }
-  const gen = game.generators[action - 1];
+  const gen = (game.rlGeneratorOrder || game.generators)[action - 1];
   if (!gen || gen.repaired) {
     ai.rlTrainingTarget = null;
     if (ai.state === "rl_patrol") ai.state = "patrol";
