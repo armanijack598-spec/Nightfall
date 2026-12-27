@@ -326,6 +326,7 @@ function think(game, k, seen) {
     const lostLOSFor = time - (ai.targetLastLOSTAt ?? ai.targetSeenAt ?? time);
     const targetDistance = dist(k.x, k.y, target.x, target.y);
     if ((!recentHit && targetDistance > stateDistance) || (!recentHit && target.status !== "downed" && !hasTargetLOS && lostLOSFor >= 8)) {
+      if (target.id === game.obsessionId && k.mods?.playWithFood) k.playWithFoodTokens = Math.min(3, (k.playWithFoodTokens || 0) + 1);
       ai.state = "search";
       ai.searchTimer = Math.max(def.ai.searchTime, 5);
       ai.lastKnown = { x: target.x, y: target.y, t: time };
