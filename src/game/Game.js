@@ -1951,7 +1951,7 @@ export class Game {
         if (medkitActive) {
           const nearbyStreetwise = this.survivors.some((ally) => ally !== s && ally.status !== "escaped" && ally.status !== "sacrificed" && (ally.mods?.streetwise || (ally.isPlayer && this.playerMods.streetwise)) && I.dist(ally.x, ally.y, s.x, s.y) <= 8 * 28);
           const streetwiseFactor = mods.streetwise || nearbyStreetwise ? 0.75 : 1;
-          const overwhelmingFactor = this.killer.mods?.overwhelming && I.dist(this.killer.x, this.killer.y, s.x, s.y) <= 32 * 28 ? 2.5 : 1;
+          const overwhelmingFactor = this.killer.mods?.overwhelming && I.dist(this.killer.x, this.killer.y, s.x, s.y) <= 32 * 28 ? 2 : 1;
           s.itemCharges = Math.max(0, s.itemCharges - actionDt * streetwiseFactor * overwhelmingFactor);
         }
         if (s.healProgress >= 1) {
@@ -2064,7 +2064,7 @@ export class Game {
             const nearbyStreetwise = this.survivors.some((ally) => ally !== sv && ally.status !== "escaped" && ally.status !== "sacrificed" && (ally.mods?.streetwise || (ally.isPlayer && this.playerMods.streetwise)) && I.dist(ally.x, ally.y, sv.x, sv.y) <= 8 * 28);
             const ownStreetwise = !!mods.streetwise;
             const streetwiseFactor = ownStreetwise || nearbyStreetwise ? 0.75 : 1;
-            const overwhelmingFactor = this.killer.mods?.overwhelming && I.dist(this.killer.x, this.killer.y, sv.x, sv.y) <= 32 * 28 ? 2.5 : 1;
+            const overwhelmingFactor = this.killer.mods?.overwhelming && I.dist(this.killer.x, this.killer.y, sv.x, sv.y) <= 32 * 28 ? 2 : 1;
             sv.itemCharges = Math.max(0, sv.itemCharges - dt * streetwiseFactor * overwhelmingFactor);
           }
           rate += contribution;
