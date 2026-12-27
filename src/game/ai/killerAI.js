@@ -231,6 +231,21 @@ function think(game, k, seen) {
     }
   }
   ai.noiseSeenT = time;
+  const newestTrail = [...(game.trails || [])].reverse().find((trail) =>
+    trail.t > (ai.lastTrailSeenT || 0) &&
+    dist(k.x, k.y, trail.x, trail.y) <= hearRange &&
+    hasLOS(game.map, k.x, k.y, trail.x, trail.y)
+  );
+  if (newestTrail) {
+    ai.lastTrailSeenT = newestTrail.t;
+    if (ai.state !== "chase" && ai.state !== "carry" && ai.state !== "pickup") {
+      ai.investigatePos = { x: newestTrail.x, y: newestTrail.y };
+      ai.investigateUntil = time + 5;
+      ai.state = "investigate";
+      ai.path = null;
+      ai.pathTimer = 0;
+    }
+  }
   const alert=(game.alerts||[]).filter(a=>a.t>(ai.lastAlertT||0)).sort((a,b)=>b.t-a.t)[0];
   if(alert&&ai.state!=="chase"&&ai.state!=="carry"&&ai.state!=="pickup"){ai.lastAlertT=alert.t;ai.investigatePos={x:alert.x,y:alert.y};ai.investigateUntil=time+6;ai.state="investigate";ai.path=null;ai.pathTimer=0;}
   if (newestNoise && ai.state !== "chase" && ai.state !== "carry" && ai.state !== "pickup") {
