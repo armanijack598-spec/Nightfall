@@ -587,9 +587,9 @@ const DBD_KILLER_REFERENCE = {
   enduring: { description: "Reduce the duration of Pallet stuns by 50%.", implemented: true, effects: { stunResist: 0.5 } },
   whispers: { description: "Receive an audio and visual notification whenever a Survivor is within 32 metres. Whispers does not reveal Survivor Auras.", implemented: true, effects: { whispers: true } },
   relentless: { description: "Recover from missed Basic Attacks 40% faster and from successful Basic Attacks 10% faster.", implemented: true, effects: { attackRecoveryHit: 0.9, attackRecoveryMiss: 0.6 } },
-  ruin: { description: "A Hex that causes all Generators not currently being repaired to regress automatically at 150% of the normal regression rate. Its effects end when its Hex Totem is cleansed or blessed.", implemented: false, implementationNote: "The game has no Hex Totem or cleanse/bless lifecycle." },
-  hex_ruin: { description: "A Hex that causes all Generators not currently being repaired to regress automatically at 150% of the normal regression rate. Its effects end when its Hex Totem is cleansed or blessed.", implemented: false, implementationNote: "The game has no Hex Totem or cleanse/bless lifecycle." },
-  hex_noed: { name: "Hex: No One Escapes Death", description: "When the Exit Gates are powered, if a Dull Totem remains, it becomes a Hex Totem. Survivors become Exposed and you gain 4% Haste. Survivors can locate the Hex Totem as its Aura gradually becomes visible.", implemented: false, implementationNote: "The game has no Dull/Hex Totem spawning or Hex cleanse lifecycle." },
+  ruin: { description: "A Hex that causes all Generators not currently being repaired to regress automatically at 150% of the normal regression rate. Hex Totem cleansing is not modeled.", implemented: true, effects: { passiveRegression: 0.275 }, implementationNote: "The additional 50% regression rate is active; Hex Totem cleansing is not modeled." },
+  hex_ruin: { description: "A Hex that causes all Generators not currently being repaired to regress automatically at 150% of the normal regression rate. Hex Totem cleansing is not modeled.", implemented: true, effects: { passiveRegression: 0.275 }, implementationNote: "The additional 50% regression rate is active; Hex Totem cleansing is not modeled." },
+  hex_noed: { name: "Hex: No One Escapes Death", description: "When the Exit Gates are powered, Survivors become Exposed and you gain 4% Haste. Dull/Hex Totem spawning, aura reveal, and cleansing are not modeled.", implemented: true, effects: { endgameSpeed: 1.04, endgameExposed: true }, implementationNote: "Endgame Haste and Exposed are active. Totem spawning, aura reveal, and cleansing are not modeled." },
   overwhelming: { name: "Overwhelming Presence", description: "Survivors within your Terror Radius consume Item charges 150% faster.", implemented: false, implementationNote: "The game has no Item charge-consumption system." },
   unnerving: { name: "Unnerving Presence", description: "While Survivors are within your Terror Radius, Skill Checks occur 10% more often and their success zones are reduced by 60%.", implemented: true, effects: { unnervingPresence: true } },
   thanatophobia: { description: "For each injured, dying, or hooked Survivor, all Survivors repair, heal, and sabotage 3% slower, up to 12%.", implemented: true, effects: { thanatophobia: true } },
@@ -719,6 +719,7 @@ export function emptyModifiers() {
     gateSpeed: 1,
     carrySpeedMult: 1,
     endgameSpeed: 1,
+    endgameExposed: false,
     speedPerGen: 0,
     speedPerHook: 0,
     endgameAuraRange: 0,
@@ -857,6 +858,7 @@ export function computeModifiers(perkIds, addonIds = []) {
     }
     mods.carrySpeedMult *= e.carrySpeedMult ?? 1;
     mods.endgameSpeed *= e.endgameSpeed ?? 1;
+    mods.endgameExposed = mods.endgameExposed || !!e.endgameExposed;
     mods.speedPerGen += e.speedPerGen ?? 0;
     mods.speedPerHook += e.speedPerHook ?? 0;
     mods.endgameAuraRange = Math.max(mods.endgameAuraRange, e.endgameAuraRange ?? 0);
