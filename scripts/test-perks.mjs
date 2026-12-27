@@ -279,3 +279,13 @@ assert.match(game, /activateAdrenaline\(s\)[\s\S]{0,1100}applyStatusEffect\(s, "
 assert.match(game, /for \(const survivor of this\.survivors\) this\.activateAdrenaline\(survivor\)/, "Adrenaline must activate for every eligible Survivor when gates are powered");
 assert.match(interactions, /target\.adrenalinePending\) game\.activateAdrenaline\?\.\(target\)/, "Pending Adrenaline must activate after unhooking");
 assert.match(interactions, /s\.adrenalinePending\) game\.activateAdrenaline\?\.\(s\)/, "Pending Adrenaline must activate after the Killer drops a carried Survivor");
+
+assert.match(perks, /buckle_up: \{[^\n]*implemented: true, effects: \{ buckleUp: true \}/, "Buckle Up must be implemented");
+assert.match(perks, /no_mither: \{[^\n]*implemented: true, effects: \{ noMither: true \}/, "No Mither must be implemented");
+assert.match(game, /if \(s\.mods\.noMither\) s\.status = "injured"/, "No Mither must start AI Survivors injured");
+assert.match(game, /!I\.getMods\(this, t\)\.noMither/, "No Mither must prevent altruistic healing");
+assert.match(game, /!mods\.noMither && !this\.hasStatusEffect\(s, "broken"\)/, "No Mither must prevent self-healing");
+assert.match(game, /const canNoMither = !!mods\.noMither[\s\S]{0,450}if \(canSelfRecover && s\.recoverProgress >= 1\)/, "No Mither must allow full self-recovery");
+assert.match(game, /if \(mods\.buckleUp\)[\s\S]{0,180}t\.hasteMult = 1\.5/, "Buckle Up must grant 50% Haste after a revive");
+assert.match(render, /const buckleUpReveal = [\s\S]{0,600}buckleUp/, "Buckle Up must reveal the Killer Aura during a revive");
+checks.push("No Mither self-recovery and anti-healing", "Buckle Up revive aura and Haste");
