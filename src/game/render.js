@@ -399,6 +399,15 @@ export class Renderer {
           if (dist(ps.x, ps.y, teammate.x, teammate.y) <= mods.injuredSurvivorAuraRange) add(teammate, "SURVIVOR", "#fda4af", ps, 2);
         }
       }
+      if (mods.bloodPact) {
+        const obsession = game.survivors?.find((survivor) => survivor.id === game.obsessionId);
+        const injured = ["injured", "downed"].includes(ps.status) || ["injured", "downed"].includes(obsession?.status);
+        if (obsession && obsession.id !== ps.id && injured) add(obsession, "OBSESSION", "#c084fc", ps, 2);
+      } else if (ps.id === game.obsessionId) {
+        const pactOwner = game.survivors?.find((survivor) => survivor.id !== ps.id && survivor.mods?.bloodPact);
+        if (pactOwner && ["injured", "downed"].includes(pactOwner.status)) add(pactOwner, "BLOOD PACT", "#c084fc", ps, 2);
+      }
+      if (ps.id === game.obsessionId && game.time < (ps.rancorKillerAuraUntil || 0)) add(game.killer, "RANCOR KILLER", "#f472b6", ps, 3);
       if (mods.kindred) {
         const hooked = game.survivors?.find((survivor) => survivor.status === "hooked");
         if (ps.status === "hooked" || hooked) {
@@ -432,8 +441,9 @@ export class Renderer {
         if (s.status === "escaped" || s.status === "sacrificed" || s.inLockerId) continue;
         const d = dist(killer.x, killer.y, s.x, s.y);
         const auraRange = (mods.auraRange || 0) > d || (s.hasImplant && (mods.implantAuraRangeBonus || 0) > d);
+        const rancorAura = mods.rancor && game.time < (s.rancorAuraUntil || 0);
         const healingAura = (mods.healingAuraRange || 0) > d && (s.selfHealing || s.healingTargetId || s.healProgress > 0);
-        if (auraRange || healingAura) add(s, healingAura ? "HEALING" : (s.status === "hooked" ? "HOOKED" : "SURVIVOR"), healingAura ? "#86efac" : "#fda4af", killer, 3);
+        if (auraRange || healingAura || rancorAura) add(s, rancorAura ? "RANCOR" : healingAura ? "HEALING" : (s.status === "hooked" ? "HOOKED" : "SURVIVOR"), rancorAura ? "#f472b6" : healingAura ? "#86efac" : "#fda4af", killer, 3);
       }
       if (mods.gearhead && game.time < (killer.gearheadActiveUntil || 0)) {
         for (const gen of game.generators || []) {
