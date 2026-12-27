@@ -1918,6 +1918,9 @@ export class Game {
           }
           if (this.gensDone >= 5 && !this.powerOn) {
             this.powerOn = true;
+            if (this.killer.mods?.endgameExposed) {
+              for (const survivor of this.survivors) survivor.statusEffects.exposed = Infinity;
+            }
             this.endgameCollapse = { remaining: 120, duration: 120 };
             for (const survivor of this.survivors) this.activateAdrenaline(survivor);
             for (const g of this.gates) g.powered = true;
