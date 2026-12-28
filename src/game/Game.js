@@ -889,7 +889,7 @@ export class Game {
   }
 
   attemptSelfUnhook(s) {
-    if (!s || s.status !== "hooked" || ![1, 2].includes(s.hookStage) || this.time < (s.nextSelfUnhookAt || 0)) return false;
+    if (!s || s.status !== "hooked" || s.hookStage !== 1 || (s.selfUnhookAttempts || 0) >= 1 || this.time < (s.nextSelfUnhookAt || 0)) return false;
     const mods = s.mods || (s.isPlayer ? this.playerMods : this.emptyMods);
     const guaranteed = (!!mods.selfUnhookGuaranteed && !s.lastResortUsed) || (!!mods.deliverance && !!s.deliveranceReady && !s.deliveranceUsed);
     s.selfUnhookAnimation = 0.65;
@@ -1235,7 +1235,7 @@ export class Game {
       this.playerContext = {
         type: "struggle",
         hold: false,
-        label: s.hookStage >= 2 ? "Tap to struggle or attempt a 5% self-unhook!" : "Tap to attempt a 5% self-unhook!",
+        label: s.hookStage >= 2 ? "Tap to struggle!" : (s.selfUnhookAttempts > 0 ? "Self-unhook attempt used — wait for rescue!" : "Tap once for a 5% self-unhook attempt!"),
       };
       return;
     }
