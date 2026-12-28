@@ -50,7 +50,7 @@ export function updateSurvivorAI(game, s, dt) {
     s.wiggle = Math.min(1, (s.wiggle || 0) + dt * 0.07);
     if (s.wiggle >= 1) dropCarried(game, game.killer, "wiggle");
   }
-  if (s.status === "hooked" && (!s.isPlayer || game.config?.simulationAI) && s.hookStage === 1 && (s.selfUnhookAttempts || 0) < 1 && s.hookTimer > 0 && game.time >= (s.nextSelfUnhookAt || 0)) {
+  if (s.status === "hooked" && (!s.isPlayer || game.config?.simulationAI) && s.hookStage === 2 && (s.selfUnhookAttempts || 0) < 3 && s.hookTimer > 0 && game.time >= (s.nextSelfUnhookAt || 0)) {
     game.attemptSelfUnhook(s);
   }
   if (s.status === "hooked" || s.status === "carried" || s.status === "sacrificed" || s.status === "escaped") {
