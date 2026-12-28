@@ -37,6 +37,7 @@ const rl = createInterface({ input: process.stdin, crlfDelay: Infinity });
 let game = null;
 let episodeSeconds = 240;
 let previous = null;
+let lastRewardBreakdown = null;
 
 function seedRandom(seed) {
   let state = (Number(seed) >>> 0) || 1;
@@ -115,6 +116,7 @@ function info() {
     lastRlAction: Number(game.rlTrainingAction) || 0,
     rlGeneratorOrder: (game.rlGeneratorOrder || game.generators).map((gen) => gen.id),
     rlTrainingTargetId: game.killer.ai.rlTrainingTarget?.id || null,
+    rewardBreakdown: lastRewardBreakdown,
   };
 }
 
@@ -149,6 +151,7 @@ function reset(message) {
   }
   if (game.rlGeneratorOrder.length !== 7) throw new Error("RL action contract requires exactly seven generators.");
   game.rlTrainingAction = 0;
+  lastRewardBreakdown = null;
   previous = {
     hits: game.killer.stats.hits,
     downs: game.killer.stats.downs,
@@ -180,21 +183,23 @@ function step(action) {
   };
   // Prioritize converting pressure into sacrifices, while still rewarding
   // hooks and generator regression. Escapes and completed generators are costly.
-  let reward =
-    (current.hits - previous.hits) * 0.2 +
-    (current.downs - previous.downs) * 0.5 +
-    (current.hooks - previous.hooks) * 1.3 +
-    (current.sacrifices - previous.sacrifices) * 4 -
-    (current.gensDone - previous.gensDone) * 1.5 -
-    (current.escapes - previous.escapes) * 2.25 -
-    Math.max(0, current.progress - previous.progress) * 0.01 +
-    (current.kicks - previous.kicks) * 0.15 +
-    Math.max(0, previous.progress - current.progress) * 0.01 -
-    0.015;
   const terminated = !!game.ended;
   const truncated = !terminated && game.time >= episodeSeconds;
-  if (terminated) reward += game.result?.winner === "killer" ? 8 : -8;
-  if (truncated) reward -= 3 + current.gensDone * 0.75 + current.escapes * 0.5;
+  lastRewardBreakdown = {
+    hits: (current.hits - previous.hits) * 0.2,
+    downs: (current.downs - previous.downs) * 0.5,
+    hooks: (current.hooks - previous.hooks) * 1.3,
+    sacrifices: (current.sacrifices - previous.sacrifices) * 4,
+    generatorsCompleted: -(current.gensDone - previous.gensDone) * 1.5,
+    escapes: -(current.escapes - previous.escapes) * 2.25,
+    survivorRepairProgress: -Math.max(0, current.progress - previous.progress) * 0.01,
+    generatorKicks: (current.kicks - previous.kicks) * 0.15,
+    generatorRegression: Math.max(0, previous.progress - current.progress) * 0.01,
+    timeCost: -0.015,
+    terminalOutcome: terminated ? (game.result?.winner === "killer" ? 8 : -8) : 0,
+    timeLimitPenalty: truncated ? -(3 + current.gensDone * 0.75 + current.escapes * 0.5) : 0,
+  };
+  const reward = Object.values(lastRewardBreakdown).reduce((sum, value) => sum + value, 0);
   previous = current;
   return { observation: snapshot(), reward, terminated, truncated, info: info() };
 }
