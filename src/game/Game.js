@@ -904,6 +904,7 @@ export class Game {
       } else s.lastResortUsed = true;
     }
     if (success) {
+      s.selfUnhookSuccesses = (s.selfUnhookSuccesses || 0) + 1;
       const hook = this.hooks.find((h) => h.id === s.hookId);
       if (hook) hook.survivorId = null;
       s.status = "injured";
@@ -916,6 +917,7 @@ export class Game {
       this.applyStatusEffect(s, "haste", 4);
       this.pushMessage(guaranteed ? "Last Resort — guaranteed escape!" : `${s.isPlayer ? "You" : s.name} escaped the hook!`);
     } else {
+      s.selfUnhookFailures = (s.selfUnhookFailures || 0) + 1;
       s.hookTimer = Math.max(1, s.hookTimer - 1.5);
     }
     return true;
