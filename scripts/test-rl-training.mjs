@@ -41,6 +41,8 @@ try {
   assert.ok(step.info.time > reset.info.time, "one RL step must advance the actual game simulation");
   assert.deepEqual(step.info.rlGeneratorOrder, reset.info.rlGeneratorOrder, "generator action mapping must stay stable within an episode");
   assert.ok(Number.isFinite(step.reward), "shaped reward must remain finite");
+  assert.ok(step.info.stepTimingsMs && Number.isFinite(step.info.stepTimingsMs.updateLoopMs), "step must expose finite simulation update timing");
+  assert.ok(Number.isFinite(step.info.stepTimingsMs.snapshotMs), "step must expose finite observation snapshot timing");
   console.log("PASS: headless Nightfall RL bridge reset/step, observation contract, and simulation clock");
 } finally {
   try { child.stdin.write(JSON.stringify({ type: "shutdown" }) + "\n"); } catch {}
