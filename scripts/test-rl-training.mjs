@@ -37,6 +37,7 @@ try {
   const step = await request({ type: "step", action: 1 });
   assert.equal(step.observation.length, 75, "step observation must retain its shape");
   assert.ok(Number.isFinite(step.reward), "RL reward must be finite");
+  assert.ok(step.info.rewardBreakdown && Object.values(step.info.rewardBreakdown).every(Number.isFinite), "step must expose finite reward components");
   assert.ok(step.info.time > reset.info.time, "one RL step must advance the actual game simulation");
   assert.deepEqual(step.info.rlGeneratorOrder, reset.info.rlGeneratorOrder, "generator action mapping must stay stable within an episode");
   assert.ok(Number.isFinite(step.reward), "shaped reward must remain finite");
