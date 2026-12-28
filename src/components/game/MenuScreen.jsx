@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { KILLERS } from "@/game/config";
 import { getAuthoredMapCatalog } from "@/game/authoredMaps";
+import PPO_MODEL from "@/game/ai/nightfall-stalker-ppo.json";
 import { downloadGameFiles } from "@/game/downloadSource";
 import { SURVIVOR_PERKS, KILLER_PERKS, ADDON_CATALOGUE, KILLER_ADDONS, SURVIVOR_ITEMS } from "@/game/perks";
 
@@ -232,6 +233,14 @@ export default function MenuScreen({ config, setConfig, onStart, onTutorial, onS
               </select>
               <p className="mt-1.5 text-[10px] leading-relaxed text-slate-400">{selectedMap ? selectedMap.description : "Choose a specific arena or let Nightfall select one at random."}</p>
             </div>
+            {isSurvivor && <div className="mt-3 rounded-lg border border-violet-500/30 bg-violet-950/20 p-2.5">
+              <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.2em] text-violet-300">Killer opponent</label>
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" onClick={() => setConfig({ ...config, killerAI: "native" })} aria-pressed={(config.killerAI || "native") === "native"} className={`rounded-lg border px-2 py-2 text-left text-xs font-bold transition ${(config.killerAI || "native") === "native" ? "border-violet-300/70 bg-violet-400/15 text-violet-100" : "border-slate-700 bg-slate-950/60 text-slate-400"}`}>Native AI</button>
+                <button type="button" disabled={PPO_MODEL?.status !== "ready"} onClick={() => setConfig({ ...config, killerAI: "ppo" })} aria-pressed={config.killerAI === "ppo"} className={`rounded-lg border px-2 py-2 text-left text-xs font-bold transition ${config.killerAI === "ppo" ? "border-violet-300/70 bg-violet-400/15 text-violet-100" : "border-slate-700 bg-slate-950/60 text-slate-400"} disabled:cursor-not-allowed disabled:opacity-40`}>PPO Killer</button>
+              </div>
+              <p className="mt-1.5 text-[10px] leading-relaxed text-slate-400">{PPO_MODEL?.status === "ready" ? "PPO selects generator-pressure targets; Native AI still handles chases, attacks, pickups and hooks." : "The trained PPO policy is being prepared for live play. Native AI remains available."}</p>
+            </div>}
             <div className="mt-3 space-y-1.5 rounded-lg border border-slate-800 bg-slate-950/50 p-2.5 text-[10px] leading-relaxed text-slate-400">
               <p className="flex items-center gap-1.5 text-slate-300">
                 <Clock className="h-3.5 w-3.5 text-amber-400" />
