@@ -1,6 +1,7 @@
 // JSON-lines bridge: PPO controls a real headless Nightfall match.
 import { createServer } from "vite";
 import { createInterface } from "node:readline";
+import { performance } from "node:perf_hooks";
 
 if (!globalThis.navigator) {
   Object.defineProperty(globalThis, "navigator", {
@@ -38,6 +39,7 @@ let game = null;
 let episodeSeconds = 240;
 let previous = null;
 let lastRewardBreakdown = null;
+let lastStepTimingsMs = null;
 
 function seedRandom(seed) {
   let state = (Number(seed) >>> 0) || 1;
@@ -117,6 +119,7 @@ function info() {
     rlGeneratorOrder: (game.rlGeneratorOrder || game.generators).map((gen) => gen.id),
     rlTrainingTargetId: game.killer.ai.rlTrainingTarget?.id || null,
     rewardBreakdown: lastRewardBreakdown,
+    ...(lastStepTimingsMs ? { stepTimingsMs: lastStepTimingsMs } : {}),
   };
 }
 
@@ -152,6 +155,7 @@ function reset(message) {
   if (game.rlGeneratorOrder.length !== 7) throw new Error("RL action contract requires exactly seven generators.");
   game.rlTrainingAction = 0;
   lastRewardBreakdown = null;
+  lastStepTimingsMs = null;
   previous = {
     hits: game.killer.stats.hits,
     downs: game.killer.stats.downs,
@@ -170,7 +174,9 @@ function step(action) {
   game.rlTrainingAction = Math.max(0, Math.min(7, Math.floor(Number(action) || 0)));
   // Give each strategic generator-target choice a stable three-second window.
   // Native chase, pickup, carry, and search logic continues running every frame.
+  const updateStartedAt = performance.now();
   for (let i = 0; i < 180 && !game.ended && game.time < episodeSeconds; i++) game.update(1 / 60);
+  const updateLoopMs = performance.now() - updateStartedAt;
   const current = {
     hits: game.killer.stats.hits,
     downs: game.killer.stats.downs,
@@ -201,7 +207,14 @@ function step(action) {
   };
   const reward = Object.values(lastRewardBreakdown).reduce((sum, value) => sum + value, 0);
   previous = current;
-  return { observation: snapshot(), reward, terminated, truncated, info: info() };
+  const snapshotStartedAt = performance.now();
+  const observation = snapshot();
+  const snapshotMs = performance.now() - snapshotStartedAt;
+  lastStepTimingsMs = {
+    updateLoopMs: Number(updateLoopMs.toFixed(3)),
+    snapshotMs: Number(snapshotMs.toFixed(3)),
+  };
+  return { observation, reward, terminated, truncated, info: info() };
 }
 
 for await (const line of rl) {
