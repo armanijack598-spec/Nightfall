@@ -14,6 +14,7 @@ const [perks, game, interactions, ai, render, killerAI, gameApp, recorder, audio
   read("../src/game/audio.js"),
 ]);
 const menu = await read("../src/components/game/MenuScreen.jsx");
+const bridge = await read("./rl-training-bridge.mjs");
 const sourceCatalogue = JSON.parse(await read("../src/game/sourceCatalogue.json"));
 const authoredMaps = await read("../src/game/authoredMaps.js");
 const objectiveSearch = await read("../src/game/ai/objectiveSearch.js");
@@ -58,7 +59,7 @@ assert.ok(game.includes("attemptSelfUnhook(s)") && game.includes("s.hookStage !=
 assert.ok(game.includes("/3 used, 2% chance each") && game.includes("First stage — wait for a teammate to unhook you."), "Hook prompts must explain three second-stage 2% attempts and first-stage rescue-only rules");
 assert.ok(game.includes("s.hookTimer = Math.max(1, s.hookTimer - 1.5)"), "Each failed self-unhook attempt must reduce the hook timer by 1.5 seconds");
 assert.ok(game.includes("s.selfUnhookSuccesses = (s.selfUnhookSuccesses || 0) + 1") && game.includes("s.selfUnhookFailures = (s.selfUnhookFailures || 0) + 1"), "Self-unhook successes and failures must be counted separately");
-assert.ok(runtime.includes("selfUnhookAttempts: game.survivors.reduce") && runtime.includes("selfUnhookSuccesses: game.survivors.reduce") && runtime.includes("selfUnhookFailures: game.survivors.reduce"), "Simulation reports must expose self-unhook attempt, success, and failure totals");
+assert.ok(bridge.includes("selfUnhookAttempts: game.survivors.reduce") && bridge.includes("selfUnhookSuccesses: game.survivors.reduce") && bridge.includes("selfUnhookFailures: game.survivors.reduce"), "Simulation reports must expose self-unhook attempt, success, and failure totals");
 assert.ok(ai.includes("game.attemptSelfUnhook(s)") && ai.includes("s.hookStage === 2") && ai.includes("(s.selfUnhookAttempts || 0) < 3") && ai.includes("(!s.isPlayer || game.config?.simulationAI)"), "AI Survivors must use up to three second-stage self-unhook attempts");
 assert.ok(game.includes("getSurvivorMovementSpeed(s, running, speed)") && ai.includes("game.getSurvivorMovementSpeed(s, s.status !== \"downed\" && speed >= SURVIVOR_BASE.runSpeed - 0.001, speed)"), "Player and AI Survivors must use the same movement calculation");
 assert.ok(game.includes('hit ? 2.7 * (mods.attackRecoveryHit || 1) * saveBestRecovery : 1.5 * (mods.attackRecoveryMiss || 1)') && game.includes('recoveryMinSpeed = hit ? 0.125 : 0.25') && game.includes('smooth(progress / 0.25)'), "Basic attacks must use DBD 2.7s/1.5s cooldowns, Relentless modifiers and the hit/miss recovery curves");
