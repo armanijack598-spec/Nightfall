@@ -56,7 +56,7 @@ assert.match(ai, /game\.getSurvivorMovementSpeed\(s, true, SURVIVOR_BASE\.runSpe
 assert.ok(perks.includes('id: "last_resort"') && perks.includes("selfUnhookGuaranteed: true"), "Last Resort must grant a guaranteed self-unhook/self-recovery use");
 assert.ok(game.includes("attemptSelfUnhook(s)") && game.includes("s.hookStage !== 1") && game.includes("(s.selfUnhookAttempts || 0) >= 1") && game.includes("Math.random() < 0.05"), "Ordinary self-unhook must be limited to one 5% attempt during the first Hook Stage");
 assert.ok(game.includes('label: s.hookStage >= 2 ? "Tap to struggle!"'), "Second Hook Stage must only offer struggling, never self-unhooking");
-assert.ok(ai.includes("game.attemptSelfUnhook(s)"), "AI Survivors must use the shared self-unhook resolver");
+assert.ok(ai.includes("game.attemptSelfUnhook(s)") && ai.includes("s.hookStage === 1") && ai.includes("(!s.isPlayer || game.config?.simulationAI)"), "Only AI-controlled Survivors may automatically make one first-stage attempt");
 assert.ok(game.includes("getSurvivorMovementSpeed(s, running, speed)") && ai.includes("game.getSurvivorMovementSpeed(s, s.status !== \"downed\" && speed >= SURVIVOR_BASE.runSpeed - 0.001, speed)"), "Player and AI Survivors must use the same movement calculation");
 assert.ok(game.includes('hit ? 2.7 * (mods.attackRecoveryHit || 1) * saveBestRecovery : 1.5 * (mods.attackRecoveryMiss || 1)') && game.includes('recoveryMinSpeed = hit ? 0.125 : 0.25') && game.includes('smooth(progress / 0.25)'), "Basic attacks must use DBD 2.7s/1.5s cooldowns, Relentless modifiers and the hit/miss recovery curves");
 assert.ok(game.includes('st.didHit ? 2.7 : 1.5') && game.includes('recoveryMinSpeed = st.didHit ? 0.125 : 0.25'), "Stalker special dash must use the matching hit/miss recovery profile");
@@ -138,7 +138,7 @@ assert.ok(game.includes("sporeWindup > 0 || this.sporeStream") && game.includes(
 assert.ok(render.includes('"CHARGING"') && render.includes('game.killer.action?.type === "close_hatch"') && render.includes('game.killer.action?.type === "kick_gen"') && render.includes('k.action?.type === "hook"'), "Charge-up, hatch, generator-kick and hook animations must be rendered");
 assert.ok(interactions.includes("s.hookAnimationUntil = game.time + 0.85"), "Hook placement must trigger a Survivor animation");
 checks.push("Missed Stalker dash recovery", "Infector charge-up and passive regeneration", "Infector channel slowdown", "hook/hatch/generator/dash animations");
-checks.push("Last Resort", "5% self-unhook on both stages", "shared player/AI movement", "Killer attack recovery slow", "50 percent post-hit Haste for 1.8 seconds", "timed side-validated status effects", "killer add-on modifier coverage");
+checks.push("Last Resort", "one first-stage self-unhook attempt", "shared player/AI movement", "Killer attack recovery slow", "50 percent post-hit Haste for 1.8 seconds", "timed side-validated status effects", "killer add-on modifier coverage");
 
 const navigation = await readFile(new URL("../src/game/navigation.js", import.meta.url), "utf8");
 assert.ok(navigation.includes("new PF.AStarFinder") && navigation.includes("dontCrossCorners:true"), "Pathfinding must use PathFinding.js A* without diagonal corner cutting");
