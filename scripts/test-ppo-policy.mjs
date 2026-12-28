@@ -9,10 +9,12 @@ const vite = await createServer({
 });
 
 try {
-  const [{ predictPPOActionFromObservation }, model] = await Promise.all([
+  const [policyModule, modelModule] = await Promise.all([
     vite.ssrLoadModule("/src/game/ai/ppoPolicy.js"),
     vite.ssrLoadModule("/src/game/ai/nightfall-stalker-ppo.json"),
   ]);
+  const { predictPPOActionFromObservation } = policyModule;
+  const model = modelModule.default;
   if (model.status !== "ready") {
     console.warn("SKIP: trained PPO browser weights are not published yet; PPO opponent remains disabled.");
   } else {
