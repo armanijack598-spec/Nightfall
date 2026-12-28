@@ -64,5 +64,7 @@ jobs:
             echo "The published PPO policy is already current."
           else
             git commit -m "Publish latest trained PPO Killer policy"
+            git fetch origin main
+            git rebase origin/main
             git push
           fi
