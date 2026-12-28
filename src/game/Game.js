@@ -1228,7 +1228,7 @@ export class Game {
     if (s.status === "hooked") {
       if (interactPressed && s.hookTimer > 0) {
         if (s.hookStage >= 2) s.struggleGrip = 2.2;
-        this.attemptSelfUnhook(s);
+        else this.attemptSelfUnhook(s);
         this.audio.hookStruggle();
         this.spawnBurst(s.x, s.y, "#ef4444", 2);
       }
