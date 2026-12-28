@@ -29,7 +29,7 @@ async function request(payload) {
 
 try {
   const reset = await request({ type: "reset", seed: 314159, killerType: "stalker", episodeSeconds: 60 });
-  assert.equal(reset.observation.length, 75, "RL observation must match the declared 74-float contract");
+  assert.equal(reset.observation.length, 75, "RL observation must match the declared 75-float contract");
   assert.ok(reset.observation.every(Number.isFinite), "RL observation must contain only finite values");
   assert.ok(reset.info.map, "RL episode must use one of Nightfall's authored maps");
   assert.equal(reset.info.rlGeneratorOrder?.length, 7, "RL action slots must map to seven generators");
