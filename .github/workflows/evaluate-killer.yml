@@ -77,6 +77,7 @@ jobs:
                   f"- Average hooks: {summary['averages']['hooks']}",
                   f"- Average sacrifices: {summary['averages']['sacrifices']}",
                   f"- Average escapes: {summary['averages']['escapes']}",
+                  f"- Self-unhook attempts / successes / failures: {summary['self_unhook_totals']['attempts']} / {summary['self_unhook_totals']['successes']} / {summary['self_unhook_totals']['failures']}",
                   f"- Average generators completed: {summary['averages']['gens_done']}",
                   f"- Average reward: {summary['averages']['reward']}", "",
                   "### Per-map results", "",
