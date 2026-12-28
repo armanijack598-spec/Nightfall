@@ -55,7 +55,8 @@ assert.match(ai, /game\.getSurvivorMovementSpeed\(s, true, SURVIVOR_BASE\.runSpe
 
 assert.ok(perks.includes('id: "last_resort"') && perks.includes("selfUnhookGuaranteed: true"), "Last Resort must grant a guaranteed self-unhook/self-recovery use");
 assert.ok(game.includes("attemptSelfUnhook(s)") && game.includes("s.hookStage !== 2") && game.includes("(s.selfUnhookAttempts || 0) >= 3") && game.includes("Math.random() < 0.02"), "Ordinary self-unhook must allow three 2% attempts during the second Hook Stage only");
-assert.ok(game.includes("3}/3 used, 2% chance each") && game.includes("First stage — wait for a teammate to unhook you."), "Hook prompts must explain three second-stage 2% attempts and first-stage rescue-only rules");
+assert.ok(game.includes("/3 used, 2% chance each") && game.includes("First stage — wait for a teammate to unhook you."), "Hook prompts must explain three second-stage 2% attempts and first-stage rescue-only rules");
+assert.ok(game.includes("s.hookTimer = Math.max(1, s.hookTimer - 1.5)"), "Each failed self-unhook attempt must reduce the hook timer by 1.5 seconds");
 assert.ok(ai.includes("game.attemptSelfUnhook(s)") && ai.includes("s.hookStage === 2") && ai.includes("(s.selfUnhookAttempts || 0) < 3") && ai.includes("(!s.isPlayer || game.config?.simulationAI)"), "AI Survivors must use up to three second-stage self-unhook attempts");
 assert.ok(game.includes("getSurvivorMovementSpeed(s, running, speed)") && ai.includes("game.getSurvivorMovementSpeed(s, s.status !== \"downed\" && speed >= SURVIVOR_BASE.runSpeed - 0.001, speed)"), "Player and AI Survivors must use the same movement calculation");
 assert.ok(game.includes('hit ? 2.7 * (mods.attackRecoveryHit || 1) * saveBestRecovery : 1.5 * (mods.attackRecoveryMiss || 1)') && game.includes('recoveryMinSpeed = hit ? 0.125 : 0.25') && game.includes('smooth(progress / 0.25)'), "Basic attacks must use DBD 2.7s/1.5s cooldowns, Relentless modifiers and the hit/miss recovery curves");
