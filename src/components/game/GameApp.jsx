@@ -208,16 +208,18 @@ export default function GameApp() {
       audio.init();
       audio.uiConfirm();
     }
-    // Human Play Match is an isolated runtime: never inherit CI, recorder,
-    // headless simulation, or RL-training flags from another launch path.
-    const nextConfig = {
-      ...cfg,
-      playMatch: true,
-      simulationAI: false,
-      rlTraining: false,
-      recorderTesting: false,
-      ppoOpponent: nextConfig.mode === "survivor" && nextConfig.killerAI === "ppo",
-    };
+    // Keep automated CI/training launches intact; isolate only human Play Match.
+    const automatedMatch = Boolean(cfg?.simulationAI || cfg?.rlTraining || cfg?.recorderTesting);
+    const nextConfig = automatedMatch
+      ? { ...cfg }
+      : {
+          ...cfg,
+          playMatch: true,
+          simulationAI: false,
+          rlTraining: false,
+          recorderTesting: false,
+          ppoOpponent: cfg?.mode === "survivor" && cfg?.killerAI === "ppo",
+        };
     setMatchConfig(nextConfig);
     setConfig(nextConfig);
     setSnapshot(null);
