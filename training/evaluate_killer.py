@@ -23,6 +23,7 @@ def run_episode(env: NightfallKillerEnv, seed: int, map_id: str, model: PPO | No
     total_reward = 0.0
     terminated = truncated = False
     action_counts: Counter[str] = Counter()
+    reward_components: Counter[str] = Counter()
     while not (terminated or truncated):
         if model is None:
             action = 0
@@ -32,6 +33,7 @@ def run_episode(env: NightfallKillerEnv, seed: int, map_id: str, model: PPO | No
         action_counts[str(action)] += 1
         observation, reward, terminated, truncated, info = env.step(action)
         total_reward += float(reward)
+        reward_components.update(info.get("rewardBreakdown") or {})
     return {
         "seed": seed,
         "map_id": map_id,
@@ -52,6 +54,7 @@ def run_episode(env: NightfallKillerEnv, seed: int, map_id: str, model: PPO | No
         "survivors_remaining": info.get("survivorsRemaining", 0),
         "gates_open": info.get("gatesOpen", 0),
         "action_counts": dict(action_counts),
+        "reward_components": {key: round(value, 3) for key, value in reward_components.items()},
     }
 
 
