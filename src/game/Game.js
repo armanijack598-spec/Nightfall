@@ -2566,6 +2566,7 @@ export class Game {
 
   finish(winner, playerOutcome) {
     if (this.ended) return;
+    const ps = this.playerSurvivor;
     this.ended = true;
     this.result = {
       winner,
