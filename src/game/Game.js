@@ -30,6 +30,7 @@ import { updateSurvivorAI } from "./ai/survivorAI";
 import { updateKillerAI, initKillerAI } from "./ai/killerAI";
 import { Renderer } from "./render";
 import { createArenaLayout } from "./authoredMaps";
+import { shufflePPOGeneratorOrder } from "./ai/ppoPolicy";
 
 const FIXED_STEP = 1 / 60;
 const STATUS_EFFECT_SIDES = {
@@ -129,6 +130,7 @@ export class Game {
 
   _setupEntities() {
     this.generators = this.layout.generators.map((p, i) => createGenerator(tileCenter(p.x, p.y), i));
+    this.rlGeneratorOrder = this.config.ppoOpponent ? shufflePPOGeneratorOrder(this.generators) : this.generators.slice();
     if (this.mode === "survivor" && this.playerMods.firstGenBonus > 0 && this.generators[0]) this.generators[0].progress = this.playerMods.firstGenBonus;
     this.hooks = this.layout.hooks.map((p, i) => createHook(tileCenter(p.x, p.y), i));
     this.totems = this.hooks.slice(0, 5).map((hook, i) => {
