@@ -171,6 +171,17 @@ export default function MenuScreen({ config, setConfig, onStart, onTutorial, onS
           </div>
         </header>
 
+        {/* Explicit human-play mode; AI remains limited to the opposing team and teammates. */}
+        <div className="mb-3 rounded-xl border border-emerald-500/30 bg-emerald-950/25 px-3 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-[0.22em] text-emerald-300">Play Match · Human-controlled trial</p>
+              <p className="mt-1 text-[10px] leading-relaxed text-slate-400">You control your chosen side in a live match. AI teammates and opponents use the normal in-game AI. This mode does not run Native AI evaluations or reinforcement-learning training.</p>
+            </div>
+            <span className="rounded-md border border-emerald-400/30 px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-emerald-200">Separate mode</span>
+          </div>
+        </div>
+
         {/* main config grid */}
         <div className="grid flex-1 grid-cols-1 gap-3 md:grid-cols-3">
           {/* Mode */}
