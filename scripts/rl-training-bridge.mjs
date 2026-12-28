@@ -107,6 +107,9 @@ function info() {
     hooks: game.killer.stats.hooks,
     sacrifices: game.killer.stats.sacrifices,
     escapes: countEscapes(),
+    selfUnhookAttempts: game.survivors.reduce((total, survivor) => total + (survivor.selfUnhookAttempts || 0), 0),
+    selfUnhookSuccesses: game.survivors.reduce((total, survivor) => total + (survivor.selfUnhookSuccesses || 0), 0),
+    selfUnhookFailures: game.survivors.reduce((total, survivor) => total + (survivor.selfUnhookFailures || 0), 0),
     survivorStatuses: game.survivors.reduce((counts, survivor) => {
       counts[survivor.status] = (counts[survivor.status] || 0) + 1;
       return counts;
