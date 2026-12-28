@@ -13,7 +13,7 @@ from nightfall_env import MAP_IDS, NightfallKillerEnv
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_MODEL = ROOT / "training" / "models" / "nightfall-stalker-ppo.zip"
-METRICS = ("time", "hits", "downs", "hooks", "sacrifices", "escapes", "gens_done", "reward", "survivors_remaining")
+METRICS = ("time", "hits", "downs", "hooks", "sacrifices", "escapes", "gens_done", "reward", "survivors_remaining", "self_unhook_attempts", "self_unhook_successes", "self_unhook_failures")
 
 
 def run_episode(env: NightfallKillerEnv, seed: int, map_id: str, model: PPO | None) -> dict:
@@ -44,6 +44,9 @@ def run_episode(env: NightfallKillerEnv, seed: int, map_id: str, model: PPO | No
         "hooks": info.get("hooks", 0),
         "sacrifices": info.get("sacrifices", 0),
         "escapes": info.get("escapes", 0),
+        "self_unhook_attempts": info.get("selfUnhookAttempts", 0),
+        "self_unhook_successes": info.get("selfUnhookSuccesses", 0),
+        "self_unhook_failures": info.get("selfUnhookFailures", 0),
         "gens_done": info.get("gensDone", 0),
         "reward": round(total_reward, 3),
         "ended": bool(terminated),
@@ -64,6 +67,11 @@ def summarize(rows: list[dict]) -> dict:
         "averages": {key: round(mean(float(row[key] or 0) for row in rows), 3) for key in METRICS},
         "completed_matches": sum(bool(row["ended"]) for row in rows),
         "time_limit_matches": sum(row["end_type"] == "time_limit" for row in rows),
+        "self_unhook_totals": {
+            "attempts": sum(row["self_unhook_attempts"] for row in rows),
+            "successes": sum(row["self_unhook_successes"] for row in rows),
+            "failures": sum(row["self_unhook_failures"] for row in rows),
+        },
         "winner_counts": dict(Counter(row["winner"] or "time_limit" for row in rows)),
         "survivor_status_totals": dict(sum((Counter(row["survivor_statuses"]) for row in rows), Counter())),
         "action_counts": dict(sum((Counter(row["action_counts"]) for row in rows), Counter())),
