@@ -1,0 +1,45 @@
+name: Benchmark Nightfall RL Training Speed
+
+on:
+  workflow_dispatch:
+    inputs:
+      steps:
+        description: "Timed vector steps per worker configuration"
+        required: true
+        default: "16"
+        type: choice
+        options:
+          - "8"
+          - "16"
+          - "32"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightfall-killer-benchmark
+  cancel-in-progress: false
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out Nightfall
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: training/requirements.txt
+      - name: Install JavaScript dependencies
+        run: npm install
+      - name: Install PPO dependencies
+        run: python -m pip install -r training/requirements.txt
+      - name: Run worker throughput and simulator timing benchmark
+        run: python training/benchmark_training.py --workers 1,2,4,8 --steps "${{ inputs.steps }}"
