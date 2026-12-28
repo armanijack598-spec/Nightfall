@@ -54,7 +54,8 @@ checks.push("Dead Hard timing", "AI pallet saves during carry", "Downed AI loop 
 assert.match(ai, /game\.getSurvivorMovementSpeed\(s, true, SURVIVOR_BASE\.runSpeed\)/, "Recorded survivor chase movement must respect Haste and movement modifiers");
 
 assert.ok(perks.includes('id: "last_resort"') && perks.includes("selfUnhookGuaranteed: true"), "Last Resort must grant a guaranteed self-unhook/self-recovery use");
-assert.ok(game.includes("attemptSelfUnhook(s)") && game.includes("Math.random() < 0.05"), "Both hook stages must use the 5% self-unhook roll");
+assert.ok(game.includes("attemptSelfUnhook(s)") && game.includes("s.hookStage !== 1") && game.includes("(s.selfUnhookAttempts || 0) >= 1") && game.includes("Math.random() < 0.05"), "Ordinary self-unhook must be limited to one 5% attempt during the first Hook Stage");
+assert.ok(game.includes('label: s.hookStage >= 2 ? "Tap to struggle!"'), "Second Hook Stage must only offer struggling, never self-unhooking");
 assert.ok(ai.includes("game.attemptSelfUnhook(s)"), "AI Survivors must use the shared self-unhook resolver");
 assert.ok(game.includes("getSurvivorMovementSpeed(s, running, speed)") && ai.includes("game.getSurvivorMovementSpeed(s, s.status !== \"downed\" && speed >= SURVIVOR_BASE.runSpeed - 0.001, speed)"), "Player and AI Survivors must use the same movement calculation");
 assert.ok(game.includes('hit ? 2.7 * (mods.attackRecoveryHit || 1) * saveBestRecovery : 1.5 * (mods.attackRecoveryMiss || 1)') && game.includes('recoveryMinSpeed = hit ? 0.125 : 0.25') && game.includes('smooth(progress / 0.25)'), "Basic attacks must use DBD 2.7s/1.5s cooldowns, Relentless modifiers and the hit/miss recovery curves");
