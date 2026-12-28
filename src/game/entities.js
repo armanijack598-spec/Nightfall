@@ -36,6 +36,8 @@ export function createSurvivor(opts) {
     hookStage: 0,
     hookTimer: 0,
     selfUnhookAttempts: 0,
+    selfUnhookSuccesses: 0,
+    selfUnhookFailures: 0,
     bleedoutTimer: 90,
     bleedoutStarted: false,
     unbreakableUsed: false,
