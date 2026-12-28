@@ -889,13 +889,13 @@ export class Game {
   }
 
   attemptSelfUnhook(s) {
-    if (!s || s.status !== "hooked" || s.hookStage !== 1 || (s.selfUnhookAttempts || 0) >= 1 || this.time < (s.nextSelfUnhookAt || 0)) return false;
+    if (!s || s.status !== "hooked" || s.hookStage !== 2 || (s.selfUnhookAttempts || 0) >= 3 || this.time < (s.nextSelfUnhookAt || 0)) return false;
     const mods = s.mods || (s.isPlayer ? this.playerMods : this.emptyMods);
     const guaranteed = (!!mods.selfUnhookGuaranteed && !s.lastResortUsed) || (!!mods.deliverance && !!s.deliveranceReady && !s.deliveranceUsed);
     s.selfUnhookAnimation = 0.65;
     s.nextSelfUnhookAt = this.time + 5;
     s.selfUnhookAttempts = (s.selfUnhookAttempts || 0) + 1;
-    const success = guaranteed || Math.random() < 0.05;
+    const success = guaranteed || Math.random() < 0.02;
     if (guaranteed) {
       if (mods.deliverance && s.deliveranceReady && !s.selfUnhookGuaranteed) {
         s.deliveranceUsed = true;
@@ -1227,15 +1227,17 @@ export class Game {
 
     if (s.status === "hooked") {
       if (interactPressed && s.hookTimer > 0) {
-        if (s.hookStage >= 2) s.struggleGrip = 2.2;
-        else this.attemptSelfUnhook(s);
+        if (s.hookStage >= 2) {
+          s.struggleGrip = 2.2;
+          this.attemptSelfUnhook(s);
+        }
         this.audio.hookStruggle();
         this.spawnBurst(s.x, s.y, "#ef4444", 2);
       }
       this.playerContext = {
         type: "struggle",
         hold: false,
-        label: s.hookStage >= 2 ? "Tap to struggle!" : (s.selfUnhookAttempts > 0 ? "Self-unhook attempt used — wait for rescue!" : "Tap once for a 5% self-unhook attempt!"),
+        label: s.hookStage >= 2 ? `Tap to struggle or attempt self-unhook (${Math.min(3, s.selfUnhookAttempts || 0)}/3 used, 2% chance each).` : "First stage — wait for a teammate to unhook you.",
       };
       return;
     }
