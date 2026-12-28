@@ -216,6 +216,7 @@ export default function GameApp() {
       simulationAI: false,
       rlTraining: false,
       recorderTesting: false,
+      ppoOpponent: nextConfig.mode === "survivor" && nextConfig.killerAI === "ppo",
     };
     setMatchConfig(nextConfig);
     setConfig(nextConfig);
