@@ -7,7 +7,7 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "test": "node scripts/test-perks.mjs && node scripts/test-showcase.mjs && node scripts/test-rl-training.mjs",
+    "test": "node scripts/test-perks.mjs && node scripts/test-showcase.mjs && node scripts/test-rl-training.mjs && node scripts/test-ppo-policy.mjs",
     "test:loops": "node scripts/test-loops.mjs",
     "test:rl": "node scripts/test-rl-training.mjs",
     "test:maps": "node scripts/test-map-integrity.mjs"
