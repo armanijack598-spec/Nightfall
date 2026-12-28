@@ -3,6 +3,7 @@ import { KILLERS, MAP_DEF, TILE, WORLD_W } from "../config";
 import { findPath, followPath, setPath, hasLOS, pathClear, tileCenter, randomFloorNear } from "../navigation";
 import { nextSearchPoint, markSearchPoint } from "./objectiveSearch";
 import { createMemorySystem, rememberEntity, recallEntity, scoreKillerTarget } from "./yukaTactics";
+import { predictPPOAction } from "./ppoPolicy";
 import {
   dist,
   killerSight,
@@ -167,12 +168,17 @@ export function updateKillerAI(game, k, dt) {
 }
 
 function applyRLTrainingChoice(game, k) {
-  if (!game.config.rlTraining) return;
+  const livePPO = game.config.ppoOpponent === true && game.mode === "survivor";
+  if (!game.config.rlTraining && !livePPO) return;
   const ai = k.ai;
   // Never let training interrupt a chase, pickup, carry, or active search.
   if (["chase", "pickup", "carry", "search", "investigate"].includes(ai.state)) {
     ai.rlTrainingTarget = null;
     return;
+  }
+  if (livePPO && game.time >= (game.ppoNextActionAt || 0)) {
+    game.rlTrainingAction = predictPPOAction(game, k);
+    game.ppoNextActionAt = game.time + 3;
   }
   const action = Math.max(0, Math.min(7, Math.floor(Number(game.rlTrainingAction) || 0)));
   if (action === 0) {
@@ -408,7 +414,7 @@ function act(game, k, dt, seen) {
   const mods = k.mods || game.emptyMods;
   const speed = k.speed * (ai.state === "chase" ? (mods.chaseSpeed || 1) : 1);
 
-  if (game.config.rlTraining && ai.state === "rl_patrol" && ai.rlTrainingTarget) {
+  if ((game.config.rlTraining || game.config.ppoOpponent) && ai.state === "rl_patrol" && ai.rlTrainingTarget) {
     const gen = game.generators.find((item) => item.id === ai.rlTrainingTarget.id);
     if (!gen || gen.repaired) {
       ai.rlTrainingTarget = null;
