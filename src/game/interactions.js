@@ -234,7 +234,7 @@ export function dropPallet(game, s, pallet) {
   const killer = game.killer;
   if (killer && killer.status !== "stunned" && !killer.vault) {
     const mods = getMods(game, s);
-    const stunDur = SURVIVOR_BASE.palletStun + mods.palletStunBonus;
+    const stunDur = Math.min(3, SURVIVOR_BASE.palletStun + (mods.palletStunBonus || 0));
     if (dist(killer.x, killer.y, pallet.x, pallet.y) < SURVIVOR_BASE.palletStunRadius) {
       game.stunKiller(stunDur);
       s.stats.stuns++;
@@ -280,12 +280,13 @@ export function startVault(game, entity, type, obj) {
   }
   const isKiller = entity.kind === "killer";
   const mods = getMods(game, entity);
-  if (!isKiller && type === "window" && mods.windowVaultCooldown > 0 && game.time < (entity.windowVaultReadyAt || 0)) return false;
+  const windowBonusReady = !isKiller && type === "window" && mods.windowVaultCooldown > 0 && game.time >= (entity.windowVaultReadyAt || 0);
+  const vaultSpeed = (mods.vaultSpeed || 1) / (mods.windowVaultCooldown > 0 && !windowBonusReady ? 1.1 : 1);
   const baseTime = isKiller ? game.killerDef.vaultTime : SURVIVOR_BASE.vaultTime;
   const resilience = entity.kind === "survivor" && entity.status === "injured" && mods.resilience ? 1.09 : 1;
   const fireUpMultiplier = isKiller && mods.fireUp ? 1 + 0.08 * Math.min(5, entity.fireUpStacks || 0) : 1;
   const spineChillMultiplier = !isKiller && game.time < (entity.spineChillUntil || 0) ? 1.1 : 1;
-  const duration = baseTime / (mods.vaultSpeed || 1) / (mods.allActionSpeed || 1) / resilience / fireUpMultiplier / spineChillMultiplier;
+  const duration = baseTime / vaultSpeed / (mods.allActionSpeed || 1) / resilience / fireUpMultiplier / spineChillMultiplier;
   entity.vault = {
     fromX: entity.x,
     fromY: entity.y,
@@ -295,6 +296,7 @@ export function startVault(game, entity, type, obj) {
     duration,
     type,
     objId: obj.id,
+    windowBonusReady,
   };
   entity.vaultKind = type;
   if (isKiller) {
@@ -326,7 +328,7 @@ export function updateVault(game, entity, dt) {
       entity.status = "idle";
     } else {
       const mods = getMods(game, entity);
-      if (v.type === "window" && mods.windowVaultCooldown > 0) entity.windowVaultReadyAt = game.time + mods.windowVaultCooldown;
+      if (v.windowBonusReady && mods.windowVaultCooldown > 0) entity.windowVaultReadyAt = game.time + mods.windowVaultCooldown;
       if (mods.postVaultHaste > 0 && (!mods.exhaustOnVault || v.type === "window") && game.time >= (entity.postVaultReadyAt || 0) && !game.hasStatusEffect?.(entity, "exhausted")) {
         entity.hasteUntil = game.time + (mods.postVaultHasteTime || 2);
         entity.hasteMult = mods.postVaultHaste;
