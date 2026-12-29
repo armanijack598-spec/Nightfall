@@ -90,7 +90,7 @@ export default function TutorialOverlay({ onClose }) {
               <strong className="text-slate-100">Team-Oriented</strong> (rescues, heals and shares killer sightings).
             </p>
             <p>They only react to what they see or hear — line of sight, sound, and team callouts.</p>
-            <p>Pick up to four perks before the match to change repair, healing, vaulting, chase, tracking, pallet-breaking, regression or detection.</p>
+            <p>Pick up to four perks before the match. Active survivor perks have dedicated touch buttons or keys 1 (Dead Hard), 2 (Clairvoyance), and 3 (Wiretap). Q activates the first ready equipped ability.</p>
             <p className="flex items-start gap-1.5 text-amber-200/90">
               <HeartPulse className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               Heartbeat audio and a red screen pulse mean the killer is close. Break line of sight to lose them.

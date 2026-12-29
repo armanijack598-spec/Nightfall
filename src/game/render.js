@@ -3,6 +3,15 @@ import { TILE, MAP_W, MAP_H, WORLD_W, WORLD_H, COLORS, SURVIVOR_BASE } from "./c
 import { T_FLOOR, T_WALL, T_WINDOW, T_CRATE, T_GATE, hasLOS } from "./navigation";
 import { dist, killerSight } from "./interactions";
 
+// Original tile materials are generated once into the existing static map cache.
+const ARENA_MATERIALS = {
+  "nightfall-overgrowth": { floor:["#23332c","#1c2b26","#23372c","#26392d"], wall:["#596557","#394b42","#293930"], cap:"#71816c", detail:"#82966a", type:"moss" },
+  "nightfall-broken-circuit": { floor:["#323a42","#292f37","#303941","#252d35"], wall:["#647582","#3a4c58","#2c3946"], cap:"#768995", detail:"#a8b0aa", type:"metal" },
+  "nightfall-hollow-grounds": { floor:["#303238","#292b31","#272d30","#36383d"], wall:["#6b7078","#444b54","#34383f"], cap:"#7c8085", detail:"#969a9c", type:"stone" },
+  "nightfall-mothers-dwelling": { floor:["#392f28","#342a24","#3d322b","#302a24"], wall:["#79695a","#504437","#383029"], cap:"#8c7761", detail:"#ab987a", type:"wood" },
+};
+const materialHash = (x,y,n=0) => ((Math.imul(x+17,73856093)^Math.imul(y+31,19349663)^Math.imul(n+3,83492791))>>>0);
+
 export class Renderer {
   constructor(canvas, game) {
     this.canvas = canvas;
@@ -69,6 +78,7 @@ export class Renderer {
     cv.width = WORLD_W;
     cv.height = WORLD_H;
     const g = cv.getContext("2d");
+    const material = ARENA_MATERIALS[game.layout.mapId] || ARENA_MATERIALS["nightfall-broken-circuit"];
 
     // base fill
     g.fillStyle = "#070b14";
@@ -82,7 +92,7 @@ export class Renderer {
         const py = ty * TILE;
         if (t === T_FLOOR || t === T_GATE) {
           const hash = (tx * 7 + ty * 13 + ((tx * ty) % 5)) % 4;
-          g.fillStyle = hash === 0 ? "#111b2d" : hash === 1 ? "#0e1728" : hash === 2 ? "#0f192b" : "#0d1524";
+          g.fillStyle = material.floor[hash];
           g.fillRect(px, py, TILE, TILE);
           g.strokeStyle = "rgba(148,163,184,0.045)";
           g.lineWidth = 1;
@@ -99,6 +109,18 @@ export class Renderer {
           g.moveTo(px + 5, py + 26 + hash); g.lineTo(px + 11, py + 24 + hash);
           g.moveTo(px + 19, py + 7,); g.lineTo(px + 25, py + 9);
           g.stroke();
+          // Distinct ground material without adding visual noise to interactable silhouettes.
+          g.save();
+          g.globalAlpha = material.type === "moss" ? 0.22 : 0.17;
+          g.fillStyle = material.detail;
+          for (let n=0;n<5;n++) {
+            const h=materialHash(tx,ty,n),sx=px+2+h%27,sy=py+2+(h>>>8)%27;
+            if (material.type === "moss") { g.beginPath(); g.ellipse(sx,sy,2+(h%3),1+(h%2),h%6,0,Math.PI*2); g.fill(); }
+            else if (material.type === "metal") { g.fillRect(sx,sy,4+(h%4),1); }
+            else if (material.type === "stone") { g.fillRect(sx,sy,1+(h%3),1+(h%2)); }
+            else { g.fillRect(sx,sy,5+(h%5),1); }
+          }
+          g.restore();
           if (hash === 3) {
             g.fillStyle = "rgba(0,0,0,0.22)";
             g.fillRect(px + 8, py + 10, 14, 2);
@@ -172,10 +194,10 @@ export class Renderer {
         const py = ty * TILE;
         if (t === T_WALL) {
           const above = map.tileAt(tx, ty - 1);
-          g.fillStyle = "#1c2840";
+          g.fillStyle = material.wall[2];
           g.fillRect(px, py, TILE, TILE);
           const stone = g.createLinearGradient(px, py, px + TILE, py + TILE);
-          stone.addColorStop(0, "#344866"); stone.addColorStop(0.48, "#253751"); stone.addColorStop(1, "#1b2940");
+          stone.addColorStop(0, material.wall[0]); stone.addColorStop(0.48, material.wall[1]); stone.addColorStop(1, material.wall[2]);
           g.fillStyle = stone;
           g.fillRect(px + 2, py + 2, TILE - 4, TILE - 4);
           g.fillStyle = "rgba(226,232,240,0.09)";
@@ -187,8 +209,22 @@ export class Renderer {
           g.moveTo(px + 8, py + 10); g.lineTo(px + 12, py + 15); g.lineTo(px + 10, py + 20);
           g.moveTo(px + 23, py + 5); g.lineTo(px + 20, py + 10);
           g.stroke();
+          // Surface detail: boards, bolted panels, or staggered masonry.
+          g.save(); g.strokeStyle = "rgba(2,6,14,0.36)"; g.lineWidth=1;
+          if (material.type === "wood") {
+            for (const yy of [8,16,24]) { g.beginPath(); g.moveTo(px+2,py+yy); g.lineTo(px+TILE-2,py+yy); g.stroke(); }
+            g.strokeStyle="rgba(226,209,185,0.12)"; g.beginPath(); g.moveTo(px+4,py+13); g.lineTo(px+23,py+13); g.stroke();
+          } else if (material.type === "metal") {
+            g.strokeRect(px+5,py+5,TILE-10,TILE-10); g.fillStyle=material.cap;
+            for(const xx of [5,TILE-6])for(const yy of [5,TILE-6])g.fillRect(px+xx,py+yy,2,2);
+          } else {
+            for(const yy of [11,21]) {g.beginPath();g.moveTo(px+2,py+yy);g.lineTo(px+TILE-2,py+yy);g.stroke();}
+            for(const [xx,yy] of [[12,3],[20,11],[10,21]]){g.beginPath();g.moveTo(px+xx,py+yy);g.lineTo(px+xx,py+Math.min(TILE-2,yy+9));g.stroke();}
+            if(material.type==="moss" && materialHash(tx,ty)%3===0){g.fillStyle="rgba(119,147,79,0.30)";g.fillRect(px+4,py+TILE-8,15,4);}
+          }
+          g.restore();
           if (above !== T_WALL) {
-            g.fillStyle = "#3b5077";
+            g.fillStyle = material.cap;
             g.fillRect(px, py, TILE, 9);
             g.fillStyle = "rgba(255,255,255,0.09)";
             g.fillRect(px, py, TILE, 2);
@@ -197,10 +233,10 @@ export class Renderer {
           g.lineWidth = 1;
           g.strokeRect(px + 0.5, py + 0.5, TILE - 1, TILE - 1);
         } else if (t === T_WINDOW) {
-          g.fillStyle = "#1c2840";
+          g.fillStyle = material.wall[2];
           g.fillRect(px, py, TILE, TILE);
           const frame = g.createLinearGradient(px, py, px + TILE, py + TILE);
-          frame.addColorStop(0, "#3b506e"); frame.addColorStop(1, "#17243a");
+          frame.addColorStop(0, material.wall[0]); frame.addColorStop(1, material.wall[2]);
           g.fillStyle = frame;
           g.fillRect(px + 2, py + 2, TILE - 4, TILE - 4);
           g.strokeStyle = "rgba(203,213,225,0.18)"; g.lineWidth = 1;
@@ -1359,17 +1395,24 @@ export class Renderer {
       const r = s.radius;
       const moving = Math.hypot(s.vx || 0, s.vy || 0) > 8;
       const gait = moving ? Math.sin(time * 15 + (s.x + s.y) * 0.02) : Math.sin(time * 2) * 0.08;
-      const working = !!(s.repairTargetId || s.healingTargetId || s.reviveTargetId || s.rescueTargetId || s.recovering);
-      const armReach = working ? 1 : 0.45;
-      const fx = Math.cos(s.facing || 0);
-      const fy = Math.sin(s.facing || 0);
+      const target = s.repairTargetId ? game.generators.find(g=>g.id===s.repairTargetId)
+        : s.healingTargetId || s.reviveTargetId || s.rescueTargetId ? game.survivors.find(v=>v.id===(s.healingTargetId || s.reviveTargetId || s.rescueTargetId))
+        : s.openingGateId ? game.gates.find(g=>g.id===s.openingGateId)
+        : s.totemTargetId ? game.totems.find(g=>g.id===s.totemTargetId)
+        : s.sabotageTargetId ? game.hooks.find(g=>g.id===s.sabotageTargetId) : null;
+      const working = !!(target || s.selfHealing || s.recovering);
+      const workPulse = Math.sin(time * (s.repairTargetId ? 17 : 9));
+      const armReach = working ? 0.8 + workPulse*0.24 : 0.45;
+      const visualFacing = target ? Math.atan2(target.y-y,target.x-x) : s.facing || 0;
+      const fx = Math.cos(visualFacing);
+      const fy = Math.sin(visualFacing);
       const sideX = -fy;
       const sideY = fx;
       ctx.lineCap = "round";
       ctx.strokeStyle = "rgba(8,15,28,0.95)";
       ctx.lineWidth = 3.5;
       for (const side of [-1, 1]) {
-        const swing = moving ? gait * 5 * side : 0;
+        const swing = moving && !working ? gait * 5 * side : 0;
         ctx.beginPath();
         ctx.moveTo(x + sideX * 4, y + sideY * 4);
         ctx.lineTo(x - fx * 3 + sideX * (8 + swing), y - fy * 3 + sideY * (8 + swing));
@@ -1378,7 +1421,8 @@ export class Renderer {
         ctx.lineWidth = 2.3;
         ctx.beginPath();
         ctx.moveTo(x + fx * 3 + sideX * side * 5, y + fy * 3 + sideY * side * 5);
-        ctx.lineTo(x + fx * (7 + armReach * 5) + sideX * side * (9 + gait * 2), y + fy * (7 + armReach * 5) + sideY * side * (9 + gait * 2));
+        const workReach = working ? workPulse * side * 2 : 0;
+        ctx.lineTo(x + fx * (7 + armReach * 5 + workReach) + sideX * side * (9 + gait * 2), y + fy * (7 + armReach * 5 + workReach) + sideY * side * (9 + gait * 2));
         ctx.stroke();
         ctx.strokeStyle = "rgba(8,15,28,0.95)";
         ctx.lineWidth = 3.5;
@@ -1454,6 +1498,10 @@ export class Renderer {
         ctx.beginPath();
         ctx.arc(x, y, r + 7, -Math.PI / 2, -Math.PI / 2 + s.wiggle * Math.PI * 2);
         ctx.stroke();
+      }
+      if (working && target && (s.healingTargetId || s.reviveTargetId || s.rescueTargetId)) {
+        ctx.strokeStyle = "rgba(110,231,183,0.65)"; ctx.lineWidth=1.5;
+        ctx.beginPath(); ctx.arc(x+fx*11,y+fy*11,5+Math.max(0,workPulse)*4,0,Math.PI*2); ctx.stroke();
       }
       if (s.repairTargetId) {
         const gen = game.generators.find((g) => g.id === s.repairTargetId);

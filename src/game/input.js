@@ -1,13 +1,14 @@
 // Unified input: keyboard + touch joystick/buttons
+const ACTIVE_PERK_KEYS = { "1": "perk_dead_hard", "2": "perk_clairvoyance", "3": "perk_wiretap" };
 export class Input {
   constructor() {
     this.joy = { x: 0, y: 0 };
     this.keys = new Set();
-    this.held = { primary: false, secondary: false, ability: false, mobility: false, run: false, drop: false };
+    this.held = { primary: false, secondary: false, ability: false, perk_dead_hard: false, perk_clairvoyance: false, perk_wiretap: false, mobility: false, run: false, drop: false };
     this.runToggled = false;
     this.autoHit = false;
     this.aimDirection = null;
-    this.pressed = { primary: false, secondary: false, ability: false, mobility: false, run: false, drop: false };
+    this.pressed = { primary: false, secondary: false, ability: false, perk_dead_hard: false, perk_clairvoyance: false, perk_wiretap: false, mobility: false, run: false, drop: false };
     this.attached = false;
     this._onKeyDown = (e) => this.handleKeyDown(e);
     this._onKeyUp = (e) => this.handleKeyUp(e);
@@ -38,6 +39,7 @@ export class Input {
     this.held.primary = false;
     this.held.secondary = false;
     this.held.ability = false;
+    for (const action of Object.values(ACTIVE_PERK_KEYS)) this.held[action] = false;
     this.held.mobility = false;
     this.held.run = false;
     this.held.drop = false;
@@ -46,6 +48,7 @@ export class Input {
     this.pressed.primary = false;
     this.pressed.secondary = false;
     this.pressed.ability = false;
+    for (const action of Object.values(ACTIVE_PERK_KEYS)) this.pressed[action] = false;
     this.pressed.mobility = false;
     this.pressed.run = false;
     this.pressed.drop = false;
@@ -63,6 +66,7 @@ export class Input {
     if (k === " " || k === "spacebar" || k === "j") this.press("primary");
     else if (k === "e" || k === "k") this.press("secondary");
     else if (k === "q" || k === "f") this.press("ability");
+    else if (ACTIVE_PERK_KEYS[k]) this.press(ACTIVE_PERK_KEYS[k]);
     else if (k === "c") this.press("mobility");
     else if (k === "r") this.press("drop");
     else if (k === "shift") {
@@ -79,6 +83,7 @@ export class Input {
     if (k === "e" || k === "k") this.release("secondary");
     if (k === "r") this.release("drop");
     if (k === "c") this.release("mobility");
+    if (ACTIVE_PERK_KEYS[k]) this.release(ACTIVE_PERK_KEYS[k]);
     if (k === "q" || k === "f") this.release("ability");
   }
 
@@ -121,6 +126,7 @@ export class Input {
     this.pressed.primary = false;
     this.pressed.secondary = false;
     this.pressed.ability = false;
+    for (const action of Object.values(ACTIVE_PERK_KEYS)) this.pressed[action] = false;
     this.pressed.mobility = false;
     this.pressed.run = false;
     this.pressed.drop = false;

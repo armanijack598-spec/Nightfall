@@ -12,6 +12,7 @@ import SettingsPanel from "@/components/game/SettingsPanel";
 import PauseMenu from "@/components/game/PauseMenu";
 import ReplayViewer from "@/components/game/ReplayViewer";
 import { ALL_PERKS, ADDON_CATALOGUE, KILLER_ADDONS } from "@/game/perks";
+import { getAuthoredMapCatalog } from "@/game/authoredMaps";
 
 const DEFAULT_CONFIG = { mode: "survivor", killerType: "stalker", killerAI: "native", perks: [], addons: [], itemId: null };
 const DEFAULT_SETTINGS = { sound: true, debug: false };
@@ -126,8 +127,9 @@ export default function GameApp() {
       audio.setEnabled(settings.sound);
       game = new Game({
         canvas, config: matchConfig, input, audio, settings,
-        onSnapshot: (snap) => setSnapshot(snap),
+        onSnapshot: (snap) => { if (!cancelled) setSnapshot(snap); },
         onEnd: (res) => {
+          if (cancelled) return;
           if (game.recorderInvincibilityActive) {
             game.cheats.godMode = false;
             game.recorderInvincibilityActive = false;
@@ -182,17 +184,19 @@ export default function GameApp() {
 
   // pause while overlays are open
   useEffect(() => {
-    if (gameRef.current) gameRef.current.setPaused(paused || showSettings || showTutorial);
-  }, [paused, showSettings, showTutorial, screen, runId]);
+    if (gameRef.current) gameRef.current.setPaused(paused || showSettings || showTutorial || showLoadout || showCheats);
+  }, [paused, showSettings, showTutorial, showLoadout, showCheats, screen, runId]);
 
   // Escape toggles pause during a match
   useEffect(() => {
     if (screen !== "game") return;
     const onKey = (e) => {
       if (e.key === "Escape") {
-        if (showSettings || showTutorial) {
+        if (showSettings || showTutorial || showLoadout || showCheats) {
           setShowSettings(false);
           setShowTutorial(false);
+          setShowLoadout(false);
+          setShowCheats(false);
         } else {
           setPaused((p) => !p);
         }
@@ -200,9 +204,19 @@ export default function GameApp() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [screen, showSettings, showTutorial]);
+  }, [screen, showSettings, showTutorial, showLoadout, showCheats]);
+
+  useEffect(() => {
+    if (screen !== "game" || matchConfig?.simulationAI) return;
+    const onHidden=()=>{ if(document.hidden) setPaused(true); };
+    document.addEventListener("visibilitychange",onHidden);
+    return ()=>document.removeEventListener("visibilitychange",onHidden);
+  }, [screen, matchConfig]);
 
   const startMatch = useCallback((cfg) => {
+    if (!cfg) return;
+    inputRef.current?.reset();
+    if (inputRef.current) inputRef.current.autoHit = false;
     const audio = audioRef.current;
     if (audio) {
       audio.init();
@@ -283,10 +297,18 @@ export default function GameApp() {
     return () => window.clearTimeout(timer);
   }, [screen, showcaseAuto, showcaseIndex, showcasePace, selectShowcaseCommand]);
 
+  const playNewArena = useCallback(() => {
+    if (!matchConfig || !result) return;
+    const alternatives = getAuthoredMapCatalog().filter(map => map.id !== result.mapId);
+    const next = alternatives[Math.floor(Math.random() * alternatives.length)];
+    startMatch({ ...matchConfig, mapId: next?.id || result.mapId });
+  }, [matchConfig, result, startMatch]);
+
   const quitToMenu = useCallback(() => {
     setScreen("menu");
     setPaused(false);
     setShowLoadout(false);
+    setShowCheats(false);
     setSnapshot(null);
     setResult(null);
     setShowSettings(false);
@@ -430,7 +452,7 @@ export default function GameApp() {
             <TouchControls input={inputRef.current} snapshot={snapshot} />
           )}
           {screen === "game" && showCheats && <div className="absolute inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/70 p-4" onClick={() => setShowCheats(false)}><div className="w-full max-w-md rounded-xl border border-fuchsia-500/40 bg-slate-950/95 p-4 shadow-2xl" onClick={(e) => e.stopPropagation()}><div className="mb-3 flex items-center justify-between"><div><h2 className="text-sm font-black uppercase tracking-widest text-fuchsia-300">NIGHTFALL cheat console</h2><p className="mt-1 text-[10px] text-slate-500">Local match modifiers · no effect on other players</p></div><button onClick={() => setShowCheats(false)} className="rounded border border-slate-700 px-3 py-1 text-xs">Close</button></div><div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{CHEATS.map(([id, name, desc]) => <button key={id} onClick={() => { const next = !cheatFlags[id]; setCheatFlags((prev) => ({ ...prev, [id]: next })); gameRef.current?.setCheat(id, next); }} className={`rounded-lg border p-2 text-left transition ${cheatFlags[id] ? "border-fuchsia-400/70 bg-fuchsia-500/15" : "border-slate-800 bg-slate-900/80"}`}><div className="flex items-center justify-between gap-2"><span className="text-xs font-bold text-slate-100">{name}</span><span className={`rounded px-1.5 py-0.5 text-[9px] font-black ${cheatFlags[id] ? "bg-fuchsia-400 text-slate-950" : "bg-slate-800 text-slate-400"}`}>{cheatFlags[id] ? "ON" : "OFF"}</span></div><p className="mt-1 text-[10px] leading-relaxed text-slate-400">{desc}</p></button>)}</div><button onClick={() => { gameRef.current?.setCheat("instantGens", true); }} className="mt-3 w-full rounded-lg border border-amber-400/50 bg-amber-500/10 px-3 py-2 text-xs font-black uppercase tracking-wider text-amber-200">Complete all generators + power gates</button><button onClick={() => { CHEATS.forEach(([id]) => gameRef.current?.setCheat(id, false)); setCheatFlags({}); }} className="mt-2 w-full rounded-lg border border-slate-700 px-3 py-2 text-xs font-bold text-slate-300">Disable all toggles</button></div></div>}
-          {screen === "game" && showLoadout && <div className="absolute inset-0 z-40 flex items-start justify-center overflow-y-auto bg-slate-950/75 p-4 pt-16" onClick={() => setShowLoadout(false)}><div className="w-full max-w-lg rounded-xl border border-amber-400/40 bg-slate-950/95 p-4 shadow-2xl" onClick={(e) => e.stopPropagation()}><div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-black uppercase tracking-widest text-amber-300">Loadout reference</h2><button onClick={() => setShowLoadout(false)} className="rounded border border-slate-700 px-3 py-1 text-xs">Close</button></div><div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{(matchConfig?.perks || []).map((id) => { const p = ALL_PERKS.find((x) => x.id === id); return p ? <div key={id} className="rounded-lg border border-slate-800 bg-slate-900/80 p-2"><div className="text-xs font-bold text-slate-100">{p.name}</div><p className="mt-1 whitespace-pre-line text-[10px] leading-relaxed text-slate-400">{p.description}</p></div> : null; })}{(matchConfig?.addons || []).map((id) => { const a = ADDON_CATALOGUE.find((x) => x.id === id); return a ? <div key={id} className="rounded-lg border border-cyan-900/70 bg-slate-900/80 p-2"><div className="text-xs font-bold text-cyan-200">{a.name}</div><p className="mt-1 whitespace-pre-line text-[10px] leading-relaxed text-slate-400">{a.description}</p></div> : null; })}{(matchConfig?.killerAddons || []).map((id) => { const a = KILLER_ADDONS.find((x) => x.id === id); return a ? <div key={id} className="rounded-lg border border-cyan-900/70 bg-slate-900/80 p-2"><div className="text-xs font-bold text-cyan-200">{a.name}</div><p className="mt-1 whitespace-pre-line text-[10px] leading-relaxed text-slate-400">{a.description}</p></div> : null; })}</div><p className="mt-3 text-[9px] text-slate-500">The match continues while this reference is open.</p></div></div>}
+          {screen === "game" && showLoadout && <div className="absolute inset-0 z-40 flex items-start justify-center overflow-y-auto bg-slate-950/75 p-4 pt-16" onClick={() => setShowLoadout(false)}><div className="w-full max-w-lg rounded-xl border border-amber-400/40 bg-slate-950/95 p-4 shadow-2xl" onClick={(e) => e.stopPropagation()}><div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-black uppercase tracking-widest text-amber-300">Loadout reference</h2><button onClick={() => setShowLoadout(false)} className="rounded border border-slate-700 px-3 py-1 text-xs">Close</button></div><div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{(matchConfig?.perks || []).map((id) => { const p = ALL_PERKS.find((x) => x.id === id); return p ? <div key={id} className="rounded-lg border border-slate-800 bg-slate-900/80 p-2"><div className="text-xs font-bold text-slate-100">{p.name}</div><p className="mt-1 whitespace-pre-line text-[10px] leading-relaxed text-slate-400">{p.description}</p></div> : null; })}{(matchConfig?.addons || []).map((id) => { const a = ADDON_CATALOGUE.find((x) => x.id === id); return a ? <div key={id} className="rounded-lg border border-cyan-900/70 bg-slate-900/80 p-2"><div className="text-xs font-bold text-cyan-200">{a.name}</div><p className="mt-1 whitespace-pre-line text-[10px] leading-relaxed text-slate-400">{a.description}</p></div> : null; })}{(matchConfig?.killerAddons || []).map((id) => { const a = KILLER_ADDONS.find((x) => x.id === id); return a ? <div key={id} className="rounded-lg border border-cyan-900/70 bg-slate-900/80 p-2"><div className="text-xs font-bold text-cyan-200">{a.name}</div><p className="mt-1 whitespace-pre-line text-[10px] leading-relaxed text-slate-400">{a.description}</p></div> : null; })}</div><p className="mt-3 text-[9px] text-slate-500">The match is paused while this reference is open.</p></div></div>}
           {screen === "game" && paused && !showSettings && !showTutorial && (
             <PauseMenu
               onResume={() => setPaused(false)}
@@ -444,7 +466,7 @@ export default function GameApp() {
       )}
 
       {screen === "ended" && result && (
-        <EndScreen result={result} onPlayAgain={() => startMatch(matchConfig)} onMenu={quitToMenu} />
+        <EndScreen result={result} onPlayAgain={() => startMatch({ ...matchConfig, mapId: result.mapId || matchConfig?.mapId })} onNewArena={playNewArena} onMenu={quitToMenu} />
       )}
 
       {showTutorial && <TutorialOverlay onClose={() => setShowTutorial(false)} />}

@@ -14,6 +14,7 @@ assert.equal(new Set(commands.map((command) => command.id)).size, 13, "Showcase 
 const vite = await createServer({ configFile: "./vite.config.js", optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true }, appType: "custom" });
 try {
   const { Game } = await vite.ssrLoadModule("/src/game/Game.js");
+  const { Input } = await vite.ssrLoadModule("/src/game/input.js");
   const expected = [
     "godMode", "speedBoost", "superSpeed", "oneHitDown", "instantActions",
     "fastGens", "noSkillChecks", "revealAll", "revealSurvivors", "noCooldowns",
@@ -48,7 +49,7 @@ try {
   // Exercise the real Game methods rather than relying only on string assertions.
   const game = new Game({
     canvas: null,
-    config: { mode: "survivor", killerType: "stalker", perks: ["dead_hard", "last_resort"], addons: [], killerAddons: [] },
+    config: { mode: "survivor", killerType: "stalker", perks: ["dead_hard", "last_resort", "clairvoyance", "wiretap"], addons: [], killerAddons: [] },
     input: { autoHit: false },
     audio: new Proxy({}, { get: () => () => {} }),
     settings: { sound: false, debug: false },
@@ -71,6 +72,16 @@ try {
     assert.equal(game.activateDeadHard(survivor, true), true);
     assert.equal(survivor.enduranceAvailable, true);
     assert.equal(game.canDeadHard(survivor, true), false, "Dead Hard must respect exhaustion and cooldown");
+    survivor.clairvoyanceReady = true;
+    assert.equal(game.activatePlayerPerk(survivor, "clairvoyance"), true);
+    assert.equal(survivor.clairvoyanceReady, false);
+    assert.equal(survivor.clairvoyanceUntil, game.time + 8);
+    const generator=game.generators[0];
+    Object.assign(survivor,{x:generator.x,y:generator.y,wiretapRepairCharge:50});
+    assert.equal(game.activatePlayerPerk(survivor, "wiretap"), true);
+    assert.equal(generator.wiretapUntil,game.time+120);
+    assert.equal(survivor.wiretapRepairCharge,0);
+    assert.equal(game.activatePlayerPerk(survivor, "wiretap"), false);
 
     Object.assign(survivor, { status: "hooked", hookStage: 2, hookTimer: 0.5, hookId: hook.id, selfUnhookAttempts: 0, nextSelfUnhookAt: 0, lastResortUsed: true });
     hook.survivorId = survivor.id;
@@ -132,6 +143,25 @@ try {
     assert.equal(k.stats.rushAttacks, 1);
   } finally { rushGame.destroy(); }
   console.log("PASS: Shadow Rush independent recharge and mobility mode");
+  const frameInput = new Input();
+  const frameGame = new Game({ canvas:null,config:{mode:"survivor",killerType:"stalker",perks:[],addons:[],killerAddons:[]},input:frameInput,audio:null,settings:{sound:false,debug:false},onSnapshot:()=>{},onEnd:()=>{} });
+  const raf=globalThis.requestAnimationFrame;
+  try {
+    globalThis.requestAnimationFrame=()=>1;
+    frameGame.running=true; frameGame.last=100; frameGame.acc=0;
+    let presses=0;
+    frameGame.update=()=>{if(frameInput.consumePressed("primary"))presses++;};
+    frameInput.press("primary");
+    frameGame.frame(105);
+    assert.equal(frameInput.pressed.primary,true,"Render-only frame must preserve pending input");
+    frameGame.frame(120);
+    assert.equal(presses,1,"Next simulation step must consume input exactly once");
+    frameInput.handleKeyDown({key:"2",target:{tagName:"BODY"},repeat:false});
+    assert.equal(frameInput.consumePressed("perk_clairvoyance"),true);
+    frameGame.setPaused(true);
+    assert.equal(frameInput.isHeld("perk_clairvoyance"),false,"Pause must reset held inputs");
+  } finally { frameGame.raf=null; frameGame.destroy(); globalThis.requestAnimationFrame=raf; }
+  console.log("PASS: fixed-step input and pause reset");
   console.log("Nightfall command showcase regression tests passed: all 13 commands activate; 12 toggles reset; instant_gens completes and powers all seven generators.");
 } finally {
   await vite.close();

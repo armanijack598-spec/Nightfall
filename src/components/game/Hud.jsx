@@ -179,8 +179,9 @@ export default function Hud({ snapshot, settings, onPause, onLoadout, onToggleDe
             {isSurvivor ? snapshot.killerName : `${alive.length} left`}
           </span>
         </div>
-        </div>
-
+        {snapshot.feedback && <div role="status" className={`max-w-[190px] rounded-lg border bg-slate-950/95 px-2.5 py-1.5 text-center text-[10px] font-bold shadow-lg ${snapshot.feedback.tone === "success" ? "border-emerald-500/60 text-emerald-200" : "border-amber-500/60 text-amber-200"}`}>{snapshot.feedback.text}</div>}
+        {isSurvivor && (snapshot.loadout?.perks || []).filter(p=>p.activeAbility).length > 0 && <div className="hidden max-w-[220px] flex-wrap justify-center gap-1 sm:flex">{snapshot.loadout.perks.filter(p=>p.activeAbility).map(p=><span key={p.id} title={p.abilityReason} className={`rounded border bg-slate-950/85 px-1.5 py-1 text-[9px] ${p.abilityReady ? "border-emerald-500/50 text-emerald-200" : "border-slate-700 text-slate-400"}`}>{({"dead_hard":1,"clairvoyance":2,"wiretap":3})[p.id]} · {p.name}</span>)}</div>}
+      </div>
 
       {/* Top-right: buttons + ability + debug */}
       <div className="hud-right absolute right-2 top-2 flex flex-col items-end gap-1.5 sm:right-3 sm:top-3">

@@ -96,6 +96,7 @@ export class Game {
     this.trapAlert = null;
     this.sharedKiller = null;
     this.messages = [];
+    this.playerFeedback = null;
     this.particles = [];
     this.sporeProjectiles = [];
     this.sporeStream = null;
@@ -300,6 +301,7 @@ export class Game {
       const maxSteps = 5;
       while (this.acc >= FIXED_STEP && steps < maxSteps) {
         this.update(FIXED_STEP);
+        if (this.input?.endFrame) this.input.endFrame();
         this.acc -= FIXED_STEP;
         steps++;
       }
@@ -307,7 +309,7 @@ export class Game {
       const updateCost = performance.now() - updateStart;
       this.debug.updateMs = this.debug.updateMs * 0.85 + updateCost * 0.15;
     }
-    if (this.input && this.input.endFrame) this.input.endFrame();
+    if ((this.paused || this.ended) && this.input?.endFrame) this.input.endFrame();
 
     if (this.renderer) {
       const renderStart = performance.now();
@@ -333,6 +335,7 @@ export class Game {
   }
 
   setPaused(p) {
+    if (p && !this.paused) this.input?.reset?.();
     this.paused = p;
     this.last = performance.now();
     this.acc = 0;
@@ -472,6 +475,10 @@ export class Game {
   pushMessage(_text) {
     // Event feedback is communicated through the HUD, portraits, objectives and world state.
     // Keep the legacy call sites harmless without creating transient clutter.
+  }
+
+  showPlayerFeedback(text, tone = "info") {
+    this.playerFeedback = { text, tone, expiresAt: this.time + 2.5 };
   }
 
   spawnBurst(x, y, color, count) {
@@ -926,6 +933,45 @@ export class Game {
     this.applyStatusEffect(s, "exhausted", 40);
     s.stats.abilityUses = (s.stats.abilityUses || 0) + 1;
     this.pushMessage("Dead Hard — Endurance!");
+    if (s.isPlayer && !this.config.simulationAI) this.showPlayerFeedback("Dead Hard active", "success");
+    return true;
+  }
+
+  playerPerkState(s, id) {
+    const equipped = !!s?.isPlayer && this.mode === "survivor" && (this.config.perks || []).includes(id);
+    if (!equipped) return { equipped, ready: false, reason: "Not equipped" };
+    if (!["healthy", "injured"].includes(s.status) || s.inLockerId || s.vault || s.skillCheck || this.time < (s.pinnedUntil || 0))
+      return { equipped, ready: false, reason: "Cannot activate now" };
+    if (id === "dead_hard") {
+      if (this.canDeadHard(s, this.input?.isHeld?.("run"))) return { equipped, ready: true, reason: "Ready" };
+      if (this.time < (s.deadHardReadyAt || 0) || this.hasStatusEffect(s, "exhausted")) return { equipped, ready: false, reason: "Exhausted" };
+      return { equipped, ready: false, reason: "Run while injured within 10s of unhook" };
+    }
+    if (id === "clairvoyance") return { equipped, ready: !!s.clairvoyanceReady, reason: s.clairvoyanceReady ? "Ready" : "Cleanse a totem first" };
+    if (id === "wiretap") {
+      const charge = Math.min(50, s.wiretapRepairCharge || 0);
+      const target = this.generators.filter(gen=>!gen.repaired && I.dist(s.x,s.y,gen.x,gen.y)<56).sort((a,b)=>I.dist(s.x,s.y,a.x,a.y)-I.dist(s.x,s.y,b.x,b.y))[0];
+      return { equipped, ready: charge >= 50 && !!target, reason: charge < 50 ? `Repair charge ${Math.floor(charge)}/50` : target ? "Ready" : "Move near a generator", target };
+    }
+    return { equipped: false, ready: false, reason: "Unavailable" };
+  }
+
+  activatePlayerPerk(s, id) {
+    const state = this.playerPerkState(s, id);
+    if (!state.equipped) return false;
+    if (!state.ready) { this.showPlayerFeedback(state.reason, "warning"); return false; }
+    if (id === "dead_hard") return this.activateDeadHard(s, this.input.isHeld("run"));
+    if (id === "clairvoyance") {
+      s.clairvoyanceReady = false; s.clairvoyanceUntil = this.time + 8;
+      this.showPlayerFeedback("Clairvoyance active", "success");
+    } else if (id === "wiretap") {
+      const target = state.target;
+      target.wiretapUntil = this.time + 120; target.wiretapOwnerId = s.id;
+      s.wiretapRepairCharge = Math.max(0, s.wiretapRepairCharge - 50);
+      this.showPlayerFeedback("Wiretap installed", "success");
+    } else return false;
+    s.stats.abilityUses = (s.stats.abilityUses || 0) + 1;
+    this.audio?.click?.();
     return true;
   }
 
@@ -1235,22 +1281,13 @@ export class Game {
     const interactHeld = input.isHeld("primary") || input.isHeld("secondary");
     const abilityPressed = input.consumePressed("ability");
     const survivorMods = this.playerMods;
-    if (abilityPressed && this.activateDeadHard(s, input.isHeld("run"))) {
-      // Shared ability rules also apply to simulated survivors.
-    }
-    else if (abilityPressed && survivorMods.clairvoyance && s.clairvoyanceReady) {
-      s.clairvoyanceReady = false;
-      s.clairvoyanceUntil = this.time + 8;
-      this.pushMessage("Clairvoyance — nearby objective Auras revealed.");
-    }
-    else if (abilityPressed && survivorMods.wiretap && (s.wiretapRepairCharge || 0) >= 50) {
-      const target = this.generators.find((gen) => !gen.repaired && I.dist(s.x, s.y, gen.x, gen.y) < 56);
-      if (target) {
-        target.wiretapUntil = this.time + 120;
-        target.wiretapOwnerId = s.id;
-        s.wiretapRepairCharge = Math.max(0, s.wiretapRepairCharge - 50);
-        this.pushMessage("Wiretap installed — nearby Survivors can see the Killer's Aura.");
-      }
+    const perkActions = ["dead_hard", "clairvoyance", "wiretap"];
+    const selected = perkActions.filter(id => input.consumePressed("perk_" + id));
+    if (selected.length) this.activatePlayerPerk(s, selected[0]);
+    else if (abilityPressed) {
+      const equipped = perkActions.filter(id => this.playerPerkState(s, id).equipped);
+      const ready = equipped.find(id => this.playerPerkState(s, id).ready);
+      if (ready || equipped.length) this.activatePlayerPerk(s, ready || equipped[0]);
     }
 
     // skill check takes priority
@@ -2230,6 +2267,7 @@ export class Game {
     }
     this.audio?.gatePowered();
     this.pushMessage("The exit gates are powered!");
+    this.showPlayerFeedback("Exit gates powered", "success");
     this._opts = null;
   }
 
@@ -2684,6 +2722,7 @@ export class Game {
       powerOn: this.powerOn,
       collapseRemaining: this.endgameCollapse?.remaining ?? null,
       objective: this.objectiveText(),
+      feedback: this.playerFeedback?.expiresAt > this.time ? this.playerFeedback : null,
       prompt: this.playerContext ? this.playerContext.label : null,
       promptHold: this.playerContext ? !!this.playerContext.hold : false,
       canSelfUnhook: !!ps && ps.status === "hooked" && ps.hookStage === 2 && ps.hookTimer > 0 && (ps.selfUnhookAttempts || 0) < 3 && this.time >= (ps.nextSelfUnhookAt || 0),
@@ -2723,7 +2762,7 @@ export class Game {
         powered: g.powered,
       })),
       loadout: {
-        perks: (this.config.perks || []).map((id) => { const perk = ALL_PERKS.find((item) => item.id === id); if (!perk) return null; const readyAt = perk.id === "sprint_burst" ? ps.chasePerkReadyAt : perk.id === "lithe" ? ps.postVaultReadyAt : perk.id === "dead_hard" ? ps.deadHardReadyAt : 0; const total = perk.id === "sprint_burst" ? this.playerMods.chaseCooldown : perk.id === "lithe" ? this.playerMods.postVaultCooldown : perk.id === "dead_hard" ? 40 : 0; return { id: perk.id, name: perk.name, icon: perk.sourceIcon || perk.icon, implemented: perk.implemented !== false, stacks: perk.id === "fire_up" || perk.id === "play_food" ? this.gensDone : perk.id === "hex_devour" ? Math.min(5, this.killer.stats.hooks) : perk.id === "save_best" ? (this.killer.perkStacks?.save_best || 0) : perk.id === "iron_skin" ? Math.max(0, 1 - (ps.perkHitCount || 0)) : 0, activeAbility: perk.id === "dead_hard", cooldownRemaining: Math.max(0, (readyAt || 0) - this.time), cooldownTotal: total || 0 }; }).filter(Boolean),
+        perks: (this.config.perks || []).map((id) => { const perk = ALL_PERKS.find((item) => item.id === id); if (!perk) return null; const readyAt = perk.id === "sprint_burst" ? ps?.chasePerkReadyAt : perk.id === "lithe" ? ps?.postVaultReadyAt : perk.id === "dead_hard" ? ps?.deadHardReadyAt : 0; const total = perk.id === "sprint_burst" ? this.playerMods.chaseCooldown : perk.id === "lithe" ? this.playerMods.postVaultCooldown : perk.id === "dead_hard" ? 40 : 0; return { id: perk.id, name: perk.name, icon: perk.sourceIcon || perk.icon, implemented: perk.implemented !== false, stacks: perk.id === "fire_up" || perk.id === "play_food" ? this.gensDone : perk.id === "hex_devour" ? Math.min(5, this.killer.stats.hooks) : perk.id === "save_best" ? (this.killer.perkStacks?.save_best || 0) : perk.id === "iron_skin" ? Math.max(0, 1 - (ps?.perkHitCount || 0)) : 0, activeAbility: this.mode === "survivor" && ["dead_hard", "clairvoyance", "wiretap"].includes(perk.id), abilityReady: this.playerPerkState(ps, perk.id).ready, abilityReason: this.playerPerkState(ps, perk.id).reason, cooldownRemaining: Math.max(0, (readyAt || 0) - this.time), cooldownTotal: total || 0 }; }).filter(Boolean),
         addons: (this.config.addons || []).map((id) => { const addon = ADDON_CATALOGUE.find((item) => item.id === id); return addon ? { id: addon.id, name: addon.name, rarity: addon.rarity, implemented: addon.implemented } : null; }).filter(Boolean),
       },
       player:

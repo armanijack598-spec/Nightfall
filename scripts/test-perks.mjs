@@ -51,12 +51,15 @@ assert.match(interactions, /game\.config\?\.simulationAI && s\.isPlayer \? 0\.94
 assert.match(ai, /Use nearby pallets and windows against the killer, including pallet saves while a teammate is carried\.[\s\S]{0,180}if \(kk\)/, "AI must consider pallets even while the Killer carries a Survivor");
 assert.doesNotMatch(ai, /if \(kk && !killer\.carryingId\)/, "Pallet-save logic must not be disabled during a carry");
 assert.match(ai, /crawlTarget[\s\S]{0,1000}navigate\(game, s, crawlTarget\.x, crawlTarget\.y/, "Downed AI must be able to crawl toward a safer pallet/window loop");
-assert.ok(ai.includes("game.activateDeadHard(s, movingToEvade)") && game.includes("this.activateDeadHard(s, input.isHeld(\"run\"))"), "Human and AI abilities must share Dead Hard activation");
+assert.ok(ai.includes("game.activateDeadHard(s, movingToEvade)") && game.includes("this.activateDeadHard(s, this.input.isHeld(\"run\"))"), "Human and AI abilities must share Dead Hard activation");
 assert.ok(game.includes("I.rescueSurvivor(this, null, s)") && game.includes("if (s.hookTimer === 0) this.sacrificeSurvivor"), "Self-unhook must share release effects and resolve expiry immediately");
 assert.ok(game.includes("if (secondaryPressed) this.attemptSelfUnhook(s)") && game.includes("if (primaryPressed)"), "Struggle and self-unhook must have separate inputs");
 assert.ok(game.includes("gen.progress >= gen.kickRepairUnlockProgress") && game.includes("g.progress + 5"), "Repairing five points must unlock generator kicks");
 assert.ok(ai.includes("game.updateCarryEscape(s, dt, true)") && game.includes("this.updateCarryEscape(s, dt, interactHeld)"), "Human and AI carry escape must use the same rules");
 assert.ok(!/game\.gensDone\s*>=\s*5/.test(ai + killerAI) && game.includes("powerExitGates()"), "Gate AI must use actual power state");
+assert.ok(game.includes("this.activatePlayerPerk(s, selected[0])") && game.includes("abilityReady: this.playerPerkState"), "Active survivor abilities need separate input and readiness");
+assert.ok(game.includes("this.update(FIXED_STEP);\n        if (this.input?.endFrame) this.input.endFrame();"), "Preserve input until the fixed simulation step runs");
+assert.ok(render.includes("ARENA_MATERIALS") && render.includes("workPulse"), "Authored arenas should have distinct cached materials and activity animation");
 checks.push("Dead Hard timing", "AI pallet saves during carry", "Downed AI loop positioning");
 assert.match(ai, /game\.getSurvivorMovementSpeed\(s, true, SURVIVOR_BASE\.runSpeed\)/, "Recorded survivor chase movement must respect Haste and movement modifiers");
 

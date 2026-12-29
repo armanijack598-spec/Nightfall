@@ -38,7 +38,7 @@ function Stat({ label, value, icon: Icon }) {
   );
 }
 
-export default function EndScreen({ result, onPlayAgain, onMenu }) {
+export default function EndScreen({ result, onPlayAgain, onNewArena, onMenu }) {
   if (!result) return null;
   const isSurvivor = result.mode === "survivor";
   const won = isSurvivor ? result.playerOutcome === "escaped" : result.winner === "killer";
@@ -208,18 +208,19 @@ export default function EndScreen({ result, onPlayAgain, onMenu }) {
           </div>
         </div>
 
-        <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+        <div className="sticky bottom-0 z-10 mt-4 flex flex-col gap-2 rounded-xl border border-slate-700 bg-slate-900/95 p-2 shadow-2xl backdrop-blur sm:flex-row">
           <button
             onClick={onPlayAgain}
             className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-red-600 to-amber-500 px-4 py-3 text-sm font-black uppercase tracking-[0.15em] text-slate-950 transition hover:brightness-110 active:scale-[0.99]"
           >
-            <RotateCcw className="h-4 w-4" /> Play Again
+            <RotateCcw className="h-4 w-4" /> Rematch
           </button>
+          {onNewArena && <button onClick={onNewArena} className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-cyan-400/50 bg-cyan-950/50 px-4 py-3 text-sm font-bold text-cyan-100 hover:bg-cyan-900/60">New Arena</button>}
           <button
             onClick={onMenu}
             className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-950/60 px-4 py-3 text-sm font-bold uppercase tracking-[0.15em] text-slate-200 transition hover:border-amber-400/60"
           >
-            <Home className="h-4 w-4" /> Main Menu
+            <Home className="h-4 w-4" /> Loadout / Menu
           </button>
         </div>
       </div>

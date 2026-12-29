@@ -1,7 +1,7 @@
 import React, { useRef, useState } from "react";
 import { Hand, Swords, Zap, Footprints, Lock, Crosshair } from "lucide-react";
 
-function ActionButton({ input, action, label, icon: Icon, size = "md", cooldown = 0, disabled = false, accent = "amber", toggle = false, defaultActive = false, aimable = false }) {
+function ActionButton({ input, action, label, detail, icon: Icon, size = "md", cooldown = 0, disabled = false, accent = "amber", toggle = false, defaultActive = false, aimable = false }) {
   const [active, setActive] = useState(defaultActive);
   const aimOrigin = useRef({ x: 0, y: 0 });
   const handleDown = (e) => {
@@ -49,7 +49,8 @@ function ActionButton({ input, action, label, icon: Icon, size = "md", cooldown 
       className={`pointer-events-auto relative flex ${dim} touch-none select-none flex-col items-center justify-center gap-0.5 rounded-full border-2 backdrop-blur-sm transition-transform ${color} ${
         active ? "scale-95" : "scale-100"
       } ${disabled ? "opacity-40" : ""}`}
-      aria-label={label}
+      aria-label={detail ? `${label}: ${detail}` : label}
+      title={detail || label}
     >
       <Icon className="h-5 w-5 sm:h-6 sm:w-6" />
       <span className="text-[8px] font-bold uppercase tracking-wider sm:text-[9px]">{label}</span>
@@ -68,7 +69,7 @@ export default function TouchControls({ input, snapshot }) {
   const playerSurvivor = snapshot.survivors.find((s) => s.isPlayer);
   const playerStatus = isSurvivor ? playerSurvivor?.status : null;
   const locked = isSurvivor && (playerStatus === "hooked" || playerStatus === "carried");
-  const activePerks = (snapshot.loadout?.perks || []).filter((perk) => perk.activeAbility && perk.cooldownRemaining <= 0 && perk.implemented);
+  const activePerks = (snapshot.loadout?.perks || []).filter((perk) => perk.activeAbility && perk.implemented);
   const canUsePerks = !locked && playerStatus !== "downed" && playerStatus !== "carried";
   const baseRef = useRef(null);
   const pointerId = useRef(null);
@@ -147,7 +148,7 @@ export default function TouchControls({ input, snapshot }) {
 
       {/* Right buttons */}
       <div className="absolute bottom-3 right-3 flex items-end gap-2 sm:bottom-4 sm:right-4 sm:gap-3">
-        {isSurvivor && activePerks.length > 0 && canUsePerks && <div className="absolute bottom-[92px] right-0 flex flex-col items-end gap-2">{activePerks.map((perk) => <ActionButton key={perk.id} input={input} action="ability" label={perk.name} icon={Zap} accent="blue" />)}</div>}
+        {isSurvivor && activePerks.length > 0 && canUsePerks && <div className="absolute bottom-[92px] right-0 flex items-end gap-1.5">{activePerks.map((perk) => <div key={perk.id} className="flex w-[67px] flex-col items-center gap-1"><ActionButton input={input} action={`perk_${perk.id}`} label={perk.name} detail={perk.abilityReason} icon={Zap} accent="blue" cooldown={perk.cooldownRemaining} disabled={!perk.abilityReady} /><span className="pointer-events-none max-w-[67px] text-center text-[8px] leading-tight text-slate-300">{perk.abilityReady ? "Ready" : perk.abilityReason}</span></div>)}</div>}
         {isSurvivor ? (
           <>
             <div className="flex flex-col items-center gap-2">
