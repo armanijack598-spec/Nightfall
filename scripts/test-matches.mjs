@@ -15,7 +15,7 @@ const permanentMaps = getAuthoredMapCatalog();
 assert.ok(permanentMaps.length > 0, `The authored map catalog must contain at least one map; found ${permanentMaps.length}`);
 assert.ok(permanentMaps.every((map) => map.authored && map.theme && map.description), "Each arena must have a fixed authored identity and theme");
 const STEP = 1 / 30;
-const MATCHES = Math.max(5, permanentMaps.length);
+const MATCHES = Math.max(5, permanentMaps.length, Number(process.env.BALANCE_MATCHES) || 0);
 // Guarantee every authored map is exercised at least once in the CI simulation.
 const MAX_SECONDS = 300;
 const killerTypes = ["stalker", "trapper", "infector"];
@@ -27,6 +27,9 @@ const input = new Input();
 for (let i = 0; i < MATCHES; i++) {
   const mode = i % 2 === 0 ? "survivor" : "killer";
   const killerType = killerTypes[i % killerTypes.length];
+  const seed = ((Number(process.env.BALANCE_SEED) || 12345) + i) >>> 0;
+  let rng = seed;
+  Math.random = () => { rng = (Math.imul(1664525, rng) + 1013904223) >>> 0; return rng / 4294967296; };
   const started = performance.now();
   const game = new Game({
     canvas: null,
@@ -94,6 +97,8 @@ for (let i = 0; i < MATCHES; i++) {
   }
 
 
+  let chaseSeconds = 0, stunSeconds = 0, chaseEpisodes = 0, stunEpisodes = 0;
+  let wasChasing = false, wasStunned = false;
   let steps = 0;
   let nextCapture = 0;
   const frames = [];
@@ -102,6 +107,11 @@ for (let i = 0; i < MATCHES; i++) {
   const maxSteps = Math.ceil(MAX_SECONDS / STEP);
   while (!game.ended && steps < maxSteps) {
     game.update(STEP);
+    const chasing = game.killer.ai?.state === "chase";
+    const stunned = game.killer.status === "stunned";
+    if (chasing) { chaseSeconds += STEP; if (!wasChasing) chaseEpisodes++; }
+    if (stunned) { stunSeconds += STEP; if (!wasStunned) stunEpisodes++; }
+    wasChasing = chasing; wasStunned = stunned;
     steps++;
     if (game.time >= nextCapture || game.ended) {
       frames.push({
@@ -137,6 +147,10 @@ for (let i = 0; i < MATCHES; i++) {
   assert.ok(result.survivors.every((survivor) => survivor.stats && ["repaired", "rescued", "healed", "vaults", "stuns", "abilityUses"].every((key) => typeof survivor.stats[key] === "number")), "Match result must preserve each survivor's real gameplay statistics");
   const row = {
     match: i + 1,
+    seed, mapId: game.layout.mapId,
+    chaseSeconds, stunSeconds, chaseEpisodes, stunEpisodes,
+    meanChaseSeconds: chaseEpisodes ? chaseSeconds / chaseEpisodes : null,
+    meanStunSeconds: stunEpisodes ? stunSeconds / stunEpisodes : null,
     mode,
     killer: killerType,
     ended: game.ended,
@@ -211,6 +225,7 @@ const { mkdir, writeFile } = await import("node:fs/promises");
 const reportDir = "reports";
 await mkdir(reportDir, { recursive: true });
 const csvColumns = [
+  ["seed", "Seed"], ["mapId", "Map"], ["chaseSeconds", "Chase seconds"], ["stunSeconds", "Stun seconds"], ["chaseEpisodes", "Chase episodes"], ["stunEpisodes", "Stun episodes"], ["meanChaseSeconds", "Mean chase seconds"], ["meanStunSeconds", "Mean stun seconds"],
   ["match", "Match"], ["mode", "Mode"], ["killer", "Killer"],
   ["outcome", "Outcome"], ["winner", "Winner"], ["ended", "Ended normally"],
   ["generatorsCompleted", "Generators completed"], ["kills", "Kills"],
