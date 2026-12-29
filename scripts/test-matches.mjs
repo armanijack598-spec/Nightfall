@@ -34,7 +34,7 @@ for (let i = 0; i < MATCHES; i++) {
   const started = performance.now();
   const game = new Game({
     canvas: null,
-    config: { mode, killerType, mapId: permanentMaps[i % permanentMaps.length].id, perks: [], addons: [], killerAddons: [], simulationAI: true },
+    config: { mode, killerType, mapId: permanentMaps[i % permanentMaps.length].id, perks: [], addons: [], killerAddons: [], simulationAI: true, fullMatchEvaluation: balanceEvaluation },
     input,
     audio,
     settings: { sound: false, debug: false },
@@ -142,6 +142,7 @@ for (let i = 0; i < MATCHES; i++) {
   assert.equal(Boolean(result), Boolean(game.ended), "Ended matches must have a result; unfinished matches must not");
   if (!result) console.warn(JSON.stringify({ diagnostic: "simulation-timeout", seed, mapId: game.layout.mapId, mode, killer: killerType, time: game.time, gensDone: game.gensDone, survivors: game.survivors.map(s => ({ id: s.id, status: s.status, x: s.x, y: s.y })), killerState: game.killer.ai?.state }));
   if (result) {
+    if (balanceEvaluation) assert.equal(game.survivors.filter(s => s.status === 'escaped' || s.status === 'sacrificed').length, 4, 'Full evaluation must resolve every survivor');
   assert.equal(result.mapId, game.layout.mapId, "Match result must retain the selected authored map ID");
   assert.equal(result.mapName, game.layout.mapName, "Match result must retain the authored map name");
   assert.equal(result.mapTheme, game.layout.theme || game.layout.mapTheme || null, "Match result must retain the authored map theme");
