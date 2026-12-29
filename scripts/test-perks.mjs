@@ -81,7 +81,7 @@ assert.doesNotMatch(perks, /ownerEffectIsBeneficial|beneficialTo|harmfulTo|sideF
 assert.doesNotMatch(menu, /Positive Effect|Negative Effect|effectTone|beneficial|harmful/, "Effect descriptions must be displayed evenly without polarity groups");
 assert.match(menu, /<div className="space-y-2">[\s\S]{0,300}lines\.map/, "All effect lines must use one evenly spaced display group");
 assert.match(game, /d > effectiveReach \|\| !hasLOS\(this\.map, k\.x, k\.y, s\.x, s\.y\)/, "Basic attacks must not hit through walls");
-assert.match(game, /I\.dist\(k\.x, k\.y, s\.x, s\.y\)[\s\S]{0,150}hasLOS\(this\.map, k\.x, k\.y, s\.x, s\.y\)/, "Special attacks must also respect walls");
+assert.match(game, /I\.dist\(k\.x, k\.y, s\.x, s\.y\)[\s\S]{0,150}pathClear\(this\.map, k\.x, k\.y, s\.x, s\.y,/, "Special attacks must also respect walls");
 assert.match(game, /removalStations \|\| \[\]\)\.slice\(0, 4\)/, "Infector must use no more than four fixed removal stations");
 assert.match(killerAI, /function hasDirectRoute[\s\S]{0,700}pathClear\(game\.map, k\.x, k\.y, tx, ty, opts\)/, "Killer AI must cache direct-route clearance and line of sight");
 assert.match(killerAI, /visible && hasDirectRoute\(game, k, target\.x, target\.y, dt\)/, "Chase steering must reuse the cached direct-route check");

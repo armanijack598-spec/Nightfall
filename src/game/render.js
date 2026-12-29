@@ -1060,6 +1060,11 @@ export class Renderer {
         ctx.beginPath();ctx.ellipse(0,0,10.8,9,0,side<0?Math.PI:0,side<0?Math.PI*2:Math.PI);ctx.stroke();
         ctx.restore();
       }
+      if(armed && !t.triggered) {
+        const triggerRadius = game.killerDef.ability.triggerRadius * (t.radius ? t.radius / 18 : 1);
+        ctx.strokeStyle="rgba(234,191,117,.5)"; ctx.lineWidth=1; ctx.setLineDash([3,3]);
+        ctx.beginPath(); ctx.arc(x,y,triggerRadius,0,Math.PI*2); ctx.stroke(); ctx.setLineDash([]);
+      }
       if(t.triggered){ctx.strokeStyle="rgba(251,191,36,.65)";ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,16+snap*2,0,Math.PI*2);ctx.stroke();}
       else if(!armed){ctx.strokeStyle="#eabf75";ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,15,-Math.PI/2,-Math.PI/2+prep*Math.PI*2);ctx.stroke();}
       ctx.restore();

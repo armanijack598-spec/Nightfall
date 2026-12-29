@@ -501,6 +501,8 @@ function act(game, k, dt, seen) {
       const lead = Math.min(0.42, d / Math.max(1, k.speed) * 0.45);
       const aimX = target.x + (target.vx || 0) * lead;
       const aimY = target.y + (target.vy || 0) * lead;
+      // Keep pursuing during the burst using the same movement slowdown as the player.
+      moveToward(game, k, target.x, target.y, k.speed, dt, true);
       k.facing = Math.atan2(aimY - k.y, aimX - k.x);
       game.shootSpores(k);
       return;
@@ -509,7 +511,7 @@ function act(game, k, dt, seen) {
         d > 105 && d < 250 && time > (ai.trapChaseAt || 0)) {
       // Place at a prepared choke point near the Survivor's likely route, not randomly.
       const spot = (ai.trapSpots || []).filter((sp) => !sp.placed &&
-        dist(k.x, k.y, sp.x, sp.y) < 76 && dist(target.x, target.y, sp.x, sp.y) < 138 &&
+        dist(k.x, k.y, sp.x, sp.y) < 30 && dist(target.x, target.y, sp.x, sp.y) < 138 &&
         pathClear(game.map, k.x, k.y, sp.x, sp.y, game.getPathOpts()))
         .sort((a, b) => dist(k.x, k.y, a.x, a.y) - dist(k.x, k.y, b.x, b.y))[0];
       if (spot) {

@@ -398,12 +398,12 @@ function describeKillerAddon(addon) {
   const speed = (v, subject) => lines.push(`${subject} is ${v >= 1 ? "increased" : "reduced"} by ${amount(v)}.`);
   const duration = (v, subject) => lines.push(`${subject} is ${v <= 1 ? "reduced" : "increased"} by ${amount(v)}.`);
   const range = (v, subject) => lines.push(`${subject} is ${v >= 1 ? "increased" : "reduced"} by ${amount(v)}.`);
-  if (e.abilityRangeMult !== undefined) range(e.abilityRangeMult, "Lunge range");
+  if (e.abilityRangeMult !== undefined) range(e.abilityRangeMult, "Rush hit reach");
   if (e.abilitySpeedMult !== undefined) speed(e.abilitySpeedMult, addon.killer === "infector" ? "Spore projectile speed" : "rush speed");
   if (e.abilityDurationMult !== undefined) duration(e.abilityDurationMult, addon.killer === "infector" ? "Spore cloud duration" : "rush duration");
   if (e.abilityCooldownMult !== undefined) duration(e.abilityCooldownMult, "Power cooldown");
-  if (e.attackCooldown !== undefined) duration(e.attackCooldown, "Basic Attack recovery time");
-  if (e.attackWindupMult !== undefined) duration(e.attackWindupMult, "Basic Attack wind-up time");
+  if (e.attackCooldown !== undefined) duration(e.attackCooldown, addon.killer === "stalker" ? "Basic Attack and attacking rush recovery time" : "Basic Attack recovery time");
+  if (e.attackWindupMult !== undefined) duration(e.attackWindupMult, addon.killer === "stalker" ? "Basic Attack and rush wind-up time" : "Basic Attack wind-up time");
   if (e.moveSpeedMult !== undefined) speed(e.moveSpeedMult, "Movement speed");
   if (e.chaseSpeed !== undefined) speed(e.chaseSpeed, "Movement speed while chasing");
   if (e.auraRangeBonus !== undefined) lines.push(`Aura-reading range is increased by ${e.auraRangeBonus} units.`);
@@ -411,11 +411,12 @@ function describeKillerAddon(addon) {
   if (e.clueRangeMult !== undefined) range(e.clueRangeMult, "Sound clue detection range");
   if (e.palletBreakSpeed !== undefined) speed(e.palletBreakSpeed, "Pallet-breaking speed");
   if (e.carrySpeedMult !== undefined) speed(e.carrySpeedMult, "Carry movement speed");
-  if (e.trapPinBonus !== undefined) lines.push(`Trap pin duration is ${e.trapPinBonus >= 0 ? "increased" : "reduced"} by ${Math.abs(e.trapPinBonus).toFixed(2)} seconds.`);
+  if (e.trapPinBonus !== undefined) lines.push(`Trap pin duration is ${e.trapPinBonus >= 0 ? "increased" : "reduced"} by ${Math.abs(e.trapPinBonus).toFixed(2)} seconds. Combined pin duration is capped at 4 seconds.`);
   if (e.trapArmSpeed !== undefined) speed(e.trapArmSpeed, "Trap arming speed");
-  if (e.trapRadiusMult !== undefined) range(e.trapRadiusMult, "Trap trigger radius");
+  if (e.trapRadiusMult !== undefined) { range(e.trapRadiusMult, "Trap trigger radius"); lines.push("Combined trigger radius is capped at +60%."); }
   if (e.trapPlaceTimeMult !== undefined) duration(e.trapPlaceTimeMult, "Trap placement time");
   if (e.implantTimerMult !== undefined) lines.push(`Implant timer duration is ${e.implantTimerMult >= 1 ? "increased" : "reduced"} by ${amount(e.implantTimerMult)}.`);
+  if (e.implantDrainMult !== undefined) speed(e.implantDrainMult, "Implant countdown rate");
   if (e.implantMoveMult !== undefined) speed(e.implantMoveMult, "Movement speed while implanted");
   if (e.implantActionMult !== undefined) speed(e.implantActionMult, "Action speed while implanted");
   if (e.implantRemovalTimeMult !== undefined) duration(e.implantRemovalTimeMult, "Implant station search time");
@@ -906,6 +907,7 @@ export function computeModifiers(perkIds, addonIds = []) {
     if (!addon) continue;
     const e = addon.effects || {};
     for (const key of ["abilityRangeMult", "abilityCooldownMult", "abilityDurationMult", "abilitySpeedMult", "attackCooldown", "attackWindupMult", "moveSpeedMult", "chaseSpeed", "carrySpeedMult", "palletBreakSpeed", "clueRangeMult", "auraRangeMult", "trapArmSpeed", "trapRadiusMult", "trapPlaceTimeMult", "implantTimerMult", "implantMoveMult", "implantActionMult", "implantRemovalTimeMult", "implantDrainMult", "sporeInfectionMult", "sporeDecayMult", "sporeDecayDelayMult", "sporeProjectileSpeedMult", "sporeProjectileLifeMult", "sporeRangeMult", "sporeWidthMult", "sporeChargeDrainMult", "sporeRechargeMult", "sporeCorruptDurationMult"]) mods[key] = (mods[key] ?? 1) * (e[key] ?? 1);
+    mods.clueRange *= e.clueRangeMult ?? 1;
     mods.trapPinBonus += e.trapPinBonus ?? 0;
     mods.auraRangeBonus += e.auraRangeBonus ?? 0;
     mods.implantAuraRangeBonus += e.implantAuraRangeBonus ?? 0;

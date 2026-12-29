@@ -12,7 +12,7 @@ import {
   PLAYER_SURVIVOR_COLOR,
   PLAYER_KILLER_COLOR,
 } from "./config";
-import { buildMap, resolveCollision, tileCenter, hasLOS, randomFloorNear } from "./navigation";
+import { buildMap, resolveCollision, tileCenter, hasLOS, pathClear, randomFloorNear } from "./navigation";
 import {
   createSurvivor,
   createKiller,
@@ -682,7 +682,7 @@ export class Game {
     if (this.killerType !== "infector") { this.sporeStream = null; return; }
     const k = this.killer;
     const ab = this.killerDef.ability;
-    if (this.mode === "killer" && this.input.aimDirection) k.facing = Math.atan2(this.input.aimDirection.y, this.input.aimDirection.x);
+    if (k.isPlayer && !this.config.simulationAI && this.input.aimDirection) k.facing = Math.atan2(this.input.aimDirection.y, this.input.aimDirection.x);
     const playerFiring = k.isPlayer && !this.config.simulationAI && this.input.isHeld("ability");
     const aiFiring = (!k.isPlayer || this.config.simulationAI) && this.time < (k.sporeAiFiringUntil || 0);
     const requested = (playerFiring || aiFiring) && k.status === "idle" && !k.carryingId && !k.action && !k.vault && k.attack.phase === "ready" && !k.sporeRecharging && k.abilityCooldown <= 0;
@@ -698,16 +698,6 @@ export class Game {
       }
       return;
     }
-    if (k.sporeRecharging) {
-      this.sporeStream = null;
-      k.sporeWindup = 0;
-      k.sporeCharge = Math.min(100, (k.sporeCharge || 0) + 12.5 * dt);
-      if (k.sporeCharge >= 100) {
-        k.sporeRecharging = false;
-        k.abilityCooldown = 0;
-      }
-      return;
-    }
     if ((k.sporeCharge || 0) <= 0) {
       k.sporeRecharging = true;
       this.sporeStream = null;
@@ -716,8 +706,9 @@ export class Game {
     }
 
     // A short visible charge-up precedes infection; movement is reduced during both wind-up and spray.
+    const windupRemaining = Math.max(0, 0.45 - (k.sporeWindup || 0));
     k.sporeWindup = Math.min(0.45, (k.sporeWindup || 0) + dt);
-    if (k.sporeWindup < 0.45) {
+    if (k.sporeWindup < 0.45 || dt <= windupRemaining) {
       this.sporeStream = null;
       return;
     }
@@ -725,15 +716,17 @@ export class Game {
     if (!k.sporeEmitting) { k.sporeEmitting = true; k.stats.powerUses = (k.stats.powerUses || 0) + 1; }
     const drain = (ab.chargeDrainPerSecond || 20) * (k.mods?.sporeChargeDrainMult || 1);
     const chargeBefore = k.sporeCharge || 0;
-    const activeDt = Math.min(dt, chargeBefore / drain);
+    const activeDt = Math.min(dt - windupRemaining, chargeBefore / drain);
     k.sporeCharge = Math.max(0, chargeBefore - drain * activeDt);
     const angle = k.facing || 0;
     const dx = Math.cos(angle), dy = Math.sin(angle);
     const sx = k.x + dx * 18, sy = k.y + dy * 18;
     let length = (ab.streamRange || 330) * (k.mods?.sporeRangeMult || 1);
-    for (let d = 8; d <= length; d += 8) {
-      if (this.map.isBlockedTile(Math.floor((sx + dx * d) / TILE), Math.floor((sy + dy * d) / TILE))) {
-        length = Math.max(0, d - 8);
+    const streamOpts = { ...this.getPathOpts(), radius: 1 };
+    // Include dynamic obstacles, and stop even if the emitter itself is against a wall.
+    for (let d = 0; d <= length; d += 4) {
+      if (this.map.isSolidAt(sx + dx * d, sy + dy * d, streamOpts)) {
+        length = Math.max(0, d - 4);
         break;
       }
     }
@@ -747,7 +740,8 @@ export class Game {
       const corruptPurge = this.time < (k.corruptPurgeUntil || 0);
       if ((survivor.hasImplant && !corruptPurge) || !["healthy", "injured"].includes(survivor.status) || survivor.inLockerId) continue;
       if ((survivor.x-k.x)*dx+(survivor.y-k.y)*dy < 0 ||
-          !hasLOS(this.map,k.x,k.y,survivor.x,survivor.y)) continue;
+          !pathClear(this.map,k.x,k.y,survivor.x,survivor.y,streamOpts)) continue;
+      if (length <= 0 || (survivor.x - sx) * dx + (survivor.y - sy) * dy > length + survivor.radius) continue;
       const t = Math.max(0, Math.min(1, ((survivor.x - sx) * (ex - sx) + (survivor.y - sy) * (ey - sy)) / segLenSq));
       const px = sx + (ex - sx) * t, py = sy + (ey - sy) * t;
       if (I.dist(px, py, survivor.x, survivor.y) > width + survivor.radius) continue;
@@ -821,6 +815,7 @@ export class Game {
   startKillerAction(k, type, data) {
     if (k.action || k.status === "stunned" || k.status === "vaulting" || k.attack.phase !== "ready") return;
     if (k.abilityState || !this.canKillerAction(k,type,data)) return false;
+    if (type === "place_trap" && k.abilityCooldown > 0) return false;
     const mods = k.mods || this.emptyMods;
     let duration = 0.5;
     const fireUpMultiplier = mods.fireUp ? 1 + 0.08 * Math.min(5, k.fireUpStacks || 0) : 1;
@@ -847,7 +842,7 @@ export class Game {
     k.action = { type, timer: 0, duration, ...data };
     k.vx = 0;
     k.vy = 0;
-    if (type === "place_trap") k.abilityCooldown = this.killerDef.ability.cooldown;
+    if (type === "place_trap") k.abilityCooldown = this.killerDef.ability.cooldown * (mods.abilityCooldownMult || 1);
     return true;
   }
 
@@ -858,14 +853,14 @@ export class Game {
     const trap = createTrap(k.x, k.y, k.id);
     trap.armTimer = ab.armTime / (k.mods?.trapArmSpeed || 1);
     trap.armDuration = trap.armTimer;
-    trap.radius = (trap.radius || 18) * (k.mods?.trapRadiusMult || 1);
+    trap.radius = (trap.radius || 18) * Math.min(1.6, k.mods?.trapRadiusMult || 1);
     if ((!k.isPlayer || this.config.simulationAI) && k.ai && k.ai.trapSpots) {
       let best = null;
-      let bd = 80;
+      let bd = 30;
       for (const sp of k.ai.trapSpots) {
         if (sp.placed || this.isSolidFor(k,sp.x,sp.y) || this.traps.some(t => I.dist(sp.x,sp.y,t.x,t.y) < 32)) continue;
         const d = I.dist(k.x, k.y, sp.x, sp.y);
-        if (d < bd) {
+        if (d < bd && pathClear(this.map,k.x,k.y,sp.x,sp.y,this.getPathOpts())) {
           bd = d;
           best = sp;
         }
@@ -873,8 +868,6 @@ export class Game {
       if (best) {
         best.placed = true;
         trap.spotIndex = k.ai.trapSpots.indexOf(best);
-        trap.x = best.x;
-        trap.y = best.y;
       }
     }
     this.traps.push(trap);
@@ -1207,7 +1200,10 @@ export class Game {
     const killerPerkSpeed = (1 + (killerMods.speedPerGen || 0) * this.gensDone + Math.min(0.4, (killerMods.speedPerHook || 0) * this.killer.stats.hooks)) * playWithFoodSpeed * noedSpeed * devourHaste;
     const trackingHealing = killerMods.trackHealing && this.survivors.some((s) => s.selfHealing || s.healingTargetId);
     const failureHaste = this.time < (this.killer.perkHasteUntil || 0) ? (killerMods.skillFailSpeedBoost || 1) : 1;
-    const chaseMultiplier = (this.killer.ai?.state === "chase" ? (killerMods.chaseSpeed || 1) : 1) * originalFactor(this,this.killer,"killerMove");
+    const activelyChasing = this.killer.isPlayer && !this.config.simulationAI
+      ? !this.killer.carryingId && this.survivors.some(s => ["healthy","injured"].includes(s.status) && !s.inLockerId && I.dist(this.killer.x,this.killer.y,s.x,s.y) < 180 && hasLOS(this.map,this.killer.x,this.killer.y,s.x,s.y))
+      : this.killer.ai?.state === "chase";
+    const chaseMultiplier = (activelyChasing ? (killerMods.chaseSpeed || 1) : 1) * originalFactor(this,this.killer,"killerMove");
     const recovery = this.killer.attack.phase === "recover" ? this.killer.attack : null;
     let recoverySpeed = 1;
     if (recovery) {
@@ -2474,6 +2470,7 @@ export class Game {
         if (st.windup <= 0) st.phase = "dash";
         return;
       }
+      dt = Math.min(dt, Math.max(0, st.timer));
       const angle = Math.atan2(st.dirY, st.dirX);
       let desired = angle;
       if (k.isPlayer && !this.config.simulationAI) {
@@ -2498,7 +2495,7 @@ export class Game {
         if ((s.x - k.x) * st.dirX + (s.y - k.y) * st.dirY < -s.radius) continue;
         if (s.status !== "healthy" && s.status !== "injured") continue;
         if (s.inLockerId) continue;
-        if (I.dist(k.x, k.y, s.x, s.y) < (ab.hitRange + 8) * (mods.abilityRangeMult || 1) + s.radius && hasLOS(this.map, k.x, k.y, s.x, s.y)) {
+        if (I.dist(k.x, k.y, s.x, s.y) < (ab.hitRange + 8) * (mods.abilityRangeMult || 1) + s.radius && pathClear(this.map, k.x, k.y, s.x, s.y, {...this.getPathOpts(),radius:1})) {
           st.hitSet.add(s.id);
           if (I.applyHit(this, k, s, true)) {
             st.didHit = true;
@@ -2658,13 +2655,14 @@ export class Game {
           if (this.isSurvivorInvincible(s)) continue;
           if (s.status !== "healthy" && s.status !== "injured") continue;
           if (s.inLockerId || s.vault || this.time < (s.pinnedUntil || 0)) continue;
-          if (I.dist(s.x, s.y, t.x, t.y) < ab.triggerRadius * (t.radius ? t.radius / 18 : 1)) {
+          if (I.dist(s.x, s.y, t.x, t.y) < ab.triggerRadius * (t.radius ? t.radius / 18 : 1) &&
+              pathClear(this.map,t.x,t.y,s.x,s.y,{...this.getPathOpts(),radius:1})) {
             t.triggered = true;
             t.triggeredAt = this.time;
             t.triggeredBy = s.id;
-            t.pinTimer = Math.max(0.5, ab.pinTime + (this.killer.mods?.trapPinBonus || 0));
+            t.pinTimer = Math.min(4, Math.max(0.5, ab.pinTime + (this.killer.mods?.trapPinBonus || 0)));
             if (s.status === "healthy") s.status = "injured";
-            s.pinnedUntil = this.time + Math.max(0.5, ab.pinTime + (this.killer.mods?.trapPinBonus || 0));
+            s.pinnedUntil = this.time + Math.min(4, Math.max(0.5, ab.pinTime + (this.killer.mods?.trapPinBonus || 0)));
             this.applyStatusEffect(s, "hindered", 5);
             this.applyStatusEffect(s, "exposed", 6);
             I.clearSurvivorWork(s);
