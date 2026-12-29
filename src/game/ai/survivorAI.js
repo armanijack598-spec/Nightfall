@@ -732,8 +732,13 @@ function executeFlee(game, s, dt, opts) {
             return;
           }
         } else {
-          navigate(game, s, pal.x, pal.y, evadeSpeed(), dt, opts);
-          return;
+          const side = palletSide(pal, s.x, s.y) || 1;
+          const x = pal.x + (pal.dir === "v" ? -side * 32 : 0);
+          const y = pal.y + (pal.dir === "h" ? -side * 32 : 0);
+          if (!game.map.isSolidAt(x, y, opts) && pathClear(game.map, s.x, s.y, x, y, opts)) {
+            navigate(game, s, x, y, evadeSpeed(), dt, opts);
+            return;
+          }
         }
       }
     }
