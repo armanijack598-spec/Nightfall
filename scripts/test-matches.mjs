@@ -26,8 +26,8 @@ const audio = new Proxy({}, { get: (_target, key) => key === "ctx" || key === "a
 const input = new Input();
 
 for (let i = 0; i < MATCHES; i++) {
-  const mode = i % 2 === 0 ? "survivor" : "killer";
-  const killerType = killerTypes[i % killerTypes.length];
+  const mode = (balanceEvaluation ? Math.floor(i / (permanentMaps.length * killerTypes.length)) : i) % 2 === 0 ? "survivor" : "killer";
+  const killerType = killerTypes[(balanceEvaluation ? Math.floor(i / permanentMaps.length) : i) % killerTypes.length];
   const seed = ((Number(process.env.BALANCE_SEED) || 12345) + i) >>> 0;
   let rng = seed;
   Math.random = () => { rng = (Math.imul(1664525, rng) + 1013904223) >>> 0; return rng / 4294967296; };
@@ -103,13 +103,23 @@ for (let i = 0; i < MATCHES; i++) {
   let steps = 0;
   const pendingVaults = new Map();
   let measuredVaults = 0, vaultSeparationTotal = 0, beneficialVaults = 0;
+  const approachedPallets = new Set(), droppedPallets = new Set();
+  let palletThreatSeconds = 0, palletDropDistanceTotal = 0;
   let nextCapture = 0;
   const frames = [];
   const events = [];
   let seenMessages = 0;
   const maxSteps = Math.ceil(MAX_SECONDS / STEP);
   while (!game.ended && steps < maxSteps) {
+    const standingBefore = game.pallets.filter(p => p.state === "up");
     game.update(STEP);
+    for (const p of standingBefore) {
+      const kd = Math.hypot(p.x - game.killer.x, p.y - game.killer.y);
+      const near = game.survivors.some(s => ["healthy","injured"].includes(s.status) && Math.hypot(p.x-s.x,p.y-s.y) < 46);
+      if (near && kd < 175) approachedPallets.add(p.id);
+      if (near && kd < 75) palletThreatSeconds += STEP;
+      if (p.state !== "up") { droppedPallets.add(p.id); palletDropDistanceTotal += kd; }
+    }
     for (const s of game.survivors) {
       const separation = Math.hypot(s.x - game.killer.x, s.y - game.killer.y);
       if (s.vault && !pendingVaults.has(s.id)) pendingVaults.set(s.id, { separation, due: null });
@@ -171,6 +181,8 @@ for (let i = 0; i < MATCHES; i++) {
     seed, mapId: game.layout.mapId,
     chaseSeconds, stunSeconds, chaseEpisodes, stunEpisodes,
     measuredVaults, beneficialVaults, vaultSeparationTotal,
+    palletApproaches: approachedPallets.size, palletDrops: droppedPallets.size, palletThreatSeconds,
+    meanPalletDropDistance: droppedPallets.size ? palletDropDistanceTotal / droppedPallets.size : null,
     meanVaultSeparationGain: measuredVaults ? vaultSeparationTotal / measuredVaults : null,
     meanChaseSeconds: chaseEpisodes ? chaseSeconds / chaseEpisodes : null,
     meanStunSeconds: stunEpisodes ? stunSeconds / stunEpisodes : null,
