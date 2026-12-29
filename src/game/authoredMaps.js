@@ -197,7 +197,9 @@ export function createArenaLayout(mapId=null){
  const targetPallets=base.id==="nightfall-mothers-dwelling"?16:6;
  const targetWindows=base.id==="nightfall-mothers-dwelling"?10:4;
  const pallets=chooseSpread(palletCandidates,targetPallets,4.5);
- const windows=chooseSpread(windowCandidates,targetWindows,7);
+ // Windows replace wall tiles, so never open a wall supporting a selected pallet.
+ const safeWindows=windowCandidates.filter(w=>pallets.every(p=>Math.abs(w.x-p.x)+Math.abs(w.y-p.y)>1));
+ const windows=chooseSpread(safeWindows,targetWindows,7);
  if(pallets.length<targetPallets||windows.length<targetWindows)throw new Error(`Authored map ${base.name} has insufficient distributed chase resources: ${pallets.length}/${targetPallets} pallets, ${windows.length}/${targetWindows} windows.`);
  layout.pallets=pallets.map(p=>({...p}));layout.windows=windows.map(p=>({...p}));
  const occupied=layout.survivorSpawns.concat(Object.values(layout.killerSpawns),layout.pallets,layout.windows);
@@ -207,6 +209,7 @@ export function createArenaLayout(mapId=null){
  const lockers=pickDistinct(floor,4,occupied.concat(generators,hooks),rng);if(lockers.length!==4)throw new Error("Unable to place four lockers.");layout.lockers=lockers.map(p=>({...p}));
  const stations=pickDistinct(floor,4,occupied.concat(generators,hooks,lockers),rng);if(stations.length!==4)throw new Error("Unable to place four removal stations.");layout.removalStations=stations.map(p=>({...p}));
  const finalMap=buildMap(layout),finalReach=getSpawnReachableTiles(finalMap,layout);
+ if(pallets.some(p=>!validPallet(finalMap,p)))throw new Error(`Invalid final pallet geometry on ${base.name}, seed=${seed}.`);
  layout.spawnConnectivity=layout.survivorSpawns.concat(Object.values(layout.killerSpawns)).every(p=>finalReach.has(id(p.x,p.y)));
  if(!layout.spawnConnectivity)throw new Error(`A spawn is disconnected on ${base.name}.`);
  layout.placementSockets={pallets:pallets.map(p=>({...p,kind:"pallet"})),windows:windows.map(p=>({...p,kind:"window"})),generators:floor.map(p=>({...p,kind:"generator"})),hooks:floor.map(p=>({...p,kind:"hook"}))};
