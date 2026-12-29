@@ -3,8 +3,8 @@ on:
   workflow_dispatch:
     inputs:
       baseline:
-        description: Baseline commit or branch
-        default: '62bc0b16199367a2a77fd34cfd6bb88a1311fe59'
+        description: Baseline commit or branch (must include pallet geometry fix)
+        default: 'a8631d31ba5a0fdd0a55b464cec7bd6f8cb531f0'
         required: true
       seed:
         description: Starting random seed
@@ -33,6 +33,13 @@ jobs:
         if: matrix.version == 'baseline'
         with:
           ref: ${{ inputs.baseline }}
+      - name: Verify baseline includes map fix
+        if: matrix.version == 'baseline'
+        run: |
+          if ! grep -q "const safeWindows=" src/game/authoredMaps.js; then
+            echo "::error::Baseline predates the pallet geometry fix. Select a8631d3 or a later compatible revision."
+            exit 1
+          fi
       - name: Restore common harness
         run: cp "$RUNNER_TEMP/test-matches.mjs" scripts/test-matches.mjs
       - uses: actions/setup-node@v4
@@ -45,10 +52,10 @@ jobs:
         if: matrix.version == 'candidate'
         run: npm test
       - name: Production build
-        if: ${{ !cancelled() }}
+        if: ${{ success() }}
         run: npm run build
       - name: Simulate matches
-        if: ${{ !cancelled() }}
+        if: ${{ success() }}
         run: node scripts/test-matches.mjs
       - uses: actions/upload-artifact@v4
         if: always()
@@ -58,7 +65,7 @@ jobs:
           if-no-files-found: warn
   compare:
     needs: evaluate
-    if: ${{ !cancelled() }}
+    if: ${{ success() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
