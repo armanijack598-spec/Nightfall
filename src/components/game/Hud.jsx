@@ -1,4 +1,5 @@
 import React from "react";
+import PerkIcon from "@/components/game/PerkIcon";
 import { Pause, Bug, Zap, Timer, Crosshair, BookOpen } from "lucide-react";
 
 const STATUS_LABEL = {
@@ -150,16 +151,15 @@ export default function Hud({ snapshot, settings, onPause, onLoadout, onToggleDe
       </div>
 
       {isSurvivor && snapshot.playerItem && <div className="absolute bottom-[78px] left-1/2 -translate-x-1/2 rounded-lg border border-cyan-400/40 bg-slate-950/85 px-2 py-1 text-[9px] font-bold text-cyan-200 sm:bottom-[88px]">{snapshot.playerItem.name} · {Math.ceil(snapshot.playerItem.charges)}/{snapshot.playerItem.maxCharges}</div>}
-      {/* Equipped loadout: compact DBD-style diamond icons */}
+      {/* Equipped loadout: illustrated perk tiles */}
       <div className="pointer-events-none absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2 sm:bottom-4">
-        <div className="relative h-[58px] w-[58px]">
-          {(snapshot.loadout?.perks || []).slice(0, 4).map((perk, index) => {
-            const positions = ["left-1/2 top-0 -translate-x-1/2", "left-0 top-1/2 -translate-y-1/2", "right-0 top-1/2 -translate-y-1/2", "bottom-0 left-1/2 -translate-x-1/2"];
-            return <div key={perk.id} title={`${perk.name}${perk.cooldownTotal > 0 ? ` · ${perk.cooldownRemaining > 0 ? `${Math.ceil(perk.cooldownRemaining)}s` : "READY"}` : ""}`} className={`absolute ${positions[index]} flex h-6 w-6 rotate-45 items-center justify-center border-2 bg-slate-950/95 shadow-lg ${perk.implemented ? "border-amber-400/80" : "border-slate-600/60 opacity-60"}`}>
-              <span className="-rotate-45 text-[9px]">{perk.icon && perk.icon.length <= 4 ? perk.icon : "✦"}</span>
-              {perk.cooldownTotal > 0 && perk.cooldownRemaining > 0 && <span aria-hidden="true" className="pointer-events-none absolute inset-[-2px] -rotate-45 rounded-sm" style={{ background: `conic-gradient(rgba(2,6,23,.88) 0deg ${Math.min(360, Math.max(0, perk.cooldownRemaining / perk.cooldownTotal * 360))}deg, transparent ${Math.min(360, Math.max(0, perk.cooldownRemaining / perk.cooldownTotal * 360))}deg 360deg)` }} />}
-              {perk.cooldownTotal > 0 && <span className="absolute -bottom-2 -right-2 -rotate-45 rounded bg-slate-950 px-0.5 text-[6px] font-bold text-amber-300">{perk.cooldownRemaining > 0 ? `${Math.ceil(perk.cooldownRemaining)}s` : "RDY"}</span>}
-              {perk.stacks > 0 && <span className="absolute -right-2 -top-2 -rotate-45 rounded-full border border-amber-300/60 bg-amber-500 px-1 text-[7px] font-black leading-3 text-slate-950">{perk.stacks}</span>}
+        <div className="flex items-center gap-1">
+          {(snapshot.loadout?.perks || []).slice(0, 4).map((perk) => {
+            return <div key={perk.id} title={`${perk.name}${perk.cooldownTotal > 0 ? ` · ${perk.cooldownRemaining > 0 ? `${Math.ceil(perk.cooldownRemaining)}s` : "READY"}` : ""}`} className={`relative flex h-9 w-9 items-center justify-center rounded-md border bg-slate-950/95 shadow-lg sm:h-11 sm:w-11 ${perk.implemented ? "border-amber-400/80" : "border-slate-600/60 opacity-60"}`}>
+              <PerkIcon id={perk.id} name={perk.name} className="h-full w-full" />
+              {perk.cooldownTotal > 0 && perk.cooldownRemaining > 0 && <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-md" style={{ background: `conic-gradient(rgba(2,6,23,.88) 0deg ${Math.min(360, Math.max(0, perk.cooldownRemaining / perk.cooldownTotal * 360))}deg, transparent ${Math.min(360, Math.max(0, perk.cooldownRemaining / perk.cooldownTotal * 360))}deg 360deg)` }} />}
+              {perk.cooldownTotal > 0 && <span className="absolute -bottom-1 -right-1 rounded bg-slate-950 px-0.5 text-[6px] font-bold text-amber-300">{perk.cooldownRemaining > 0 ? `${Math.ceil(perk.cooldownRemaining)}s` : "RDY"}</span>}
+              {perk.stacks > 0 && <span className="absolute -right-1 -top-1 rounded-full border border-amber-300/60 bg-amber-500 px-1 text-[7px] font-black leading-3 text-slate-950">{perk.stacks}</span>}
             </div>;
           })}
         </div>

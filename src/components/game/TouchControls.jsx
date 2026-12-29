@@ -1,7 +1,8 @@
 import React, { useRef, useState } from "react";
+import PerkIcon from "@/components/game/PerkIcon";
 import { Hand, Swords, Zap, Footprints, Lock, Crosshair } from "lucide-react";
 
-function ActionButton({ input, action, label, detail, icon: Icon, size = "md", cooldown = 0, disabled = false, accent = "amber", toggle = false, defaultActive = false, aimable = false }) {
+function ActionButton({ input, action, label, detail, icon: Icon, perkId, size = "md", cooldown = 0, disabled = false, accent = "amber", toggle = false, defaultActive = false, aimable = false }) {
   const [active, setActive] = useState(defaultActive);
   const aimOrigin = useRef({ x: 0, y: 0 });
   const handleDown = (e) => {
@@ -52,7 +53,7 @@ function ActionButton({ input, action, label, detail, icon: Icon, size = "md", c
       aria-label={detail ? `${label}: ${detail}` : label}
       title={detail || label}
     >
-      <Icon className="h-5 w-5 sm:h-6 sm:w-6" />
+      {perkId ? <PerkIcon id={perkId} className="h-8 w-8" /> : <Icon className="h-5 w-5 sm:h-6 sm:w-6" />}
       <span className="text-[8px] font-bold uppercase tracking-wider sm:text-[9px]">{label}</span>
       {cooldown > 0 && (
         <span className="absolute inset-0 flex items-center justify-center rounded-full bg-slate-950/70 font-mono text-xs font-bold text-slate-200">
@@ -148,7 +149,7 @@ export default function TouchControls({ input, snapshot }) {
 
       {/* Right buttons */}
       <div className="absolute bottom-3 right-3 flex items-end gap-2 sm:bottom-4 sm:right-4 sm:gap-3">
-        {isSurvivor && activePerks.length > 0 && canUsePerks && <div className="absolute bottom-[92px] right-0 flex items-end gap-1.5">{activePerks.map((perk) => <div key={perk.id} className="flex w-[67px] flex-col items-center gap-1"><ActionButton input={input} action={`perk_${perk.id}`} label={perk.name} detail={perk.abilityReason} icon={Zap} accent="blue" cooldown={perk.cooldownRemaining} disabled={!perk.abilityReady} /><span className="pointer-events-none max-w-[67px] text-center text-[8px] leading-tight text-slate-300">{perk.abilityReady ? "Ready" : perk.abilityReason}</span></div>)}</div>}
+        {isSurvivor && activePerks.length > 0 && canUsePerks && <div className="absolute bottom-[92px] right-0 flex items-end gap-1.5">{activePerks.map((perk) => <div key={perk.id} className="flex w-[67px] flex-col items-center gap-1"><ActionButton input={input} action={`perk_${perk.id}`} label={perk.name} detail={perk.abilityReason} perkId={perk.id} accent="blue" cooldown={perk.cooldownRemaining} disabled={!perk.abilityReady} /><span className="pointer-events-none max-w-[67px] text-center text-[8px] leading-tight text-slate-300">{perk.abilityReady ? "Ready" : perk.abilityReason}</span></div>)}</div>}
         {isSurvivor ? (
           <>
             <div className="flex flex-col items-center gap-2">

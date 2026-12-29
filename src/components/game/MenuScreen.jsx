@@ -1,20 +1,13 @@
 import React, { useRef, useState } from "react";
+import PerkIcon from "@/components/game/PerkIcon";
 import {
   Skull,
   User,
-  HeartPulse,
-  Wrench,
-  Wind,
-  Activity,
-  Hammer,
-  Shield,
-  Ear,
   Play,
   BookOpen,
   Settings,
   Crosshair,
   Zap,
-  Eye,
   Clock,
   Download,
 } from "lucide-react";
@@ -24,7 +17,6 @@ import PPO_MODEL from "@/game/ai/nightfall-stalker-ppo.json";
 import { downloadGameFiles } from "@/game/downloadSource";
 import { SURVIVOR_PERKS, KILLER_PERKS, ADDON_CATALOGUE, KILLER_ADDONS, SURVIVOR_ITEMS } from "@/game/perks";
 
-const PERK_ICONS = { Wrench, HeartPulse, Wind, Activity, Hammer, Shield, Ear, Skull, Zap, Eye };
 
 const KILLER_STATS = {
   stalker: { speed: 5, attack: 4, ability: 5 },
@@ -316,7 +308,6 @@ export default function MenuScreen({ config, setConfig, onStart, onTutorial, onS
             <div className="grid grid-cols-3 gap-x-2 gap-y-3 sm:grid-cols-4">
               {visiblePerks.map((perk) => {
                 const active = config.perks.includes(perk.id);
-                const Icon = PERK_ICONS[perk.icon];
                 return (
                   <button
                     key={perk.id}
@@ -330,8 +321,8 @@ export default function MenuScreen({ config, setConfig, onStart, onTutorial, onS
                     title={`${perk.name}: ${perk.description}`}
                     className={`group flex min-w-0 flex-col items-center gap-1 rounded-lg px-1 py-1.5 text-center transition ${active ? "bg-slate-800/80" : "hover:bg-slate-800/50"}`}
                   >
-                    <span className={`flex h-12 w-12 rotate-45 items-center justify-center border-2 shadow-lg transition sm:h-14 sm:w-14 ${active ? (isSurvivor ? "border-amber-300 bg-amber-500/25 shadow-amber-500/20" : "border-red-400 bg-red-500/25 shadow-red-500/20") : "border-slate-600 bg-slate-900 group-hover:border-slate-400"} ${perk.implemented === false ? "opacity-50" : ""}`}>
-                      <span className="-rotate-45">{Icon ? <Icon className={`h-5 w-5 ${active ? "text-amber-200" : "text-slate-300"}`} /> : <span className={`text-2xl leading-none ${active ? "text-amber-200" : "text-slate-300"}`}>{perk.icon}</span>}</span>
+                    <span className={`flex h-14 w-14 items-center justify-center rounded-lg border-2 shadow-lg transition sm:h-16 sm:w-16 ${active ? (isSurvivor ? "border-amber-300 bg-amber-500/25 shadow-amber-500/20" : "border-red-400 bg-red-500/25 shadow-red-500/20") : "border-slate-600 bg-slate-900 group-hover:border-slate-400"} ${perk.implemented === false ? "opacity-50" : ""}`}>
+                      <PerkIcon id={perk.id} className="h-full w-full" />
                     </span>
                     <span className={`max-w-full text-[9px] font-bold leading-tight ${active ? "text-slate-100" : "text-slate-400"}`}>{perk.name}</span>
                     {perk.implemented === false && <span className="text-[7px] uppercase tracking-wide text-amber-400/80">Catalogue</span>}
@@ -378,7 +369,8 @@ export default function MenuScreen({ config, setConfig, onStart, onTutorial, onS
           <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-4" onClick={() => setDetail(null)}>
             <section role="dialog" aria-modal="true" aria-labelledby="loadout-detail-title" className="max-h-[82vh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-600 bg-slate-950 p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
               <div className="mb-3 flex items-start justify-between gap-3">
-                <div className="min-w-0">
+                {detail.kind === "perk" && <PerkIcon id={detail.id} className="h-20 w-20" />}
+                <div className="min-w-0 flex-1">
                   <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-amber-400">{detail.kind === "perk" ? "Perk Details" : `Add-on · ${detail.rarity || ""}`}</p>
                   <h2 id="loadout-detail-title" className="mt-1 text-xl font-black text-slate-50">{detail.name}</h2>
                 </div>

@@ -403,3 +403,19 @@ assert.match(menu, /id="survivor-item"[\s\S]{0,400}SURVIVOR_ITEMS\.map/, "Surviv
 assert.match(perks, /mods\.streetwise = mods\.streetwise \|\| !!e\.streetwise/, "Streetwise must be included in modifier aggregation");
 assert.match(perks, /mods\.overwhelming = mods\.overwhelming \|\| !!e\.overwhelming/, "Overwhelming Presence must be included in modifier aggregation");
 assert.match(perks, /streetwise: false,[\s\S]{0,50}overwhelming: false/, "Item perk modifier flags must have defaults");
+
+// Load the actual catalogue with its JSON dependency inlined for Node 20/24.
+const { PERK_ART, getPerkArt } = await import("../src/game/perkArt.js");
+const catalogueModule = perks.replace('import sourceCatalogue from "./sourceCatalogue.json";', 'const sourceCatalogue = ' + JSON.stringify(sourceCatalogue) + ';');
+const { ALL_PERKS: actualPerks } = await import("data:text/javascript," + encodeURIComponent(catalogueModule));
+assert.equal(Object.keys(PERK_ART).length, actualPerks.length, "Every perk must have its own illustration");
+assert.equal(new Set(Object.values(PERK_ART)).size, actualPerks.length, "Perk illustrations must not be duplicates");
+for (const perk of actualPerks) {
+  assert.ok(getPerkArt(perk.id)?.startsWith("data:image/svg+xml,"), "Missing artwork for " + perk.id);
+  assert.match(PERK_ART[perk.id], /^<svg[^>]+>[\s\S]+<\/svg>$/, "Invalid artwork for " + perk.id);
+}
+for (const file of ["MenuScreen", "Hud", "EndScreen", "GameApp", "TouchControls"]) {
+  const component = await read("../src/components/game/" + file + ".jsx");
+  assert.match(component, /<PerkIcon\s+id=/, file + " must use the shared perk artwork");
+}
+console.log("Verified " + actualPerks.length + " unique perk illustrations across all five game screens.");
