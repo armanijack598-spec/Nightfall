@@ -24,6 +24,23 @@ const results = [];
 const replays = [];
 const audio = new Proxy({}, { get: (_target, key) => key === "ctx" || key === "ambientNodes" ? null : () => {} });
 const input = new Input();
+// Common metric for both old and new map revisions, ignoring dynamic pallet drops.
+function hookWalkCoverage(game) {
+  const {width:w,height:h}=game.map, n=w*h, distances=new Int16Array(n).fill(-1),queue=[];
+  const blocked=new Set(game.layout.lockers.map(p=>p.y*w+p.x));
+  for(const p of game.layout.hooks){const i=p.y*w+p.x;distances[i]=0;queue.push(i);}
+  for(let j=0;j<queue.length;j++){
+    const i=queue[j],x=i%w,y=Math.floor(i/w);
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const xx=x+dx,yy=y+dy,k=yy*w+xx;
+      if(xx<=0||yy<=0||xx>=w-1||yy>=h-1||distances[k]>=0||blocked.has(k)||game.map.tileAt(xx,yy)!==0)continue;
+      distances[k]=distances[i]+1;queue.push(k);
+    }
+  }
+  const values=queue.map(i=>distances[i]).sort((a,b)=>a-b);
+  return {hookMeanWalkTiles:values.reduce((a,b)=>a+b,0)/Math.max(1,values.length),hookP95WalkTiles:values[Math.floor(values.length*.95)],hookMaxWalkTiles:values.at(-1)};
+}
+
 
 for (let i = 0; i < MATCHES; i++) {
   const mode = (balanceEvaluation ? Math.floor(i / (permanentMaps.length * killerTypes.length)) : i) % 2 === 0 ? "survivor" : "killer";
@@ -52,7 +69,13 @@ for (let i = 0; i < MATCHES; i++) {
   assert.ok(game.layout.placementSockets?.pallets?.length >= 6 && game.layout.placementSockets?.windows?.length >= 4, "Handcrafted maps must expose valid chase-resource placement sockets");
   assert.ok(game.layout.placementSockets?.generators?.length >= 7 && game.layout.placementSockets?.hooks?.length >= 9, "Handcrafted maps must expose objective and hook placement sockets");
   assert.equal(game.layout.generators.length, 7, "Every base map must receive seven randomized generators");
-  assert.equal(game.layout.hooks.length, 9, "Every base map must receive nine randomized hooks");
+  // The shared comparison harness must still be able to run the nine-hook baseline.
+  const coveredHooks = Number.isFinite(game.layout.mapMetrics?.hookP95WalkTiles);
+  assert.equal(game.layout.hooks.length, coveredHooks ? 14 : 9, "Authored hook count must match the layout revision");
+  if (coveredHooks) {
+    assert.ok(game.layout.mapMetrics.hookP95WalkTiles <= 24, "95% of reachable floor must have a hook within 24 walking tiles");
+    assert.ok(game.layout.mapMetrics.hookMaxWalkTiles <= 36, "No reachable floor should have a hook more than 36 walking tiles away");
+  }
   assert.equal(game.layout.lockers.length, 4, "Every base map must receive four randomized lockers");
   assert.equal(game.layout.removalStations.length, 4, "Every base map must receive four removal stations");
   assert.equal(game.layout.gates.length, 2, "Every base map must receive two exit gates");
@@ -98,6 +121,7 @@ for (let i = 0; i < MATCHES; i++) {
   }
 
 
+  const hookCoverage = hookWalkCoverage(game);
   let chaseSeconds = 0, stunSeconds = 0, chaseEpisodes = 0, stunEpisodes = 0;
   let wasChasing = false, wasStunned = false;
   let steps = 0;
@@ -196,6 +220,8 @@ for (let i = 0; i < MATCHES; i++) {
     generatorsCompleted: game.gensDone,
     kills: game.survivors.filter((s) => s.status === "sacrificed").length,
     escapes: game.survivors.filter((s) => s.status === "escaped").length,
+    ...hookCoverage,
+    hookCount: game.hooks.length,
     killerPowerUses: game.killer.stats.powerUses || 0,
     rushAttacks: game.killer.stats.rushAttacks || 0,
     rushMobilityUses: game.killer.stats.rushMobilityUses || 0,

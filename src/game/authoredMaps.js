@@ -9,8 +9,14 @@ const rect=(w,x,y,ww,h=1)=>w.push({x1:x,y1:y,x2:x+ww-1,y2:y+h-1});
 function loop(w,l,x,y,type,n){
  const wallStart=w.length;
  let width=9,height=9;
- if(type==="long_wall"){rect(w,x,y,11);rect(w,x+2,y+4,1,4);width=11;}
- else if(type==="L"){rect(w,x,y,1,9);rect(w,x,y+8,9);}
+ if(type==="long_wall"){rect(w,x,y,8);rect(w,x+2,y+4,1,3);width=8;height=7;}
+ else if(type==="L"){
+  // A compact 4x4 footprint in the final scaled arena (the former 7–8 tile arms made the circuit too long).
+  width=4;height=4;
+  while(Math.round((x+width-1)*MAP_W/112)-Math.round(x*MAP_W/112)+1<4)width++;
+  while(Math.round((y+height-1)*MAP_H/84)-Math.round(y*MAP_H/84)+1<4)height++;
+  rect(w,x,y,1,height);rect(w,x,y+height-1,width);
+ }
  else if(type==="U"){rect(w,x,y,1,9);rect(w,x+8,y,1,9);rect(w,x,y+8,9);}
  else if(type==="T"){rect(w,x+3,y,1,7);rect(w,x,y+3,7);width=7;height=7;}
  else if(type==="offset_u"){rect(w,x,y,1,7);rect(w,x+6,y+2,1,5);rect(w,x,y+6,5);width=7;height=7;}
@@ -169,6 +175,43 @@ export function getSpawnReachableTiles(map,layout,radius=0){
  return seen;
 }
 function spread(candidates,count,occupied,gap,rng){const pool=shuffle(candidates,rng),out=[],counts=Array(9).fill(0),covered=new Set(),target=Math.min(count,5);for(const p of pool){const s=sector(p);if(covered.has(s)||!far(p,occupied.concat(out),gap))continue;out.push(p);counts[s]++;covered.add(s);if(out.length===target)break;}for(const p of pool){const s=sector(p);if(out.includes(p)||counts[s]>=Math.ceil(count/3)||!far(p,occupied.concat(out),gap))continue;out.push(p);counts[s]++;if(out.length===count)break;}if(out.length<count){for(const p of pool){if(out.includes(p)||!far(p,occupied.concat(out),1.1))continue;out.push(p);if(out.length===count)break;}}return out;}
+// Hook coverage uses floor routes, not Euclidean proximity. Four-neighbor
+// walking distance is conservative (diagonal movement can only shorten it).
+export function measureHookCoverage(map,hooks,blocked=new Set()){
+ const distances=new Int16Array(MAP_W*MAP_H).fill(-1),queue=[];
+ const isFloor=(x,y)=>x>0&&y>0&&x<MAP_W-1&&y<MAP_H-1&&map.tileAt(x,y)===0&&!blocked.has(id(x,y));
+ for(const h of hooks){if(!isFloor(h.x,h.y))continue;const k=h.y*MAP_W+h.x;if(distances[k]>=0)continue;distances[k]=0;queue.push(k);}
+ for(let i=0;i<queue.length;i++){
+  const k=queue[i],x=k%MAP_W,y=Math.floor(k/MAP_W);
+  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+   const nx=x+dx,ny=y+dy,t=ny*MAP_W+nx;
+   if(!isFloor(nx,ny)||distances[t]>=0)continue;
+   distances[t]=distances[k]+1;queue.push(t);
+  }
+ }
+ const sorted=queue.map(k=>distances[k]).sort((a,b)=>a-b);
+ return {distances,mean:sorted.length?sorted.reduce((a,b)=>a+b,0)/sorted.length:Infinity,p95:sorted[Math.floor(sorted.length*.95)]??Infinity,max:sorted.at(-1)??Infinity,reachable:queue.length};
+}
+export const AUTHORED_HOOK_COUNT=14;
+function placeCoveredHooks(map,floor,occupied,rng){
+ const candidates=shuffle(floor,rng).filter(p=>far(p,occupied,3));
+ const hooks=[];
+ // Start with a balanced 4x3 lattice. Snap each target to safe floor while
+ // preserving seeded variation among similarly good sockets.
+ for(let row=0;row<3;row++)for(let col=0;col<4;col++){
+  const target={x:(col+.5)*MAP_W/4+(rng()-.5)*4,y:(row+.5)*MAP_H/3+(rng()-.5)*4};
+  const best=candidates.filter(p=>far(p,hooks,7)).sort((a,b)=>dist(a,target)-dist(b,target))[0];
+  if(best)hooks.push(best);
+ }
+ // Fill the two largest remaining walking-distance gaps.
+ while(hooks.length<AUTHORED_HOOK_COUNT){
+  const {distances}=measureHookCoverage(map,hooks);
+  const best=candidates.filter(p=>far(p,hooks,7)).sort((a,b)=>distances[b.y*MAP_W+b.x]-distances[a.y*MAP_W+a.x])[0];
+  if(!best)throw new Error("Unable to place coverage-based hooks.");
+  hooks.push(best);
+ }
+ return hooks;
+}
 function pickDistinct(candidates,count,blocked,rng){const used=new Set(blocked.map(p=>id(p.x,p.y))),out=[];for(const p of shuffle(candidates,rng)){const k=id(p.x,p.y);if(used.has(k))continue;used.add(k);out.push(p);if(out.length===count)break;}return out;}
 function validPallet(map,p){return p.dir==="v"?map.tileAt(p.x,p.y)===0&&map.tileAt(p.x,p.y-1)===1&&map.tileAt(p.x,p.y+1)===1&&map.tileAt(p.x-1,p.y)===0&&map.tileAt(p.x+1,p.y)===0:map.tileAt(p.x,p.y)===0&&map.tileAt(p.x-1,p.y)===1&&map.tileAt(p.x+1,p.y)===1&&map.tileAt(p.x,p.y-1)===0&&map.tileAt(p.x,p.y+1)===0;}
 function validWindow(map,p){return p.axis==="h"?map.tileAt(p.x,p.y)===1&&map.tileAt(p.x,p.y-1)===1&&map.tileAt(p.x,p.y+1)===1&&map.tileAt(p.x-1,p.y)===0&&map.tileAt(p.x+1,p.y)===0:map.tileAt(p.x,p.y)===1&&map.tileAt(p.x-1,p.y)===1&&map.tileAt(p.x+1,p.y)===1&&map.tileAt(p.x,p.y-1)===0&&map.tileAt(p.x,p.y+1)===0;}
@@ -194,18 +237,18 @@ export function createArenaLayout(mapId=null){
   for(const p of ordered){if(chosen.every(q=>dist(p,q)>=gap)){chosen.push(p);if(chosen.length===count)break;}}
   return chosen;
  };
- const targetPallets=base.id==="nightfall-mothers-dwelling"?16:6;
- const targetWindows=base.id==="nightfall-mothers-dwelling"?10:4;
- const pallets=chooseSpread(palletCandidates,targetPallets,4.5);
+ const targetPallets=base.id==="nightfall-mothers-dwelling"?12:6;
+ const targetWindows=base.id==="nightfall-mothers-dwelling"?8:4;
+ const pallets=chooseSpread(palletCandidates,targetPallets,base.id==="nightfall-mothers-dwelling"?7:6);
  // Windows replace wall tiles, so never open a wall supporting a selected pallet.
  const safeWindows=windowCandidates.filter(w=>pallets.every(p=>Math.abs(w.x-p.x)+Math.abs(w.y-p.y)>1));
- const windows=chooseSpread(safeWindows,targetWindows,7);
+ const windows=chooseSpread(safeWindows,targetWindows,9);
  if(pallets.length<targetPallets||windows.length<targetWindows)throw new Error(`Authored map ${base.name} has insufficient distributed chase resources: ${pallets.length}/${targetPallets} pallets, ${windows.length}/${targetWindows} windows.`);
  layout.pallets=pallets.map(p=>({...p}));layout.windows=windows.map(p=>({...p}));
  const occupied=layout.survivorSpawns.concat(Object.values(layout.killerSpawns),layout.pallets,layout.windows);
  const generators=spread(floor,7,occupied,7,rng);if(generators.length!==7)throw new Error("Unable to place seven generators.");
  layout.generators=generators.map(p=>({...p}));
- const hooks=spread(floor,9,occupied.concat(generators),4.5,rng);if(hooks.length!==9)throw new Error("Unable to place nine hooks.");layout.hooks=hooks.map(p=>({...p}));
+ const hooks=placeCoveredHooks(structural,floor,occupied.concat(generators),rng);layout.hooks=hooks.map(p=>({...p}));
  const lockers=pickDistinct(floor,4,occupied.concat(generators,hooks),rng);if(lockers.length!==4)throw new Error("Unable to place four lockers.");layout.lockers=lockers.map(p=>({...p}));
  const stations=pickDistinct(floor,4,occupied.concat(generators,hooks,lockers),rng);if(stations.length!==4)throw new Error("Unable to place four removal stations.");layout.removalStations=stations.map(p=>({...p}));
  const finalMap=buildMap(layout),finalReach=getSpawnReachableTiles(finalMap,layout);
@@ -213,6 +256,7 @@ export function createArenaLayout(mapId=null){
  layout.spawnConnectivity=layout.survivorSpawns.concat(Object.values(layout.killerSpawns)).every(p=>finalReach.has(id(p.x,p.y)));
  if(!layout.spawnConnectivity)throw new Error(`A spawn is disconnected on ${base.name}.`);
  layout.placementSockets={pallets:pallets.map(p=>({...p,kind:"pallet"})),windows:windows.map(p=>({...p,kind:"window"})),generators:floor.map(p=>({...p,kind:"generator"})),hooks:floor.map(p=>({...p,kind:"hook"}))};
- layout.mapMetrics={objectiveSectorCoverage:coverage(generators.concat(layout.gates.map(g=>({x:g.x===0?1:MAP_W-2,y:g.y}))),),loopSectorCoverage:coverage(layout.loopTiles.map(p=>({x:p.x+p.w/2,y:p.y+p.h/2}))),chaseBudgetScore:100,chaseResourceSectorCoverage:coverage(layout.pallets.concat(layout.windows))};
+ const hookCoverage=measureHookCoverage(finalMap,layout.hooks,new Set(layout.lockers.map(p=>id(p.x,p.y))));
+ layout.mapMetrics={hookMeanWalkTiles:hookCoverage.mean,hookP95WalkTiles:hookCoverage.p95,hookMaxWalkTiles:hookCoverage.max,objectiveSectorCoverage:coverage(generators.concat(layout.gates.map(g=>({x:g.x===0?1:MAP_W-2,y:g.y}))),),loopSectorCoverage:coverage(layout.loopTiles.map(p=>({x:p.x+p.w/2,y:p.y+p.h/2}))),chaseBudgetScore:100,chaseResourceSectorCoverage:coverage(layout.pallets.concat(layout.windows))};
  return layout;
 }

@@ -801,16 +801,31 @@ function nearUnplacedSpot(k, x, y, r) {
 }
 
 function findBestHook(game, k) {
-  let best = null;
-  let bestD = Infinity;
-  for (const h of game.hooks) {
-    if (h.survivorId) continue;
-    if (game.time < h.cooldownUntil) continue;
-    const d = dist(k.x, k.y, h.x, h.y);
-    if (d < bestD) {
-      bestD = d;
-      best = h;
+  const ai = k.ai;
+  const available = h => h && !h.survivorId && game.time >= (h.cooldownUntil || 0);
+  // Reuse an eligible target for a short interval instead of running A* on every tick.
+  const cached = game.hooks.find(h => h.id === ai.carryHookId);
+  if (ai.carryHookSurvivorId === k.carryingId && game.time < (ai.carryHookCheckAt || 0) && available(cached) && !k.pathFailed) return cached;
+  const opts = game.getPathOpts();
+  const candidates = game.hooks.filter(available).map(h => ({h, d:dist(k.x,k.y,h.x,h.y)})).sort((a,b)=>a.d-b.d);
+  let best = null, bestD = Infinity;
+  for (const {h,d} of candidates) {
+    // Euclidean distance is a lower bound on any walking route.
+    if (d >= bestD) break;
+    let distance = d;
+    if (!pathClear(game.map,k.x,k.y,h.x,h.y,opts)) {
+      const route = findPath(game.map,k.x,k.y,h.x,h.y,opts);
+      if (!route.length || dist(route.at(-1).x,route.at(-1).y,h.x,h.y)>42) continue;
+      let x=k.x,y=k.y; distance=0;
+      for (const point of route) { distance+=dist(x,y,point.x,point.y); x=point.x;y=point.y; }
+      distance+=dist(x,y,h.x,h.y);
     }
+    if (distance < bestD) {bestD=distance;best=h;}
   }
+  // If a temporary obstacle cuts off every route, keep a target so pallet-breaking/path replanning can recover.
+  if (!best) best = candidates[0]?.h || null;
+  ai.carryHookId=best?.id||null;
+  ai.carryHookSurvivorId=k.carryingId;
+  ai.carryHookCheckAt=game.time+1.2;
   return best;
 }

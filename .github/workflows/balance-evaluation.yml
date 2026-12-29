@@ -100,7 +100,7 @@ jobs:
           complete = [k for k in pairs if a[k]['ended'] and b[k]['ended']]
           lines.insert(2, f'Completed pairs: {len(complete)}/{len(pairs)}; baseline timeouts: {sum(not a[k]["ended"] for k in pairs)}; candidate timeouts: {sum(not b[k]["ended"] for k in pairs)}')
           lines.insert(3, 'Outcome metrics exclude unfinished pairs; duration and activity metrics include them.')
-          for m in ('escapes','kills','simulatedSeconds','survivorVaults','survivorStuns','chaseSeconds','stunSeconds','meanChaseSeconds','meanStunSeconds','measuredVaults','beneficialVaults','meanVaultSeparationGain','palletApproaches','palletDrops','palletThreatSeconds','meanPalletDropDistance','killerPowerUses','killerHits','killerDowns','killerHooks','killerPalletsBroken','killerTrapsPlaced'):
+          for m in ('escapes','kills','hookCount','hookMeanWalkTiles','hookP95WalkTiles','hookMaxWalkTiles','simulatedSeconds','survivorVaults','survivorStuns','chaseSeconds','stunSeconds','meanChaseSeconds','meanStunSeconds','measuredVaults','beneficialVaults','meanVaultSeparationGain','palletApproaches','palletDrops','palletThreatSeconds','meanPalletDropDistance','killerPowerUses','killerHits','killerDowns','killerHooks','killerPalletsBroken','killerTrapsPlaced'):
               valid = [k for k in (complete if m in ('escapes','kills') else pairs) if a[k].get(m) is not None and b[k].get(m) is not None]
               if not valid: continue
               x,y = (sum(d[k][m] for k in valid)/len(valid) for d in (a,b))

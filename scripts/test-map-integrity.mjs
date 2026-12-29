@@ -9,14 +9,27 @@ const vite = await createServer({
 });
 
 try {
-  const [{ Game }, { Input }, { getSpawnReachableTiles, getAuthoredMapCatalog }] = await Promise.all([
+  const [{ Game }, { Input }, { getSpawnReachableTiles, getAuthoredMapCatalog, createArenaLayout, measureHookCoverage, AUTHORED_HOOK_COUNT }] = await Promise.all([
     vite.ssrLoadModule("/src/game/Game.js"),
     vite.ssrLoadModule("/src/game/input.js"),
     vite.ssrLoadModule("/src/game/authoredMaps.js"),
   ]);
+  const { buildMap } = await vite.ssrLoadModule("/src/game/navigation.js");
   const maps = getAuthoredMapCatalog();
   assert.ok(maps.length > 0, "At least one authored map must be registered");
 
+  const random = Math.random;
+  try {
+    for (const map of maps) for (let i=1;i<=16;i++) {
+      Math.random=()=>((i*2654435761>>>0)/4294967296);
+      const layout=createArenaLayout(map.id),grid=buildMap(layout);
+      const coverage=measureHookCoverage(grid,layout.hooks,new Set(layout.lockers.map(p=>`${p.x},${p.y}`)));
+      assert.equal(layout.hooks.length,AUTHORED_HOOK_COUNT);
+      assert.ok(coverage.p95<=24 && coverage.max<=36, `${map.name}: hook walk coverage (p95=${coverage.p95}, max=${coverage.max})`);
+      assert.ok(coverage.reachable>=4500, "Hook network must cover the connected floor");
+    }
+  } finally {Math.random=random;}
+  console.log("PASS: 64 seeded layouts satisfy walking-distance hook coverage");
   const input = new Input();
   const audio = new Proxy({}, {
     get: (_target, key) => key === "ctx" || key === "ambientNodes" ? null : () => {},
