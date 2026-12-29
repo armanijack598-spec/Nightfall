@@ -1,0 +1,32 @@
+name: Nightfall Balance Evaluation
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
+      - name: Regression tests
+        run: npm test
+      - name: Production build
+        if: ${{ !cancelled() }}
+        run: npm run build
+      - name: Simulate matches across authored maps
+        if: ${{ !cancelled() }}
+        run: node scripts/test-matches.mjs
+      - name: Upload match metrics and replays
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightfall-balance-${{ github.run_id }}
+          path: reports/
+          if-no-files-found: warn
