@@ -4,20 +4,20 @@ on:
     inputs:
       baseline:
         description: Baseline commit or branch (must include pallet geometry fix)
-        default: 'a8631d31ba5a0fdd0a55b464cec7bd6f8cb531f0'
+        default: '078ebfef24172febc837a381e39c232a3e25363f'
         required: true
       seed:
         description: Starting random seed
         default: '12345'
       matches:
         description: Minimum matches per version
-        default: '12'
+        default: '60'
 permissions:
   contents: read
 jobs:
   evaluate:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
@@ -40,6 +40,10 @@ jobs:
             echo "::error::Baseline predates the pallet geometry fix. Select a8631d3 or a later compatible revision."
             exit 1
           fi
+          if ! grep -q "this.config.fullMatchEvaluation" src/game/Game.js; then
+            echo "::error::Baseline must support full-match evaluation."
+            exit 1
+          fi
       - name: Restore common harness
         run: cp "$RUNNER_TEMP/test-matches.mjs" scripts/test-matches.mjs
       - uses: actions/setup-node@v4
@@ -50,7 +54,7 @@ jobs:
           if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
       - name: Regression tests
         if: matrix.version == 'candidate'
-        run: npm test
+        run: env -u BALANCE_MATCHES npm test
       - name: Production build
         if: ${{ success() }}
         run: npm run build
