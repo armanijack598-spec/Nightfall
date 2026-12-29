@@ -2,6 +2,7 @@
 import { TILE, MAP_W, MAP_H, WORLD_W, WORLD_H, COLORS, SURVIVOR_BASE } from "./config";
 import { T_FLOOR, T_WALL, T_WINDOW, T_CRATE, T_GATE, hasLOS } from "./navigation";
 import { dist, killerSight } from "./interactions";
+import { originalKillerAura, originalSurvivorAura } from "./originalPerks.js";
 
 // Original tile materials are generated once into the existing static map cache.
 const ARENA_MATERIALS = {
@@ -478,7 +479,7 @@ export class Renderer {
         }
       }
       const auraRange = ps.statusEffects?.blindness || ps.statusEffects?.oblivious ? 0 : (mods.survivorAuraRange || 0);
-      if (auraRange > 0 && dist(ps.x, ps.y, game.killer.x, game.killer.y) < auraRange) {
+      if (originalSurvivorAura(game,ps) || (auraRange > 0 && dist(ps.x, ps.y, game.killer.x, game.killer.y) < auraRange)) {
         add(game.killer, "KILLER", "#7dd3fc", ps, 3);
       }
     } else if (game.mode === "killer") {
@@ -491,7 +492,7 @@ export class Renderer {
         const rancorAura = mods.rancor && game.time < (s.rancorAuraUntil || 0);
         const devourExposed = mods.devourHope && (killer.devourTokens || 0) >= 3 && game.isHexActive("devour");
         const healingAura = (mods.healingAuraRange || 0) > d && (s.selfHealing || s.healingTargetId || s.healProgress > 0);
-        if (auraRange || healingAura || rancorAura || devourExposed) add(s, rancorAura ? "RANCOR" : devourExposed ? "DEVOUR" : healingAura ? "HEALING" : (s.status === "hooked" ? "HOOKED" : "SURVIVOR"), rancorAura ? "#f472b6" : devourExposed ? "#fb7185" : healingAura ? "#86efac" : "#fda4af", killer, 3);
+        if (originalKillerAura(game,killer,s) || auraRange || healingAura || rancorAura || devourExposed) add(s, rancorAura ? "RANCOR" : devourExposed ? "DEVOUR" : healingAura ? "HEALING" : (s.status === "hooked" ? "HOOKED" : "SURVIVOR"), rancorAura ? "#f472b6" : devourExposed ? "#fb7185" : healingAura ? "#86efac" : "#fda4af", killer, 3);
       }
       if (mods.gearhead && game.time < (killer.gearheadActiveUntil || 0)) {
         for (const gen of game.generators || []) {
@@ -1274,7 +1275,7 @@ export class Renderer {
           ctx.restore();
         }
       }
-      const auraOnly = isKillerView && !killerSight(game, killer, s) && s.status !== "downed" && s.status !== "carried" && time >= (s.pinnedUntil || 0);
+      const auraOnly = isKillerView && (!killerSight(game, killer, s) || (originalKillerAura(game,killer,s) && !hasLOS(game.map,killer.x,killer.y,s.x,s.y))) && s.status !== "downed" && s.status !== "carried" && time >= (s.pinnedUntil || 0);
 
       ctx.save();
       if (auraOnly) {
@@ -1539,7 +1540,7 @@ export class Renderer {
       const d = dist(ps.x, ps.y, k.x, k.y);
       const auraRange = game.playerSurvivor?.statusEffects?.blindness ? 0 : (game.playerMods?.survivorAuraRange || 0);
       const visionMult = (ps.status === "injured" ? (game.playerMods?.injuredVisionMult || 1) : 1) * (game.playerMods?.visionRangeMult || 1);
-      const visible = d < 135 || (d < 560 * visionMult && hasLOS(game.map, ps.x, ps.y, k.x, k.y)) || d < auraRange;
+      const visible = originalSurvivorAura(game,ps) || d < 135 || (d < 560 * visionMult && hasLOS(game.map, ps.x, ps.y, k.x, k.y)) || d < auraRange;
       if (!visible) return;
     }
     const x = k.x;
@@ -1547,7 +1548,7 @@ export class Renderer {
     const killerDistance = ps ? dist(ps.x, ps.y, x, y) : Infinity;
     const buckleUpReveal = game.mode === "survivor" && ps && !game.cheats?.revealAll && ((ps.reviveTargetId && game.playerMods?.buckleUp && (game.survivors.find((s) => s.id === ps.reviveTargetId)?.reviveProgress || 0) > 0) || game.survivors.some((s) => s.reviveTargetId === ps.id && s.mods?.buckleUp && (ps.reviveProgress || 0) > 0));
     const wiretapReveal = game.mode === "survivor" && ps && game.generators.some((gen) => game.time < (gen.wiretapUntil || 0) && dist(ps.x, ps.y, gen.x, gen.y) <= 14 * 28);
-    const auraReveal = game.mode === "survivor" && ps && !ps.statusEffects?.oblivious && !ps.statusEffects?.blindness && !game.cheats?.revealAll && (buckleUpReveal || wiretapReveal || (killerDistance < (game.playerMods?.survivorAuraRange || 0) && !hasLOS(game.map, ps.x, ps.y, x, y)));
+    const auraReveal = game.mode === "survivor" && ps && !ps.statusEffects?.oblivious && !ps.statusEffects?.blindness && !game.cheats?.revealAll && (originalSurvivorAura(game,ps) || buckleUpReveal || wiretapReveal || (killerDistance < (game.playerMods?.survivorAuraRange || 0) && !hasLOS(game.map, ps.x, ps.y, x, y)));
     const def = game.killerDef;
     const time = game.time;
     const fx = Math.cos(k.facing);

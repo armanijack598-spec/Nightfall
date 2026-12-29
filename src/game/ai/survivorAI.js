@@ -1,5 +1,6 @@
 // Utility-based AI for survivor bots. Four archetypes with distinct priorities.
 import { SURVIVOR_BASE } from "../config";
+import { originalSurvivorAura } from "../originalPerks.js";
 import { rememberEntity, recallEntity, scoreSurvivorThreat } from "./yukaTactics";
 import { findPath, followPath, setPath, hasLOS, pathClear, randomFloorNear } from "../navigation";
 import { nextSearchPoint, markSearchPoint } from "./objectiveSearch";
@@ -70,7 +71,7 @@ export function updateSurvivorAI(game, s, dt) {
   const killer = game.killer;
   if (killer) {
     const d = dist(s.x, s.y, killer.x, killer.y);
-    let sees = false;
+    let sees = originalSurvivorAura(game,s);
     if (d < 170) sees = true;
     else if (d < 340 && hasLOS(game.map, s.x, s.y, killer.x, killer.y)) sees = true;
     if (sees) {

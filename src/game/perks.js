@@ -5,31 +5,16 @@ export const SURVIVOR_ITEMS = [
 
 // Extensible perk system: definitions + modifier aggregation
 import sourceCatalogue from "./sourceCatalogue.json";
+import { ORIGINAL_PERKS } from "./originalPerks.js";
+function originalEntry(id, name, role, icon) {
+  const rule = ORIGINAL_PERKS[id];
+  if (!rule || rule.role !== role) throw new Error("Invalid original perk rule: " + id);
+  return { id, name, role, icon, description: rule.description, effects: { originalPerk: id }, source: "original", implemented: true };
+}
 export const SURVIVOR_PERKS = [
-  {
-    id: "field_mechanic",
-    name: "Field Mechanic",
-    role: "survivor",
-    icon: "Wrench",
-    description: "While repairing a Generator:\n• Repair speed is increased by 15%.\n• Skill Check success zones are 40% larger.",
-    effects: { repairSpeed: 1.15, skillZone: 1.4 },
-  },
-  {
-    id: "combat_medic",
-    name: "Combat Medic",
-    role: "survivor",
-    icon: "HeartPulse",
-    description: "Your healing and recovery actions are faster:\n• Healing another Survivor: +25%.\n• Self-healing: +20%.\n• Recovering a downed Survivor: +20%.",
-    effects: { healSpeed: 1.25, selfHealSpeed: 1.2, reviveSpeed: 1.2 },
-  },
-  {
-    id: "lightfoot",
-    name: "Lightfoot",
-    role: "survivor",
-    icon: "Wind",
-    description: "After vaulting a Window:\n• Vault speed is increased by 15%.\n• Gain 8% Haste for 2 seconds.\nPallet stuns last 0.5 seconds longer.",
-    effects: { vaultSpeed: 1.15, palletStunBonus: 0.5, postVaultHaste: 1.08, postVaultHasteTime: 2 },
-  },
+  originalEntry("field_mechanic", "Field Mechanic", "survivor", "Wrench"),
+  originalEntry("combat_medic", "Combat Medic", "survivor", "HeartPulse"),
+  originalEntry("lightfoot", "Lightfoot", "survivor", "Wind"),
   {
     id: "second_wind_legacy",
     name: "Second Wind (Legacy)",
@@ -38,31 +23,17 @@ export const SURVIVOR_PERKS = [
     description: "Your movement speed is increased by 2%. Your recovery speed while downed is increased by 35%.",
     effects: { runSpeed: 1.03, selfRecoverSpeed: 1.35 },
   },
-  {
-    id: "safe_hands",
-    name: "Safe Hands",
-    role: "survivor",
-    icon: "Shield",
-    description: "Your altruistic actions are faster:\n• Unhooking and rescuing: +20%.\n• Healing another Survivor: +8%.",
-    effects: { rescueSpeed: 1.2, healSpeed: 1.08 },
-  },
-  {
-    id: "quick_thinker",
-    name: "Quick Thinker",
-    role: "survivor",
-    icon: "Zap",
-    description: "Your movement speed is increased by 2%. Skill Check success zones are 10% larger.",
-    effects: { runSpeed: 1.03, skillZone: 1.1 },
-  },
+  originalEntry("safe_hands", "Safe Hands", "survivor", "Shield"),
+  originalEntry("quick_thinker", "Quick Thinker", "survivor", "Zap"),
 ];
 
 export const KILLER_PERKS = [
-  { id: "predator_instinct", name: "Predator Instinct", role: "killer", icon: "Eye", description: "The Auras of Survivors are revealed to you within 220 units.", effects: { auraRange: 220 } },
-  { id: "savage_pursuit", name: "Savage Pursuit", role: "killer", icon: "Zap", description: "While chasing a Survivor, your movement speed is increased by 2%.", effects: { chaseSpeed: 1.02 } },
-  { id: "hex_overgrowth", name: "Hex: Overgrowth", role: "killer", icon: "Skull", description: "Generators that are not being repaired regress an additional 0.25% of progress per second.", effects: { passiveRegression: 0.25 } },
-  { id: "heavy_hand", name: "Heavy Hand", role: "killer", icon: "Hammer", description: "The duration of Pallet stuns is reduced by 20%.", effects: { stunResist: 0.2 } },
-  { id: "closing_distance", name: "Closing Distance", role: "killer", icon: "Activity", description: "Your Basic Attack recovery is 15% faster.", effects: { attackCooldown: 0.9 } },
-  { id: "hex_last_light", name: "Hex: Last Light", role: "killer", icon: "Flame", description: "During the Endgame, Survivor Auras are revealed within 700 units.", effects: { endgameAuraRange: 700 } },
+  originalEntry("predator_instinct", "Predator Instinct", "killer", "Eye"),
+  originalEntry("savage_pursuit", "Savage Pursuit", "killer", "Zap"),
+  originalEntry("hex_overgrowth", "Hex: Overgrowth", "killer", "Skull"),
+  originalEntry("heavy_hand", "Heavy Hand", "killer", "Hammer"),
+  originalEntry("closing_distance", "Closing Distance", "killer", "Activity"),
+  originalEntry("hex_last_light", "Hex: Last Light", "killer", "Flame"),
   { id: "deadlock", name: "Deadlock", role: "killer", icon: "Lock", description: "Whenever a Generator is completed:\n• The most progressed remaining Generator is blocked for 14 seconds.", effects: { deadlockDuration: 14 } },
   {
     id: "brutal_strength",
@@ -104,57 +75,35 @@ export const KILLER_PERKS = [
     description: "Your Basic Attack recovery time is reduced by 6%.",
     effects: { attackCooldown: 0.94 },
   },
-  {
-    id: "keen_senses",
-    name: "Keen Senses",
-    role: "killer",
-    icon: "Eye",
-    description: "Your sound clue detection range is increased by 15%.",
-    effects: { clueRange: 1.15 },
-  },
+  originalEntry("keen_senses", "Keen Senses", "killer", "Eye"),
 ];
 
 // Import the complete catalogue from the uploaded NIGHTFALL TRIALS source.
 // Entries without a mapped effect remain selectable and are clearly marked catalogue-only in the menu.
 const SURVIVOR_EFFECT_TEXT = {
-  perfect_focus: "While performing a Skill Check:\n• Bonus Skill Check zones are 50% larger.",
   hyperfocus: "Hitting a Gold Skill Check grants +5 additional Generator progress.",
-  steady_hands: "Skill Check success zones are 40% larger.",
   fixated: "Your movement speed is increased by 4%.",
   resilience: "While injured, your action speeds are increased by 9%: repair, heal, rescue, open gates and vault.",
-  built_different: "You vault Windows 15% faster.",
   made_for_this: "Your Generator repair and self-healing speeds are increased by 4%.",
-  field_medic: "Your self-healing speed is increased by 30%.",
   technician: "Failing a Skill Check does not create a noise notification for the Killer.",
-  all_or_nothing: "Skill Check success zones and bonus zones are 20% larger.",
-  nimble_fingers: "Skill Check needles move 15% slower.",
   streetwise: "Good Skill Checks grant +2 additional Generator progress.",
   adrenaline_rush: "When the Exit Gates are powered, heal one health state and gain 50% Haste for 4 seconds.",
-  marathoner: "While outside the Killer's Terror Radius, your movement speed is increased by 6%.",
   sprint_burst: "When you start running, gain 50% Haste for 2 seconds and become Exhausted for 40 seconds.",
   lithe: "After a rushed Window vault, gain 50% Haste for 3 seconds. This Perk then goes on a 40-second cooldown.",
   dead_hard: "While running, press [F] to avoid a hit for 0.5 seconds. This Perk then goes on a 30-second cooldown.",
-  iron_skin: "You can withstand one additional hit before being put into the Dying State.",
   last_stand: "While in the Dying State, your crawling speed is increased by 60%.",
-  glass_cannon: "Your action speeds are increased by 50%. You are put into the Dying State by any successful hit.",
   hope: "When the Exit Gates are powered, your movement speed is increased by 5%.",
   wake_up: "Your Exit Gate opening speed is increased by 50%.",
   fast_track: "Your Exit Gate opening speed is increased by 15%.",
-  sixth_sense: "The Killer's Aura is revealed to you within 480 units.",
   windows_opp: "The Auras of Pallets and Windows are revealed to you through obstacles.",
   empathy: "The Auras of Generators with progress are highlighted on your map.",
   clairvoyance: "The Aura of the Generator nearest to the Killer is highlighted on your map.",
   shadowborn: "Your vision range is increased by 30%.",
-  hyperaware: "While injured, your vision range is increased by 15%.",
   blood_pact: "While injured, your movement speed is increased by 5%.",
-  ghost_walker: "Your movement speed is increased by 2%.",
-  shadow_meld: "While outside the Killer's Terror Radius, your movement speed is increased by 5%.",
-  urban_evader: "Failed Skill Checks are silent, and Generator repair speed is increased by 3%.",
   spine_chill: "The Killer's Aura is revealed to you within 400 units.",
   kindred: "The Killer's Aura is revealed to you within 320 units.",
   saboteur: "Your recovery speed while in the Dying State is increased by 50%.",
   wiretap: "The Killer's Aura is revealed to you within 560 units.",
-  quiet_step: "Your recovery speed while in the Dying State is increased by 10%.",
   low_profile: "While injured, your movement speed is increased by 2%.",
   overcome: "After vaulting, gain 20% Haste for 4 seconds.",
   deliverance: "Your unhooking speed is increased by 25%.",
@@ -163,66 +112,44 @@ const SURVIVOR_EFFECT_TEXT = {
   botany_knowledge: "Your self-healing speed is increased by 20%.",
   unbreakable: "Your recovery speed while in the Dying State is increased by 35%. Once per Trial, fully recover from the Dying State without help.",
   second_wind: "Your self-healing speed is increased by 15%.",
-  self_medicate: "You can heal yourself without a Med-Kit. Your self-healing speed is increased by 25%.",
   no_mither: "Your movement speed is increased by 4%. The Killer's Aura is revealed to you within 640 units.",
-  high_stakes: "Gold Skill Checks grant +3 additional Generator progress. Failed Skill Checks cause 3% more Generator regression.",
   buckle_up: "Your recovery speed while in the Dying State is increased by 20%.",
-  safety_net: "After being unhooked, gain 2 additional seconds of hit protection.",
-  safe_harbor: "Your recovery speed while in the Dying State is increased by 15%."
 };
 const sourceSurvivorPerks = sourceCatalogue.PERKS.map((perk) => {
+  if (ORIGINAL_PERKS[perk.id]) return { ...originalEntry(perk.id, perk.name, "survivor", "BookOpen"), category: perk.tag, unlock: perk.unlock };
   const supportedEffects = {
-    perfect_focus: { bonusSkillZone: 1.5 },
     hyperfocus: { bonusSkillProgress: 5 },
-    steady_hands: { skillZone: 1.4 },
     fixated: { runSpeed: 1.04 },
     resilience: { resilience: true },
-    built_different: { vaultSpeed: 1.15 },
     made_for_this: { repairSpeed: 1.04, selfHealSpeed: 1.04 },
-    field_medic: { selfHealSpeed: 1.3 },
     technician: { silentSkillFail: true },
-    all_or_nothing: { skillZone: 1.2, bonusSkillZone: 1.2 },
-    nimble_fingers: { skillSweepSpeed: 0.85 },
     adrenaline_rush: { endgameHaste: 1.5, endgameHasteTime: 4 },
-    marathoner: { outsideTerrorSpeed: 1.06 },
     sprint_burst: { chaseHaste: 1.5, chaseHasteTime: 2, chaseCooldown: 40 },
     lithe: { postVaultHaste: 1.5, postVaultHasteTime: 3, postVaultCooldown: 40 },
     dead_hard: { deadHard: true },
-    iron_skin: { extraHit: true },
     last_stand: { crawlSpeed: 1.6 },
-    glass_cannon: { allActionSpeed: 1.5, oneHitDown: true },
     hope: { endgameRunSpeed: 1.05 },
     wake_up: { gateSpeed: 1.5 },
     fast_track: { gateSpeed: 1.2 },
-    sixth_sense: { survivorAuraRange: 480 },
     windows_opp: { showPalletAuras: true },
     empathy: { showStartedGenerators: true },
     clairvoyance: { nearestGeneratorAura: true },
     shadowborn: { visionRangeMult: 1.3 },
-    hyperaware: { injuredVisionMult: 1.15 },
     blood_pact: { injuredRunSpeed: 1.05 },
-    ghost_walker: { runSpeed: 1.02 },
-    shadow_meld: { outsideTerrorSpeed: 1.05 },
-    urban_evader: { silentSkillFail: true, repairSpeed: 1.03 },
     spine_chill: { survivorAuraRange: 400 },
     saboteur: { selfRecoverSpeed: 1.5 },
     wiretap: { survivorAuraRange: 560 },
-    quiet_step: { selfRecoverSpeed: 1.1 },
     low_profile: { injuredRunSpeed: 1.02 },
     overcome: { postVaultHaste: 1.2, postVaultHasteTime: 4 },
     deliverance: { rescueSpeed: 1.25 },
     borrowed_time: { unhookEnduranceTime: 10, unhookHaste: 1.1, unhookHasteTime: 10 },
     wells_make_it: { wellMakeIt: true },
-    high_stakes: { bonusSkillProgress: 3, skillFailPenaltyMult: 1.03 },
     botany_knowledge: { selfHealSpeed: 1.2 },
     buckle_up: { selfRecoverSpeed: 1.2 },
-    safety_net: { unhookProtectionTime: 2 },
-    safe_harbor: { selfRecoverSpeed: 1.15 },
     no_mither: { runSpeed: 1.04, survivorAuraRange: 640 },
     kindred: { survivorAuraRange: 320 },
     unbreakable: { selfRecoverSpeed: 1.35, unbreakable: true },
     second_wind: { selfHealSpeed: 1.15 },
-    self_medicate: { selfHealSpeed: 1.25 },
 
   };
   return {
@@ -246,11 +173,11 @@ for (const perk of sourceSurvivorPerks) {
 
 // Original perks are built around clear choices, useful synergies and a real gameplay trade-off.
 const ORIGINAL_SURVIVOR_PERKS = [
-  { id: "last_breath", name: "Last Breath", role: "survivor", icon: "Wind", description: "While Downed, crawl 35% faster, but your bleed-out timer is 10% shorter.", effects: { crawlSpeed: 1.35, bleedoutDurationMult: 0.9 }, implemented: true, source: "original" },
-  { id: "rally_cry", name: "Rally Cry", role: "survivor", icon: "HeartPulse", description: "When you unhook a Survivor, both of you gain 8% Haste for 4 seconds. Your unhooking speed is also increased by 10%.", effects: { rescueSpeed: 1.1, rescueHaste: 1.08, rescueHasteTime: 4 }, implemented: true, source: "original" },
-  { id: "circuit_medic", name: "Circuit Medic", role: "survivor", icon: "HeartPulse", description: "You heal other Survivors 20% faster, but heal yourself 10% slower.", effects: { healSpeed: 1.2, selfHealSpeed: 0.9 }, implemented: true, source: "original" },
-  { id: "quick_repair", name: "Quick Repair", role: "survivor", icon: "Wrench", description: "• Repair Generators 10% faster.\n• Skill Check needles move 10% faster.", effects: { repairSpeed: 1.1, skillSweepSpeed: 1.1 }, implemented: true, source: "original" },
-  { id: "last_resort", name: "Last Resort", role: "survivor", icon: "ShieldCheck", description: "Once per Trial, choose one guaranteed escape: fully recover from the Dying State without help, or guarantee a self-unhook during your second Hook Stage. Using either option consumes the Perk.", effects: { unbreakable: true, selfUnhookGuaranteed: true }, implemented: true, source: "original" },
+  originalEntry("last_breath", "Last Breath", "survivor", "Wind"),
+  originalEntry("rally_cry", "Rally Cry", "survivor", "HeartPulse"),
+  originalEntry("circuit_medic", "Circuit Medic", "survivor", "HeartPulse"),
+  originalEntry("quick_repair", "Quick Repair", "survivor", "Wrench"),
+  originalEntry("last_resort", "Last Resort", "survivor", "ShieldCheck"),
 ];
 for (const perk of ORIGINAL_SURVIVOR_PERKS) {
   if (!SURVIVOR_PERKS.some((existing) => existing.id === perk.id)) SURVIVOR_PERKS.push(perk);
@@ -270,9 +197,7 @@ const supportedKillerEffects = {
   nurses_calling: { trackHealing: true },
   thanatophobia: { skillFailSpeedBoost: 1.1 },
   merciless_storm: { skillZonePressure: 0.92 },
-  lockdown: { passiveRegression: 0.2 },
   iron_grip: { gateSlow: 1.12 },
-  chain_hunt: { auraRange: 320 },
   corrupt: { corruptBlock: true },
 };
 const KILLER_EFFECT_TEXT = {
@@ -289,12 +214,10 @@ const KILLER_EFFECT_TEXT = {
   nurses_calling: "Healing Survivors can be tracked by the Killer.",
   thanatophobia: "When a Survivor fails a Skill Check, your movement speed is increased by 10%.",
   merciless_storm: "Survivor Skill Check success zones are reduced by 8%.",
-  lockdown: "Generators that are not being repaired regress an additional 0.2% of progress per second.",
   iron_grip: "Exit Gate opening actions take 12% longer.",
-  chain_hunt: "Survivor Auras are revealed within 320 units.",
   corrupt: "At the start of the Trial, 2 Generators are blocked for 30 seconds."
 };
-const sourceKillerPerks = sourceCatalogue.KILLER_PERKS.map((perk) => ({
+const sourceKillerPerks = sourceCatalogue.KILLER_PERKS.map((perk) => ORIGINAL_PERKS[perk.id] ? originalEntry(perk.id, perk.name, "killer", "BookOpen") : ({
   id: perk.id,
   name: perk.name,
   role: "killer",
@@ -311,37 +234,35 @@ for (const perk of sourceKillerPerks) {
 // Additional original Killer perks bring both roles to the same catalogue size.
 // Each uses modifier hooks consumed by the game engine rather than placeholder effects.
 const ORIGINAL_KILLER_PERKS = [
-  ["scorched_circuit", "Scorched Circuit", "Kicking a Generator removes 4 additional progress. Unattended Generators regress 0.15% faster per second.", { kickDamage: 4, passiveRegression: 0.15 }],
-  ["pressure_valve", "Pressure Valve", "After a Generator is completed, the most-progressed remaining Generator is blocked for 8 seconds.", { deadlockDuration: 8 }],
-  ["clinical_instinct", "Clinical Instinct", "You can track Survivors while they heal themselves or another Survivor.", { trackHealing: true }],
-  ["cruel_calibration", "Cruel Calibration", "Survivor Skill Check success zones are reduced by 12%.", { skillZonePressure: 0.88 }],
-  ["rattled_nerves", "Rattled Nerves", "Survivor Skill Check needles move 15% faster.", { skillSweepSpeed: 1.15 }],
-  ["splintered_maul", "Splintered Maul", "Pallet stun duration is reduced by 25%.", { stunResist: 0.25 }],
-  ["demolition_order", "Demolition Order", "Pallets take 25% less time to break.", { palletBreakSpeed: 1.25 }],
-  ["aftershock", "Aftershock", "Hitting a Survivor who is repairing removes 5% Generator progress.", { genHitPenalty: 5 }],
-  ["gatekeeper_protocol", "Gatekeeper Protocol", "Exit Gate opening actions take 20% longer.", { gateSlow: 1.2 }],
-  ["blackout_clause", "Blackout Clause", "Unattended Generators regress an additional 0.3% progress per second.", { passiveRegression: 0.3 }],
-  ["rust_and_ruin", "Rust and Ruin", "Kicking a Generator removes 3 additional progress.", { kickDamage: 3 }],
-  ["last_barrier", "Last Barrier", "When a Generator is completed, block the most-progressed remaining Generator for 11 seconds.", { deadlockDuration: 11 }],
-  ["false_start", "False Start", "At the start of the Trial, two Generators are blocked for 30 seconds; Survivor Skill Checks are 5% harder.", { corruptBlock: true, skillZonePressure: 0.95 }],
-  ["surgical_pressure", "Surgical Pressure", "Healing Survivors can be tracked, and their Skill Check needles move 10% faster.", { trackHealing: true, skillSweepSpeed: 1.1 }],
-  ["fracture_point", "Fracture Point", "Pallet stuns are 20% shorter and Pallets break 10% faster.", { stunResist: 0.2, palletBreakSpeed: 1.1 }],
-  ["generator_tax", "Generator Tax", "Hitting a repairing Survivor removes 4% Generator progress; unattended Generators regress an additional 0.1% per second.", { genHitPenalty: 4, passiveRegression: 0.1 }],
-  ["locked_out", "Locked Out", "Exit Gate opening actions take 15% longer; the most-progressed Generator is blocked for 6 seconds after a completion.", { gateSlow: 1.15, deadlockDuration: 6 }],
-  ["pressure_spike", "Pressure Spike", "Survivor Skill Check success zones are reduced by 8%, and needles move 8% faster.", { skillZonePressure: 0.92, skillSweepSpeed: 1.08 }],
-  ["iron_rebuke", "Iron Rebuke", "Pallet stuns are 30% shorter. Hitting a repairing Survivor removes 3% Generator progress.", { stunResist: 0.3, genHitPenalty: 3 }],
-  ["wrecking_crew", "Wrecking Crew", "Pallets break 20% faster. Kicking Generators removes 2 additional progress.", { palletBreakSpeed: 1.2, kickDamage: 2 }],
-  ["hex_static", "Hex: Static", "Unattended Generators regress an additional 0.2% per second and Survivor Skill Check needles move 10% faster.", { passiveRegression: 0.2, skillSweepSpeed: 1.1 }],
-  ["closed_circuit", "Closed Circuit", "The most-progressed remaining Generator is blocked for 9 seconds whenever a Generator is completed.", { deadlockDuration: 9 }],
-  ["triage_hunter", "Triage Hunter", "Healing Survivors can be tracked; Exit Gate opening actions take 10% longer.", { trackHealing: true, gateSlow: 1.1 }],
-  ["pressure_bomb", "Pressure Bomb", "Kicking a Generator removes 5 additional progress, but does not increase passive regression.", { kickDamage: 5 }],
-  ["hex_dread", "Hex: Dread", "Survivor Skill Check success zones are reduced by 10%; unattended Generators regress an additional 0.1% per second.", { skillZonePressure: 0.9, passiveRegression: 0.1 }],
-  ["hard_reset", "Hard Reset", "Hitting a Survivor while they repair removes 6% Generator progress.", { genHitPenalty: 6 }],
-  ["breach_protocol", "Breach Protocol", "Exit Gates take 25% longer to open and Pallet stuns are 15% shorter.", { gateSlow: 1.25, stunResist: 0.15 }],
+  originalEntry("scorched_circuit", "Scorched Circuit", "killer", "Skull"),
+  originalEntry("pressure_valve", "Pressure Valve", "killer", "Skull"),
+  originalEntry("clinical_instinct", "Clinical Instinct", "killer", "Skull"),
+  originalEntry("cruel_calibration", "Cruel Calibration", "killer", "Skull"),
+  originalEntry("rattled_nerves", "Rattled Nerves", "killer", "Skull"),
+  originalEntry("splintered_maul", "Splintered Maul", "killer", "Skull"),
+  originalEntry("demolition_order", "Demolition Order", "killer", "Skull"),
+  originalEntry("aftershock", "Aftershock", "killer", "Skull"),
+  originalEntry("gatekeeper_protocol", "Gatekeeper Protocol", "killer", "Skull"),
+  originalEntry("blackout_clause", "Blackout Clause", "killer", "Skull"),
+  originalEntry("rust_and_ruin", "Rust and Ruin", "killer", "Skull"),
+  originalEntry("last_barrier", "Last Barrier", "killer", "Skull"),
+  originalEntry("false_start", "False Start", "killer", "Skull"),
+  originalEntry("surgical_pressure", "Surgical Pressure", "killer", "Skull"),
+  originalEntry("fracture_point", "Fracture Point", "killer", "Skull"),
+  originalEntry("generator_tax", "Generator Tax", "killer", "Skull"),
+  originalEntry("locked_out", "Locked Out", "killer", "Skull"),
+  originalEntry("pressure_spike", "Pressure Spike", "killer", "Skull"),
+  originalEntry("iron_rebuke", "Iron Rebuke", "killer", "Skull"),
+  originalEntry("wrecking_crew", "Wrecking Crew", "killer", "Skull"),
+  originalEntry("hex_static", "Hex: Static", "killer", "Skull"),
+  originalEntry("closed_circuit", "Closed Circuit", "killer", "Skull"),
+  originalEntry("triage_hunter", "Triage Hunter", "killer", "Skull"),
+  originalEntry("pressure_bomb", "Pressure Bomb", "killer", "Skull"),
+  originalEntry("hex_dread", "Hex: Dread", "killer", "Skull"),
+  originalEntry("hard_reset", "Hard Reset", "killer", "Skull"),
+  originalEntry("breach_protocol", "Breach Protocol", "killer", "Skull"),
 ];
-for (const [id, name, description, effects] of ORIGINAL_KILLER_PERKS) {
-  KILLER_PERKS.push({ id, name, role: "killer", icon: "Skull", description, effects, implemented: true, source: "original" });
-}
+for (const perk of ORIGINAL_KILLER_PERKS) KILLER_PERKS.push(perk);
 
 export const ADDON_CATALOGUE = sourceCatalogue.ADDONS.map((addon) => ({
   id: addon.id,
@@ -616,6 +537,12 @@ for (const [id, reference] of Object.entries(DBD_KILLER_REFERENCE)) {
 }
 
 
+// Original and reference definitions must stay disjoint.
+for (const [id, rule] of Object.entries(ORIGINAL_PERKS)) {
+  const perk = ALL_PERKS.find(item => item.id === id);
+  if (!perk || perk.role !== rule.role || perk.effects.originalPerk !== id) throw new Error("Original perk rule is not wired: " + id);
+}
+
 const SURVIVOR_ADDON_EFFECT_FLAGS = {
   scraps_wire: { bonusSkillZone: 1.5 }, clean_cloth: { selfHealSpeed: 1.15 },
   rusted_key: { firstGenBonus: 25 }, map_fragment: { showPalletAuras: true, showHookAuras: true, nearestGeneratorAura: true },
@@ -634,7 +561,7 @@ for (const addon of ADDON_CATALOGUE) addon.effects = SURVIVOR_ADDON_EFFECT_FLAGS
 
 // Surface exact-effect duplicates as explicit similarity groups for the loadout UI/audit.
 function buildSimilarityFlags(items) {
-  const effectSets = items.map((item) => ({ item, keys: new Set(Object.keys(item.effects || {})) }));
+  const effectSets = items.map((item) => ({ item, keys: new Set(Object.entries(item.effects || {}).map(([key, value]) => key === "originalPerk" ? key + ":" + value : key)) }));
   for (const current of effectSets) {
     const matches = effectSets.filter((candidate) => {
       if (candidate.item.id === current.item.id || !candidate.keys.size || !current.keys.size) return false;
@@ -657,6 +584,7 @@ buildSimilarityFlags(KILLER_ADDONS);
 
 export function emptyModifiers() {
   return {
+    originalPerks: [],
     // survivor
     repairSpeed: 1,
     skillZone: 1,
@@ -702,7 +630,6 @@ export function emptyModifiers() {
     crawlSpeed: 1,
     bleedoutDurationMult: 1,
     unbreakable: false,
-    selfUnhookGuaranteed: false,
     deliverance: false,
     secondWind: false,
     hyperfocus: false,
@@ -790,6 +717,7 @@ export function computeModifiers(perkIds, addonIds = []) {
     const perk = ALL_PERKS.find((p) => p.id === id);
     if (!perk) continue;
     const e = perk.effects || {};
+    if (e.originalPerk && !mods.originalPerks.includes(e.originalPerk)) mods.originalPerks.push(e.originalPerk);
     mods.repairSpeed *= e.repairSpeed ?? 1;
     mods.skillZone *= e.skillZone ?? 1;
     mods.healSpeed *= e.healSpeed ?? 1;
@@ -870,7 +798,6 @@ export function computeModifiers(perkIds, addonIds = []) {
     mods.crawlSpeed *= e.crawlSpeed ?? 1;
     mods.bleedoutDurationMult *= e.bleedoutDurationMult ?? 1;
     mods.unbreakable = mods.unbreakable || !!e.unbreakable;
-    mods.selfUnhookGuaranteed = mods.selfUnhookGuaranteed || !!e.selfUnhookGuaranteed;
     mods.resilience = mods.resilience || !!e.resilience;
     mods.wellMakeIt = mods.wellMakeIt || !!e.wellMakeIt;
     if (e.rescueHaste) {

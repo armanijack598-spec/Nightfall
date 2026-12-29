@@ -29,7 +29,6 @@ export function createSurvivor(opts) {
     statusEffects: {},
     selfUnhookAnimation: 0,
     nextSelfUnhookAt: 0,
-    lastResortUsed: false,
     implantSearched: [],
     implantKeyBoxId: null,
     implantSearchProgress: 0,

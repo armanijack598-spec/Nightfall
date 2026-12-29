@@ -1,6 +1,7 @@
 // Shared gameplay interaction helpers (used by Game, player input, and AI)
 import { SURVIVOR_BASE } from "./config";
 import { hasLOS } from "./navigation";
+import { originalEvent, originalFactor, originalFlag, originalHasGreat, originalKillerAura, originalSurvivorAura } from "./originalPerks.js";
 
 export function dist(ax, ay, bx, by) {
   return Math.hypot(ax - bx, ay - by);
@@ -47,6 +48,10 @@ export function startSkillCheck(game, s, gen) {
   const mods = getMods(game, s);
   const killerMods = game.killer?.mods || game.emptyMods;
   const unnervingActive = !!killerMods.unnervingPresence && dist(s.x, s.y, game.killer.x, game.killer.y) <= 32 * 28;
+  const skillContext={gen,survivor:s};
+  const customZone=originalFactor(game,s,"skillZone",skillContext)*originalFactor(game,game.killer,"killerSkillZone",skillContext);
+  const customSweep=originalFactor(game,s,"skillSweep",skillContext)*originalFactor(game,game.killer,"killerSkillSweep",skillContext);
+  const customBonus=originalFactor(game,s,"bonusZone",skillContext);
   if (game.cheats?.noSkillChecks) {
     gen.progress = Math.min(100, gen.progress + SURVIVOR_BASE.skillBonus + (mods.skillBonus || 0) + (mods.bonusSkillProgress || 0));
     game.spawnBurst(gen.x, gen.y, "#facc15", 5);
@@ -55,23 +60,23 @@ export function startSkillCheck(game, s, gen) {
   }
   if (s.isPlayer && !game.config?.simulationAI) {
     const killerPressure = (game.killer?.mods?.skillZonePressure || 1) * (unnervingActive ? 0.4 : 1);
-    const zoneWidth = Math.PI * 2 * SURVIVOR_BASE.skillZone * mods.skillZone * killerPressure;
+    const zoneWidth = Math.PI * 2 * SURVIVOR_BASE.skillZone * mods.skillZone * killerPressure * customZone;
     s.skillCheck = {
       genId: gen.id,
       zoneStart: Math.random() * Math.PI * 2,
       zoneWidth,
-      bonusZoneWidth: (mods.bonusSkillZone > 1 || mods.bonusSkillProgress > 0 || mods.hyperfocus || mods.fastTrack) ? zoneWidth * 0.2 * (mods.bonusSkillZone || 1) : 0,
+      bonusZoneWidth: (mods.bonusSkillZone > 1 || mods.bonusSkillProgress > 0 || mods.hyperfocus || mods.fastTrack || originalHasGreat(game,s)) ? Math.min(zoneWidth * .6, zoneWidth * 0.2 * (mods.bonusSkillZone || 1) * customBonus) : 0,
       bonusZoneStart: zoneWidth * 0.4,
       elapsed: 0,
-      duration: SURVIVOR_BASE.skillSweep / (mods.skillSweepSpeed || 1) / (game.killer?.mods?.skillSweepSpeed || 1) / (unnervingActive ? 1.1 : 1) / (mods.hyperfocus ? 1 + (s.hyperfocusStacks || 0) * 0.04 : 1),
+      duration: SURVIVOR_BASE.skillSweep / (mods.skillSweepSpeed || 1) / (game.killer?.mods?.skillSweepSpeed || 1) / (unnervingActive ? 1.1 : 1) / (mods.hyperfocus ? 1 + (s.hyperfocusStacks || 0) * 0.04 : 1) / customSweep,
     };
     game.audio.skillCheckStart();
   } else {
     // AI auto-resolves after a short beat
     const baseChance = game.config?.simulationAI && s.isPlayer ? 0.94 : (s.archetype ? s.archetype.skillChance : 0.8);
     const pressure = (game.killer?.mods?.skillZonePressure || 1) * (unnervingActive ? 0.4 : 1);
-    const chance = Math.max(0.05, Math.min(0.98, baseChance * pressure + Math.max(0, mods.skillZone - 1) * 0.2));
-    s.ai.pendingSkill = { genId: gen.id, at: game.time + 0.45, willSucceed: Math.random() < chance, willBonus: Math.random() < 0.25 };
+    const chance = Math.max(0.05, Math.min(0.98, (baseChance * pressure + Math.max(0, mods.skillZone - 1) * 0.2) * Math.min(1.15,customZone) / customSweep));
+    s.ai.pendingSkill = { genId: gen.id, at: game.time + 0.45, willSucceed: Math.random() < chance, willBonus: Math.random() < Math.min(.60,.25*customBonus) };
   }
   const interval = SURVIVOR_BASE.skillIntervalMin + Math.random() * (SURVIVOR_BASE.skillIntervalMax - SURVIVOR_BASE.skillIntervalMin);
   s.skillTimer = interval / (mods.hyperfocus ? 1 + (s.hyperfocusStacks || 0) * 0.04 : 1) / (unnervingActive ? 1.1 : 1);
@@ -82,8 +87,11 @@ export function startHealingSkillCheck(game, s, target) {
   const killerMods = game.killer?.mods || game.emptyMods;
   const unnervingActive = !!killerMods.unnervingPresence && dist(s.x, s.y, game.killer.x, game.killer.y) <= 32 * 28;
   const pressure = (killerMods.skillZonePressure || 1) * (unnervingActive ? 0.4 : 1);
-  const zoneWidth = Math.PI * 2 * SURVIVOR_BASE.skillZone * mods.skillZone * pressure;
-  const duration = SURVIVOR_BASE.skillSweep / (mods.skillSweepSpeed || 1) / (killerMods.skillSweepSpeed || 1) / (unnervingActive ? 1.1 : 1) / (1 + (s.hyperfocusStacks || 0) * 0.04);
+  const skillContext={survivor:s,target};
+  const customZone=originalFactor(game,s,"skillZone",skillContext)*originalFactor(game,game.killer,"killerSkillZone",skillContext);
+  const customSweep=originalFactor(game,s,"skillSweep",skillContext)*originalFactor(game,game.killer,"killerSkillSweep",skillContext);
+  const zoneWidth = Math.PI * 2 * SURVIVOR_BASE.skillZone * mods.skillZone * pressure * customZone;
+  const duration = SURVIVOR_BASE.skillSweep / (mods.skillSweepSpeed || 1) / (killerMods.skillSweepSpeed || 1) / (unnervingActive ? 1.1 : 1) / (1 + (s.hyperfocusStacks || 0) * 0.04) / customSweep;
   if (s.isPlayer && !game.config?.simulationAI) {
     s.skillCheck = {
       targetType: "heal",
@@ -103,7 +111,7 @@ export function startHealingSkillCheck(game, s, target) {
       targetType: "heal",
       targetId: target.id,
       at: game.time + 0.45,
-      willSucceed: Math.random() < Math.max(0.05, Math.min(0.98, baseChance * pressure)),
+      willSucceed: Math.random() < Math.max(0.05, Math.min(0.98, baseChance * pressure * Math.min(1.15,customZone) / customSweep)),
       willBonus: Math.random() < 0.25,
     };
   }
@@ -117,6 +125,7 @@ export function resolveSkillCheck(game, s, success, bonus = false) {
   const healTarget = healingCheck ? game.survivors.find((survivor) => survivor.id === check.targetId) : null;
   s.skillCheck = null;
   if (healingCheck ? (!healTarget || healTarget.status !== "injured") : (!gen || gen.repaired)) return;
+  const originalBefore=gen?.progress;
   if (success) {
     let hyperfocusBonus = 0;
     if (mods.hyperfocus) {
@@ -145,7 +154,7 @@ export function resolveSkillCheck(game, s, success, bonus = false) {
       const mercilessStormFail = !!gen.mercilessStormActive;
       gen.mercilessStormActive = false;
       gen.progress = Math.max(0, gen.progress - penalty);
-      gen.blockedUntil = game.time + (mercilessStormFail ? 20 : SURVIVOR_BASE.skillFailStun);
+      gen.blockedUntil = Math.max(gen.blockedUntil || 0, game.time + (mercilessStormFail ? 20 : SURVIVOR_BASE.skillFailStun));
       gen.regressing = false;
       game.audio.skillFail();
       game.pushMessage("Generator exploded!");
@@ -162,6 +171,9 @@ export function resolveSkillCheck(game, s, success, bonus = false) {
       game.spawnBurst(healTarget.x, healTarget.y, "#f97316", 6);
     }
   }
+  const context={gen,success,bonus,before:originalBefore,survivor:s,target:healTarget};
+  originalEvent(game,s,"skill",context);
+  originalEvent(game,game.killer,"skill_other",context);
   if (s.isPlayer && gen) s.repairBlockedUntil = game.time + 0.35;
 }
 
@@ -181,6 +193,7 @@ export function updateSkillChecks(game, dt) {
         ? !!healTarget && healTarget.status === "injured" && (s.selfHealing || s.healingTargetId === healTarget.id)
         : !!gen && !gen.repaired && s.repairTargetId === gen.id && (s.status === "healthy" || s.status === "injured");
       if (!valid) continue;
+      const originalBefore=gen?.progress;
       if (pending.willSucceed) {
         if (mods.hyperfocus && pending.willBonus) s.hyperfocusStacks = Math.min(6, (s.hyperfocusStacks || 0) + 1);
         else if (mods.hyperfocus) s.hyperfocusStacks = 0;
@@ -201,7 +214,7 @@ export function updateSkillChecks(game, dt) {
         const mercilessStormFail = !!gen.mercilessStormActive;
         gen.mercilessStormActive = false;
         gen.progress = Math.max(0, gen.progress - SURVIVOR_BASE.skillFailPenalty * (killerMods.skillFailPenaltyMult || 1) * (mods.skillFailPenaltyMult || 1));
-        gen.blockedUntil = game.time + (mercilessStormFail ? 20 : SURVIVOR_BASE.skillFailStun);
+        gen.blockedUntil = Math.max(gen.blockedUntil || 0, game.time + (mercilessStormFail ? 20 : SURVIVOR_BASE.skillFailStun));
         gen.regressing = false;
         game.audio.skillFail();
         game.pushMessage(`${s.name} blew a generator!`);
@@ -216,6 +229,9 @@ export function updateSkillChecks(game, dt) {
         healTarget.healProgress = Math.max(0, (healTarget.healProgress || 0) - 0.03);
         game.audio.skillFail();
       }
+      const context={gen,success:pending.willSucceed,bonus:pending.willBonus,before:originalBefore,survivor:s,target:healTarget};
+      originalEvent(game,s,"skill",context);
+      originalEvent(game,game.killer,"skill_other",context);
     }
   }
 }
@@ -232,15 +248,20 @@ export function dropPallet(game, s, pallet) {
   addClue(game, pallet.x, pallet.y, "pallet");
   game.alertKillerTo(pallet.x, pallet.y, "pallet");
   const killer = game.killer;
+  let stunned = false;
   if (killer && killer.status !== "stunned" && !killer.vault) {
     const mods = getMods(game, s);
     const stunDur = Math.min(3, SURVIVOR_BASE.palletStun + (mods.palletStunBonus || 0));
     if (dist(killer.x, killer.y, pallet.x, pallet.y) < SURVIVOR_BASE.palletStunRadius) {
       game.stunKiller(stunDur);
+      stunned = true;
+      originalEvent(game,s,"pallet_stun",{pallet,target:killer});
+      originalEvent(game,killer,"pallet_stun",{pallet,target:s});
       s.stats.stuns++;
       game.pushMessage(`${s.isPlayer ? "You" : s.name} stunned the killer!`);
     }
   }
+  originalEvent(game,killer,"pallet_drop",{pallet,target:s,stunned});
   game.spawnBurst(pallet.x, pallet.y, "#a16207", 6);
   return true;
 }
@@ -286,7 +307,10 @@ export function startVault(game, entity, type, obj) {
   const resilience = entity.kind === "survivor" && entity.status === "injured" && mods.resilience ? 1.09 : 1;
   const fireUpMultiplier = isKiller && mods.fireUp ? 1 + 0.08 * Math.min(5, entity.fireUpStacks || 0) : 1;
   const spineChillMultiplier = !isKiller && game.time < (entity.spineChillUntil || 0) ? 1.1 : 1;
-  const duration = baseTime / vaultSpeed / (mods.allActionSpeed || 1) / resilience / fireUpMultiplier / spineChillMultiplier;
+  const originalVault={type,obj,perkSpeed:1};
+  originalEvent(game,entity,"vault_start",originalVault);
+  const extraVaultSpeed=Math.min(1.35,originalVault.perkSpeed*originalFactor(game,entity,"vault",{type,obj}));
+  const duration = baseTime / vaultSpeed / (mods.allActionSpeed || 1) / resilience / fireUpMultiplier / spineChillMultiplier / extraVaultSpeed;
   entity.vault = {
     fromX: entity.x,
     fromY: entity.y,
@@ -324,6 +348,8 @@ export function updateVault(game, entity, dt) {
     entity.x = v.toX;
     entity.y = v.toY;
     entity.vault = null;
+    originalEvent(game,entity,"vault",{type:v.type});
+    if(entity.kind==="survivor")originalEvent(game,game.killer,"survivor_vault",{type:v.type,target:entity});
     if (entity.kind === "killer") {
       entity.status = "idle";
     } else {
@@ -349,6 +375,7 @@ export function breakPalletInstant(game, k, pallet) {
   if (!pallet || pallet.state !== "down") return;
   pallet.state = "broken";
   k.stats.palletsBroken++;
+  originalEvent(game,k,"pallet_break",{pallet});
   game.audio.palletBreak();
   game.spawnBurst(pallet.x, pallet.y, "#a16207", 12);
   addClue(game, pallet.x, pallet.y, "pallet_break");
@@ -381,6 +408,7 @@ export function enterLocker(game, s, locker) {
 export function exitLocker(game, s, silent) {
   if (!s.inLockerId) return;
   const locker = game.lockers.find((l) => l.id === s.inLockerId);
+  const hiddenFor = game.time - (s.inLockerSince ?? game.time);
   if (locker) locker.occupantId = null;
   s.inLockerId = null;
   s.inLockerSince = 0;
@@ -415,6 +443,7 @@ export function exitLocker(game, s, silent) {
       s.visualAction.toY = s.y;
     }
   }
+  originalEvent(game,s,"locker_exit",{hiddenFor});
   if (!silent) {
     game.audio.vault();
     game.addClue(s.x, s.y, "locker");
@@ -509,6 +538,7 @@ export function hookSurvivor(game, k, s, hook) {
     if (survivor.id === s.id) continue;
     if (getMods(game, survivor).fastTrack) survivor.fastTrackTokens = Math.min(7, (survivor.fastTrackTokens || 0) + 1);
   }
+  originalEvent(game,k,"hook",{target:s,hook});
   game.audio.hook();
   game.pushMessage(`${s.isPlayer ? "You are" : s.name + " is"} hooked — stage ${Math.min(3, s.hookStage)}`);
   addClue(game, hook.x, hook.y, "hook");
@@ -596,6 +626,7 @@ export function rescueSurvivor(game, s, target) {
       game.applyStatusEffect?.(actor, "haste", rescuerMods.rescueHasteTime || 4);
     }
   }
+  if(s)originalEvent(game,s,"rescue",{target});
   game.audio.escape();
   if (s) game.pushMessage(`${s.isPlayer ? "You" : s.name} rescued ${target.isPlayer ? "you" : target.name}`);
   addClue(game, target.x, target.y, "rescue");
@@ -641,6 +672,7 @@ export function applyHit(game, k, s, isBasicAttack = false) {
     return true;
   }
   const mods = getMods(game, s);
+  const originalPreviousStatus=s.status;
   if (s.deliveranceRescuerId) {
     const rescuer = game.survivors.find((survivor) => survivor.id === s.deliveranceRescuerId);
     if (rescuer) { rescuer.deliverancePendingUntil = 0; rescuer.deliveranceReady = false; }
@@ -664,7 +696,7 @@ export function applyHit(game, k, s, isBasicAttack = false) {
     }
     s.repairTargetId = null;
   }
-  if (s.status === "healthy" && (game.hasStatusEffect?.(s, "exposed") || mods.oneHitDown || (game.mode === "killer" && game.cheats?.oneHitDown))) {
+  if (s.status === "healthy" && (game.hasStatusEffect?.(s, "exposed") || mods.oneHitDown || originalFlag(game,s,"oneHitDown") || (game.mode === "killer" && game.cheats?.oneHitDown))) {
     s.status = "downed";
     s.bleedoutStarted = false;
     s.bleedoutTimer = 90;
@@ -710,6 +742,11 @@ export function applyHit(game, k, s, isBasicAttack = false) {
     k.stats.downs++;
 
   }
+  if(s.status!==originalPreviousStatus) {
+    const context={target:s,previous:originalPreviousStatus,isBasicAttack};
+    originalEvent(game,k,"hit",context);
+    originalEvent(game,s,"hit",context);
+  }
   if (game.killer?.mods?.gearhead) game.killer.gearheadActiveUntil = game.time + 30;
   if (s.status === "downed" && game.killer?.mods?.corruptBlock && !game.killer.corruptEnded) {
     game.killer.corruptEnded = true;
@@ -725,6 +762,7 @@ export function applyHit(game, k, s, isBasicAttack = false) {
 
 export function killerSight(game, k, s, rangeOverride, coneOverride) {
   if (!s || s.inLockerId || s.status === "sacrificed" || s.status === "escaped") return false;
+  if(originalKillerAura(game,k,s))return true;
   const d = dist(k.x, k.y, s.x, s.y);
   const mods = k.mods || {};
   const implantAura = s.status === "implanted" ? (mods.implantAuraRangeBonus || 0) : 0;
@@ -744,6 +782,7 @@ export function killerSight(game, k, s, rangeOverride, coneOverride) {
 export function survivorSeesKiller(game, s) {
   const k = game.killer;
   if (!k || k.status === "escaped") return false;
+  if(originalSurvivorAura(game,s))return true;
   const d = dist(s.x, s.y, k.x, k.y);
   if (d < 120) return true;
   if (d > 360) return false;

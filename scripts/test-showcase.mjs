@@ -63,7 +63,19 @@ try {
     Object.assign(survivor, { status: "hooked", hookStage: 2, hookTimer: 20, hookId: hook.id, selfUnhookAttempts: 0, nextSelfUnhookAt: 0 });
     hook.survivorId = survivor.id;
     const rescues = survivor.stats.rescued;
-    assert.equal(game.attemptSelfUnhook(survivor), true);
+    // Last Resort now buys time, not a guaranteed escape. Exercise both the
+    // actual timer extension and the ordinary seeded 2% success path.
+    survivor.hookTimer = 7;
+    game.updateHooks(0);
+    assert.equal(survivor.hookTimer, 19, "Last Resort extends the second stage once");
+    survivor.hookTimer = 7;
+    game.updateHooks(0);
+    assert.equal(survivor.hookTimer, 7, "Last Resort cannot extend the timer twice");
+    const roll = Math.random;
+    try {
+      Math.random = () => 0.01;
+      assert.equal(game.attemptSelfUnhook(survivor), true);
+    } finally { Math.random = roll; }
     assert.equal(survivor.status, "injured");
     assert.equal(survivor.unhookedAt, game.time);
     assert.equal(hook.survivorId, null);
@@ -83,7 +95,7 @@ try {
     assert.equal(survivor.wiretapRepairCharge,0);
     assert.equal(game.activatePlayerPerk(survivor, "wiretap"), false);
 
-    Object.assign(survivor, { status: "hooked", hookStage: 2, hookTimer: 0.5, hookId: hook.id, selfUnhookAttempts: 0, nextSelfUnhookAt: 0, lastResortUsed: true });
+    Object.assign(survivor, { status: "hooked", hookStage: 2, hookTimer: 0.5, hookId: hook.id, selfUnhookAttempts: 0, nextSelfUnhookAt: 0 });
     hook.survivorId = survivor.id;
     const random = Math.random;
     try {
@@ -102,6 +114,81 @@ try {
     assert.equal(game.endgameCollapse.remaining, 42, "Shared activation must not reset an existing collapse");
   } finally { game.destroy(); }
   console.log("PASS: shared hook release, Dead Hard and idempotent gate transition");
+  // Exercise the actual interaction and world-update entry points for the new
+  // rules, not just their pure rule handlers.
+  const I = await vite.ssrLoadModule("/src/game/interactions.js");
+  const { computeModifiers } = await vite.ssrLoadModule("/src/game/perks.js");
+  const { originalRegression, originalKillerAura, originalFactor } = await vite.ssrLoadModule("/src/game/originalPerks.js");
+  const audio = new Proxy({}, { get: () => () => {} });
+  const near = (a,b) => assert.ok(Math.abs(a-b)<1e-8, `expected ${b}, got ${a}`);
+  const originalGame = new Game({
+    canvas:null,config:{mode:"killer",killerType:"stalker",perks:["hex_overgrowth","blackout_clause","hard_reset","scorched_circuit"],addons:[],killerAddons:[]},
+    input:{autoHit:false},audio,settings:{sound:false,debug:false},onSnapshot:()=>{},onEnd:()=>{},
+  });
+  try {
+    originalGame.time=50;
+    const [gen,other]=originalGame.generators;
+    Object.assign(gen,{progress:75,regressionEvents:0,kickLocked:false,repairingIds:[],blockedUntil:0});
+    Object.assign(other,{x:gen.x+70,y:gen.y,progress:60,repairingIds:[]});
+    for(const remaining of originalGame.generators.slice(2))remaining.progress=0;
+    const k=originalGame.killer;
+    k.action={type:"kick_gen",genId:gen.id,timer:0,duration:1};
+    originalGame.updateKiller(1);
+    near(gen.progress,70);
+    near(originalRegression(originalGame,gen),.30);
+    near(originalRegression(originalGame,other),.25);
+    const hex=originalGame.totems.find(t=>t.hexType==="hex_overgrowth");
+    assert.ok(hex,"Original Hex must use a real Totem");
+    originalGame.cleanseTotem(hex,null);
+    near(originalRegression(originalGame,other),0);
+    const [bot,...rest]=originalGame.survivors;
+    for(const sv of rest){sv.repairTargetId=null;sv.healingTargetId=null;sv.selfHealing=false;}
+    bot.mods=computeModifiers(["all_or_nothing","quick_repair","glass_cannon"]);
+    Object.assign(bot,{status:"healthy",x:gen.x,y:gen.y,repairTargetId:gen.id,skillTimer:20});
+    originalGame.updateSurvivorActions(0);
+    assert.ok(originalKillerAura(originalGame,k,bot),"Repairing the monitored Generator reveals the actual AI actor");
+    near(originalFactor(originalGame,bot,"repair",{gen}),1.35); // capped Quick Repair + Glass Cannon
+    const before=gen.progress;
+    bot.ai.pendingSkill={genId:gen.id,at:originalGame.time,willSucceed:true,willBonus:true};
+    originalGame.updateSkillChecks(0);
+    near(gen.progress,before+8); // base skill progress + original Great bonus
+    bot.ai.pendingSkill={genId:gen.id,at:originalGame.time,willSucceed:false,willBonus:false};
+    originalGame.updateSkillChecks(0);
+    near(gen.progress,before-3);
+    near(gen.blockedUntil,originalGame.time+3.2);
+    bot.hitProtectionUntil=0;
+    assert.ok(I.applyHit(originalGame,k,bot,true));
+    assert.equal(bot.status,"downed","Glass Cannon must change real hit resolution");
+  } finally { originalGame.destroy(); }
+
+  const survivorGame = new Game({
+    canvas:null,config:{mode:"survivor",killerType:"stalker",perks:["all_or_nothing","quick_thinker","safe_hands","safety_net"],addons:[],killerAddons:[]},
+    input:{autoHit:false},audio,settings:{sound:false,debug:false},onSnapshot:()=>{},onEnd:()=>{},
+  });
+  try {
+    survivorGame.time=100;
+    survivorGame.killer.mods=computeModifiers([]);
+    const s=survivorGame.playerSurvivor, gen=survivorGame.generators[0];
+    gen.progress=50;
+    I.startSkillCheck(survivorGame,s,gen);
+    assert.ok(s.skillCheck.bonusZoneWidth>0,"Original Great-check perks must expose a usable Great zone");
+    I.resolveSkillCheck(survivorGame,s,true,true);
+    near(gen.progress,58);
+    I.startSkillCheck(survivorGame,s,gen);
+    I.resolveSkillCheck(survivorGame,s,false);
+    near(gen.progress,47);
+    near(originalFactor(survivorGame,s,"skillZone",{gen}),1.35);
+    const t=survivorGame.survivors.find(x=>x!==s), hook=survivorGame.hooks[0];
+    t.mods=computeModifiers([]);
+    Object.assign(t,{status:"hooked",hookId:hook.id,hookStage:1,hookTimer:30,x:hook.x,y:hook.y});
+    hook.survivorId=t.id;
+    survivorGame.killer.x=hook.x+800;survivorGame.killer.y=hook.y;
+    I.rescueSurvivor(survivorGame,s,t);
+    near(t.healProgress,.2);
+    near(t.hitProtectionUntil,survivorGame.time+6);
+  } finally { survivorGame.destroy(); }
+  console.log("PASS: actual player/AI skill checks, generator damage, Hex Totems, aura marks, repair speed, hit resolution and rescue perks");
+
   const rushGame = new Game({
     canvas: null, config: { mode: "killer", killerType: "stalker", perks: [], addons: [], killerAddons: [] },
     input: { autoHit: false, getMove: () => ({x: 1, y: 0}) },

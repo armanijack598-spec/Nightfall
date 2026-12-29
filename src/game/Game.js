@@ -26,6 +26,7 @@ import {
 } from "./entities";
 import { computeModifiers, emptyModifiers, SURVIVOR_PERKS, KILLER_PERKS, ALL_PERKS, ADDON_CATALOGUE, KILLER_ADDONS, SURVIVOR_ITEMS } from "./perks";
 import * as I from "./interactions";
+import { ORIGINAL_HEX_IDS, originalEvent, originalFactor, originalFlag, originalRegression, originalSurvivorHaste, originalPerkHUD } from "./originalPerks.js";
 import { updateSurvivorAI } from "./ai/survivorAI";
 import { updateKillerAI, initKillerAI } from "./ai/killerAI";
 import { Renderer } from "./render";
@@ -240,6 +241,7 @@ export class Game {
     const hexTotemTypes = [];
     if (this.killer.mods?.hexRuin) hexTotemTypes.push("ruin");
     if (this.killer.mods?.devourHope) hexTotemTypes.push("devour");
+    hexTotemTypes.push(...ORIGINAL_HEX_IDS.filter(id => this.killer.mods?.originalPerks?.includes(id)));
     for (const hexType of hexTotemTypes) {
       const totem = this.totems.find((item) => !item.cleansed && !item.hex);
       if (totem) { totem.hex = true; totem.hexType = hexType; }
@@ -503,7 +505,8 @@ export class Game {
     const k = this.killer;
     if (!k || k.status === "stunned") return;
     const mods = k.mods || this.emptyMods;
-    const d = dur * (1 - (mods.stunResist || 0));
+    const d = dur * (1 - (mods.stunResist || 0)) * originalFactor(this,k,"stunDuration");
+    originalEvent(this,k,"stunned");
     if (k.carryingId) I.dropCarried(this, k, "stun");
     k.vault = null;
     k.action = null;
@@ -791,6 +794,8 @@ export class Game {
       if (k.trapsLeft <= 0) return;
       duration = 0.7 * (mods.trapPlaceTimeMult || 1);
     } else if (type === "open_locker") duration = 0.5;
+    if (type === "break_pallet") duration /= originalFactor(this,k,"breakPallet");
+    if (type === "kick_gen") duration /= originalFactor(this,k,"kickSpeed");
     if (this.cheats.instantActions) duration = 0.12;
     if (type === "close_hatch") duration /= this.recorderScale(k, "hatch");
     k.action = { type, timer: 0, duration, ...data };
@@ -894,7 +899,7 @@ export class Game {
   getSurvivorMovementSpeed(s, running = true, baseOverride = null) {
     const mods = s.mods || (s.isPlayer ? this.playerMods : this.emptyMods);
     let speed = baseOverride ?? (running ? SURVIVOR_BASE.runSpeed : SURVIVOR_BASE.walkSpeed);
-    if (s.status === "downed") return SURVIVOR_BASE.crawlSpeed * (mods.crawlSpeed || 1);
+    if (s.status === "downed") return SURVIVOR_BASE.crawlSpeed * (mods.crawlSpeed || 1) * originalFactor(this,s,"crawl");
     if (I.dist(s.x, s.y, this.killer.x, this.killer.y) > 300) speed *= mods.outsideTerrorSpeed || 1;
     if (this.powerOn) speed *= mods.endgameRunSpeed || 1;
     if (running) speed *= mods.runSpeed || 1;
@@ -907,7 +912,8 @@ export class Game {
     if (s.bloodPactHasteActive && obsession && I.dist(s.x, s.y, obsession.x, obsession.y) <= 16 * 28) speed *= 1.07;
     if (s.hasImplant) speed *= (this.killerDef.implant?.moveSpeedMult || 0.8) * (this.killer.mods?.implantMoveMult || 1);
     if (this.hasStatusEffect(s, "hindered")) speed *= 0.85;
-    if (this.time < (s.hasteUntil || 0)) speed *= s.hasteMult || 1;
+    speed *= Math.max(this.time < (s.hasteUntil || 0) ? s.hasteMult || 1 : 1, originalSurvivorHaste(this,s));
+    speed *= originalFactor(this,s,"survivorMove",{running});
     if (this.cheats.speedBoost) speed *= 1.45;
     if (this.cheats.superSpeed) speed *= 2.25;
     return speed;
@@ -916,8 +922,7 @@ export class Game {
   canSelfHeal(s) {
     if (!s || s.status !== "injured" || this.hasStatusEffect(s, "broken")) return false;
     const mods = s.mods || (s.isPlayer ? this.playerMods : this.emptyMods);
-    const perks = s.isPlayer ? (this.config.perks || []) : (s.perkIds || []);
-    return !mods.noMither && ((s.itemId === "medkit" && (s.itemCharges || 0) > 0) || perks.includes("self_medicate"));
+    return !mods.noMither && ((s.itemId === "medkit" && (s.itemCharges || 0) > 0) || originalFlag(this,s,"selfHeal"));
   }
 
   canDeadHard(s, running) {
@@ -987,19 +992,16 @@ export class Game {
   attemptSelfUnhook(s) {
     if (!s || s.status !== "hooked" || s.hookStage !== 2 || (s.selfUnhookAttempts || 0) >= 3 || s.hookTimer <= 0 || this.time < (s.nextSelfUnhookAt || 0)) return false;
     const mods = s.mods || (s.isPlayer ? this.playerMods : this.emptyMods);
-    const lastResort = !!mods.selfUnhookGuaranteed && !s.lastResortUsed;
     const deliverance = !!mods.deliverance && !!s.deliveranceReady && !s.deliveranceUsed;
-    const guaranteed = lastResort || deliverance;
+    const guaranteed = deliverance;
     s.selfUnhookAnimation = 0.65;
     s.nextSelfUnhookAt = this.time + 5;
     s.selfUnhookAttempts = (s.selfUnhookAttempts || 0) + 1;
     const success = guaranteed || Math.random() < 0.02;
-    if (guaranteed) {
-      if (!lastResort && deliverance) {
-        s.deliveranceUsed = true;
-        s.deliveranceReady = false;
-        this.applyStatusEffect(s, "broken", 120);
-      } else s.lastResortUsed = true;
+    if (deliverance) {
+      s.deliveranceUsed = true;
+      s.deliveranceReady = false;
+      this.applyStatusEffect(s, "broken", 120);
     }
     if (success) {
       s.selfUnhookSuccesses = (s.selfUnhookSuccesses || 0) + 1;
@@ -1145,7 +1147,7 @@ export class Game {
     const killerPerkSpeed = (1 + (killerMods.speedPerGen || 0) * this.gensDone + Math.min(0.4, (killerMods.speedPerHook || 0) * this.killer.stats.hooks)) * playWithFoodSpeed * noedSpeed * devourHaste;
     const trackingHealing = killerMods.trackHealing && this.survivors.some((s) => s.selfHealing || s.healingTargetId);
     const failureHaste = this.time < (this.killer.perkHasteUntil || 0) ? (killerMods.skillFailSpeedBoost || 1) : 1;
-    const chaseMultiplier = this.killer.ai?.state === "chase" ? (killerMods.chaseSpeed || 1) : 1;
+    const chaseMultiplier = (this.killer.ai?.state === "chase" ? (killerMods.chaseSpeed || 1) : 1) * originalFactor(this,this.killer,"killerMove");
     const recovery = this.killer.attack.phase === "recover" ? this.killer.attack : null;
     let recoverySpeed = 1;
     if (recovery) {
@@ -1796,6 +1798,8 @@ export class Game {
         this.enforceRecorderInvincibility();
       }
       const actionDt = dt * this.recorderScale(s, "pace");
+      originalEvent(this,s,"tick",{dt:actionDt});
+      if (!s.repairTargetId) s.originalRepairId = null;
       if (s.status === "downed") {
         if (!s.bleedoutStarted) {
           const downedMods = s.isPlayer ? this.playerMods : (s.mods || this.emptyMods);
@@ -1825,8 +1829,8 @@ export class Game {
       const movingForTrail = Math.hypot(s.vx || 0, s.vy || 0) > 8 || !!s.wasRunning;
       if (movingForTrail && this.time >= (s.nextScratchAt || 0)) {
         s.nextScratchAt = this.time + 0.22;
-        if (!lowProfileActive) {
-          this.trails.push({ type: "scratch", x: s.x, y: s.y, ownerId: s.id, t: this.time, expiresAt: this.time + 5 });
+        if (!lowProfileActive && !originalFlag(this,s,"scratchHidden")) {
+          this.trails.push({ type: "scratch", x: s.x, y: s.y, ownerId: s.id, t: this.time, expiresAt: this.time + 5 * originalFactor(this,s,"scratchLife") });
         }
       }
       if (s.status === "injured" && this.time >= (s.nextBloodAt || 0)) {
@@ -1837,7 +1841,7 @@ export class Game {
       }
       if (s.status === "injured" && this.time >= (s.nextGruntAt || 0)) {
         s.nextGruntAt = this.time + 4.5;
-        if (!lowProfileActive) this.noiseEvents.push({ type: "grunt", x: s.x, y: s.y, survivorId: s.id, strength: mods.noMither ? 0.25 : 1, t: this.time });
+        if (!lowProfileActive && !originalFlag(this,s,"gruntHidden")) this.noiseEvents.push({ type: "grunt", x: s.x, y: s.y, survivorId: s.id, strength: mods.noMither ? 0.25 : 1, t: this.time });
       }
       if (mods.spineChill && this.killer && this.time >= (s.spineChillReadyAt || 0) && this.time >= (s.spineChillUntil || 0)) {
         const gazeDistance = I.dist(s.x, s.y, this.killer.x, this.killer.y);
@@ -1907,8 +1911,14 @@ export class Game {
         if (valid) {
           gen.repairingIds.push(s.id);
           gen.regressing = false;
+          if (s.originalRepairId !== gen.id) {
+            s.originalRepairId = gen.id;
+            originalEvent(this,s,"repair_start",{gen});
+            originalEvent(this,this.killer,"repair_start",{gen,survivor:s});
+          }
         } else {
           s.repairTargetId = null;
+          s.originalRepairId = null;
         }
       }
 
@@ -1977,6 +1987,7 @@ export class Game {
               t.hasteMult = 1.5;
               this.applyStatusEffect(t, "haste", 5);
             }
+            originalEvent(this,s,"revive",{target:t});
             this.pushMessage(`${s.isPlayer ? "You" : s.name} revived ${t.isPlayer ? "you" : t.name}`);
             this.spawnBurst(t.x, t.y, "#22c55e", 6);
           }
@@ -1988,7 +1999,7 @@ export class Game {
         const t = this.survivors.find((o) => o.id === s.healingTargetId);
         if (t && t.status === "injured" && !this.hasStatusEffect(t, "broken") && !I.getMods(this, t).noMither && I.dist(s.x, s.y, t.x, t.y) < 46) {
           const medkitActive = s.itemId === "medkit" && (s.itemCharges || 0) > 0;
-          t.healProgress += (actionDt / SURVIVOR_BASE.healTime) * (mods.healSpeed || 1) * (mods.allActionSpeed || 1) * resilienceMultiplier * thanatophobiaFactor * wellMakeItMultiplier * (medkitActive ? 1.5 : 1) * (s.hasImplant ? 0.5 * (this.killer.mods?.implantActionMult || 1) : 1) * (this.hasStatusEffect(t, "mangled") ? 0.75 : 1);
+          t.healProgress += (actionDt / SURVIVOR_BASE.healTime) * (mods.healSpeed || 1) * (mods.allActionSpeed || 1) * resilienceMultiplier * thanatophobiaFactor * wellMakeItMultiplier * (medkitActive ? 1.5 : 1) * (s.hasImplant ? 0.5 * (this.killer.mods?.implantActionMult || 1) : 1) * (this.hasStatusEffect(t, "mangled") ? 0.75 : 1) * originalFactor(this,s,"heal",{target:t}) * originalFactor(this,this.killer,"healPressure",{survivor:s});
           if (medkitActive) {
             const nearbyStreetwise = this.survivors.some((ally) => ally !== s && ally.status !== "escaped" && ally.status !== "sacrificed" && (ally.mods?.streetwise || (ally.isPlayer && this.playerMods.streetwise)) && I.dist(ally.x, ally.y, s.x, s.y) <= 8 * 28);
             const streetwiseFactor = mods.streetwise || nearbyStreetwise ? 0.75 : 1;
@@ -2011,6 +2022,8 @@ export class Game {
               t.bloodPactHasteActive = true;
             }
             s.stats.healed++;
+            originalEvent(this,s,"heal",{target:t});
+            originalEvent(this,this.killer,"heal_other",{survivor:s,target:t});
             this.pushMessage(`${s.isPlayer ? "You" : s.name} healed ${t.isPlayer ? "you" : t.name}`);
             this.spawnBurst(t.x, t.y, "#22c55e", 6);
           }
@@ -2021,7 +2034,7 @@ export class Game {
       if (s.selfHealing && !this.canSelfHeal(s)) s.selfHealing = false;
       if (s.selfHealing && this.canSelfHeal(s)) {
         const medkitActive = s.itemId === "medkit" && (s.itemCharges || 0) > 0;
-        s.healProgress += (actionDt / SURVIVOR_BASE.selfHealTime) * (mods.selfHealSpeed || 1) * (mods.allActionSpeed || 1) * resilienceMultiplier * thanatophobiaFactor * (medkitActive ? 1.5 : 1) * (s.hasImplant ? 0.5 * (this.killer.mods?.implantActionMult || 1) : 1) * (this.hasStatusEffect(s, "mangled") ? 0.75 : 1);
+        s.healProgress += (actionDt / SURVIVOR_BASE.selfHealTime) * (mods.selfHealSpeed || 1) * (mods.allActionSpeed || 1) * resilienceMultiplier * thanatophobiaFactor * (medkitActive ? 1.5 : 1) * (s.hasImplant ? 0.5 * (this.killer.mods?.implantActionMult || 1) : 1) * (this.hasStatusEffect(s, "mangled") ? 0.75 : 1) * originalFactor(this,s,"selfHeal") * originalFactor(this,this.killer,"healPressure",{survivor:s});
         if (medkitActive) {
           const nearbyStreetwise = this.survivors.some((ally) => ally !== s && ally.status !== "escaped" && ally.status !== "sacrificed" && (ally.mods?.streetwise || (ally.isPlayer && this.playerMods.streetwise)) && I.dist(ally.x, ally.y, s.x, s.y) <= 8 * 28);
           const streetwiseFactor = mods.streetwise || nearbyStreetwise ? 0.75 : 1;
@@ -2041,16 +2054,15 @@ export class Game {
 
       // SELF RECOVER
       if (s.recovering && s.status === "downed") {
-        const canUnbreakable = !!mods.unbreakable && !s.unbreakableUsed && (!mods.selfUnhookGuaranteed || !s.lastResortUsed);
+        const canUnbreakable = !!mods.unbreakable && !s.unbreakableUsed;
         const canNoMither = !!mods.noMither;
         const canSelfRecover = canUnbreakable || canNoMither;
-        s.recoverProgress = Math.min(canSelfRecover ? 1 : 0.95, s.recoverProgress + (actionDt / SURVIVOR_BASE.selfRecoverTime) * (mods.selfRecoverSpeed || 1) * (mods.allActionSpeed || 1));
+        s.recoverProgress = Math.min(canSelfRecover ? 1 : 0.95, s.recoverProgress + (actionDt / SURVIVOR_BASE.selfRecoverTime) * (mods.selfRecoverSpeed || 1) * (mods.allActionSpeed || 1) * originalFactor(this,s,"recover"));
         if (canSelfRecover && s.recoverProgress >= 1) {
           s.status = "injured";
           s.recoverProgress = 0;
           if (canUnbreakable) {
             s.unbreakableUsed = true;
-            if (mods.selfUnhookGuaranteed) s.lastResortUsed = true;
           }
           s.bleedoutStarted = false;
           this.spawnBurst(s.x, s.y, "#86efac", 8);
@@ -2070,7 +2082,7 @@ export class Game {
         if (g && !g.open && I.dist(s.x, s.y, g.x, g.y) < 68 && (s.status === "healthy" || s.status === "injured") && this.time >= (g.blockedUntil || 0)) {
           const livingSurvivors = this.survivors.filter((survivor) => !["escaped", "sacrificed"].includes(survivor.status)).length;
           const wakeUpSpeed = mods.wakeUp ? 1.1 + 0.2 * Math.max(0, livingSurvivors - 1) : 1;
-          g.progress += (actionDt * (this.isRecorderActor(s) ? this.recorderScale(s, "gate") : 1)) / (SURVIVOR_BASE.gateOpenTime * (this.killer.mods?.gateSlow || 1)) * (mods.gateSpeed || 1) * wakeUpSpeed * (mods.allActionSpeed || 1) * resilienceMultiplier * (s.hasImplant ? 0.5 * (this.killer.mods?.implantActionMult || 1) : 1);
+          g.progress += (actionDt * (this.isRecorderActor(s) ? this.recorderScale(s, "gate") : 1)) / (SURVIVOR_BASE.gateOpenTime * (this.killer.mods?.gateSlow || 1)) * (mods.gateSpeed || 1) * wakeUpSpeed * (mods.allActionSpeed || 1) * resilienceMultiplier * (s.hasImplant ? 0.5 * (this.killer.mods?.implantActionMult || 1) : 1) * originalFactor(this,s,"gate",{gate:g}) * originalFactor(this,this.killer,"gatePressure",{gate:g});
           g.opening = true;
           if (!g.nextNoiseAt || this.time >= g.nextNoiseAt) {
             g.nextNoiseAt = this.time + 2.4;
@@ -2081,6 +2093,7 @@ export class Game {
             g.progress = 1;
             g.open = true;
             g.opening = false;
+            originalEvent(this,this.killer,"gate_open",{gate:g,survivor:s});
             this._opts = null;
             if (this.audio.gateOpenedAt) this.audio.gateOpenedAt(g.x, g.y);
             else this.audio.escape();
@@ -2133,13 +2146,13 @@ export class Game {
           const implantAction = sv?.hasImplant ? ((this.killerDef.implant?.actionSpeedMult || 0.5) * (this.killer.mods?.implantActionMult || 1)) : 1;
           const itemActive = sv?.itemId === "toolbox" && (sv.itemCharges || 0) > 0;
           let itemSpeed = 1;
-          const baseContribution = SURVIVOR_BASE.repairRate * mult * mods.repairSpeed * resilienceFactor * thanatophobiaRepairFactor * (mods.allActionSpeed || 1) * implantAction * this.recorderScale(sv, "pace") * (this.isRecorderActor(sv) ? this.recorderScale(sv, "generator") : 1);
+          const baseContribution = SURVIVOR_BASE.repairRate * mult * mods.repairSpeed * resilienceFactor * thanatophobiaRepairFactor * (mods.allActionSpeed || 1) * implantAction * this.recorderScale(sv, "pace") * (this.isRecorderActor(sv) ? this.recorderScale(sv, "generator") : 1) * originalFactor(this,sv,"repair",{gen}) * originalFactor(this,this.killer,"repairPressure",{gen,survivor:sv});
           if (itemActive) {
             const nearbyStreetwise = this.survivors.some((ally) => ally !== sv && ally.status !== "escaped" && ally.status !== "sacrificed" && (ally.mods?.streetwise || (ally.isPlayer && this.playerMods.streetwise)) && I.dist(ally.x, ally.y, sv.x, sv.y) <= 8 * 28);
             const ownStreetwise = !!mods.streetwise;
             const streetwiseFactor = ownStreetwise || nearbyStreetwise ? 0.75 : 1;
             const overwhelmingFactor = this.killer.mods?.overwhelming && I.dist(this.killer.x, this.killer.y, sv.x, sv.y) <= 32 * 28 ? 2 : 1;
-            const chargeCost = dt * streetwiseFactor * overwhelmingFactor;
+            const chargeCost = dt * streetwiseFactor * overwhelmingFactor * originalFactor(this,sv,"toolboxCost");
             itemSpeed = 1 + 0.30 * Math.min(1, sv.itemCharges / Math.max(chargeCost, Number.EPSILON));
             sv.itemCharges = Math.max(0, sv.itemCharges - chargeCost);
           }
@@ -2184,10 +2197,11 @@ export class Game {
           gen.regressing = false;
           for (const id of gen.repairingIds) {
             const sv = this.survivors.find((x) => x.id === id);
-            if (sv) sv.stats.repaired++;
+            if (sv) { sv.stats.repaired++; originalEvent(this,sv,"gen_complete",{gen}); }
           }
           gen.repairingIds.length = 0;
           this.gensDone++;
+          originalEvent(this,this.killer,"gen_complete",{gen});
           if (this.killer.mods?.fireUp) this.killer.fireUpStacks = Math.min(5, (this.killer.fireUpStacks || 0) + 1);
           if (this.killer.mods?.rancor) {
             for (const survivor of this.survivors) survivor.rancorAuraUntil = this.time + 3;
@@ -2216,6 +2230,7 @@ export class Game {
         const km = this.killer.mods || this.emptyMods;
         if (km.passiveRegression) reg += km.passiveRegression;
         if (km.hexRuin && this.isHexActive("ruin")) reg += 0.275;
+        reg += originalRegression(this,gen);
         if (reg > 0) {
           gen.progress = Math.max(0, gen.progress - reg * dt);
           if (gen.kickLocked && gen.kickUnlockProgress !== null && gen.progress <= gen.kickUnlockProgress + 0.0001) {
@@ -2257,6 +2272,7 @@ export class Game {
     if (!this.endgameCollapse) this.endgameCollapse = { remaining: 120, duration: 120 };
     for (const survivor of this.survivors) this.activateAdrenaline(survivor);
     for (const g of this.gates) g.powered = true;
+    originalEvent(this,this.killer,"power");
     for (const gen of this.generators) {
       if (!gen.repaired) {
         gen.blockedPermanently = true;
@@ -2276,6 +2292,7 @@ export class Game {
       if (this.isSurvivorInvincible(s) || s.status !== "hooked") continue;
       if (this.cheats.noHookTimer) continue;
       if (s.hookStage >= 3) continue;
+      originalEvent(this,s,"hook_tick");
       let drain = 1;
       if (s.hookStage >= 2) {
         // AI maintains the same grip that a human refreshes with the struggle action.
@@ -2489,7 +2506,8 @@ export class Game {
             const before = g.progress;
             const damage = Math.min(before, (5 + (mods.kickDamage || 0)) * this.recorderScale(k, "generator"));
             g.progress = Math.max(0, before - damage);
-            if (damage >= 2.5) g.regressionEvents++;
+            originalEvent(this,k,"kick",{gen:g,before});
+            if (before - g.progress >= 2.5) g.regressionEvents++;
             g.kickLocked = g.progress > 0;
             g.kickUnlockProgress = g.kickLocked ? Math.max(0, g.progress - 5) : null;
             g.kickRepairUnlockProgress = g.kickLocked ? Math.min(100, g.progress + 5) : null;
@@ -2762,7 +2780,7 @@ export class Game {
         powered: g.powered,
       })),
       loadout: {
-        perks: (this.config.perks || []).map((id) => { const perk = ALL_PERKS.find((item) => item.id === id); if (!perk) return null; const readyAt = perk.id === "sprint_burst" ? ps?.chasePerkReadyAt : perk.id === "lithe" ? ps?.postVaultReadyAt : perk.id === "dead_hard" ? ps?.deadHardReadyAt : 0; const total = perk.id === "sprint_burst" ? this.playerMods.chaseCooldown : perk.id === "lithe" ? this.playerMods.postVaultCooldown : perk.id === "dead_hard" ? 40 : 0; return { id: perk.id, name: perk.name, icon: perk.sourceIcon || perk.icon, implemented: perk.implemented !== false, stacks: perk.id === "fire_up" || perk.id === "play_food" ? this.gensDone : perk.id === "hex_devour" ? Math.min(5, this.killer.stats.hooks) : perk.id === "save_best" ? (this.killer.perkStacks?.save_best || 0) : perk.id === "iron_skin" ? Math.max(0, 1 - (ps?.perkHitCount || 0)) : 0, activeAbility: this.mode === "survivor" && ["dead_hard", "clairvoyance", "wiretap"].includes(perk.id), abilityReady: this.playerPerkState(ps, perk.id).ready, abilityReason: this.playerPerkState(ps, perk.id).reason, cooldownRemaining: Math.max(0, (readyAt || 0) - this.time), cooldownTotal: total || 0 }; }).filter(Boolean),
+        perks: (this.config.perks || []).map((id) => { const perk = ALL_PERKS.find((item) => item.id === id); if (!perk) return null; const readyAt = perk.id === "sprint_burst" ? ps?.chasePerkReadyAt : perk.id === "lithe" ? ps?.postVaultReadyAt : perk.id === "dead_hard" ? ps?.deadHardReadyAt : 0; const total = perk.id === "sprint_burst" ? this.playerMods.chaseCooldown : perk.id === "lithe" ? this.playerMods.postVaultCooldown : perk.id === "dead_hard" ? 40 : 0; return { id: perk.id, name: perk.name, icon: perk.sourceIcon || perk.icon, implemented: perk.implemented !== false, stacks: perk.id === "fire_up" || perk.id === "play_food" ? this.gensDone : perk.id === "hex_devour" ? Math.min(5, this.killer.stats.hooks) : perk.id === "save_best" ? (this.killer.perkStacks?.save_best || 0) : perk.id === "iron_skin" ? Math.max(0, 1 - (ps?.perkHitCount || 0)) : 0, activeAbility: this.mode === "survivor" && ["dead_hard", "clairvoyance", "wiretap"].includes(perk.id), abilityReady: this.playerPerkState(ps, perk.id).ready, abilityReason: this.playerPerkState(ps, perk.id).reason, cooldownRemaining: Math.max(0, (readyAt || 0) - this.time), cooldownTotal: total || 0, ...(originalPerkHUD(this, ps || k, perk.id) || {}) }; }).filter(Boolean),
         addons: (this.config.addons || []).map((id) => { const addon = ADDON_CATALOGUE.find((item) => item.id === id); return addon ? { id: addon.id, name: addon.name, rarity: addon.rarity, implemented: addon.implemented } : null; }).filter(Boolean),
       },
       player:

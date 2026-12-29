@@ -4,7 +4,7 @@
       "id": "ghost_walker",
       "icon": "👻",
       "name": "Ghost Walker",
-      "desc": "No footsteps while crouching. Infector cannot hear you when crouched.",
+      "desc": "Scratch Marks left while moving at 110 units per second or slower disappear after 1.25 seconds instead of 5.",
       "tag": "stealth",
       "unlock": 1
     },
@@ -12,7 +12,7 @@
       "id": "shadow_meld",
       "icon": "🌑",
       "name": "Shadow Meld",
-      "desc": "Crouch speed 50% faster. Blend into darkness faster.",
+      "desc": "After spending at least 3 seconds in a Locker, exit it to hide Scratch Marks and injury tracking noises for 6 seconds. 25-second cooldown.",
       "tag": "stealth",
       "unlock": 3
     },
@@ -20,7 +20,7 @@
       "id": "urban_evader",
       "icon": "🚶",
       "name": "Urban Evader",
-      "desc": "Walking makes no sound. Infector gets no audio cues from walking.",
+      "desc": "Walk 25% faster while the Killer is within 220 units. Does not increase running speed.",
       "tag": "stealth",
       "unlock": 8
     },
@@ -36,7 +36,7 @@
       "id": "marathoner",
       "icon": "🏃",
       "name": "Marathoner",
-      "desc": "Move 8% faster whenever you are outside the Infector's terror radius.",
+      "desc": "Run at least 120 units per second for 6 uninterrupted seconds while more than 260 units from the Killer to gain 6% running speed for 8 seconds. 30-second cooldown.",
       "tag": "speed",
       "unlock": 5
     },
@@ -60,7 +60,7 @@
       "id": "steady_hands",
       "icon": "🎯",
       "name": "Steady Hands",
-      "desc": "Skill check zones are 40% larger.",
+      "desc": "While repairing a Generator alone, Skill Check success zones are 25% wider.",
       "tag": "skill",
       "unlock": 1
     },
@@ -68,7 +68,7 @@
       "id": "perfect_focus",
       "icon": "🔮",
       "name": "Perfect Focus",
-      "desc": "Bonus (gold) skill check zones are 50% bigger.",
+      "desc": "On Generators with at least 50% progress, the Great zone occupies 60% more of the success zone, but the overall success zone is 15% narrower.",
       "tag": "skill",
       "unlock": 4
     },
@@ -84,7 +84,7 @@
       "id": "all_or_nothing",
       "icon": "🎲",
       "name": "All Or Nothing",
-      "desc": "Skill check success and bonus zones are 20% larger.",
+      "desc": "Great Generator Skill Checks grant 4 extra percentage points (18-second cooldown). Every failed Generator Skill Check costs 3 additional percentage points.",
       "tag": "skill",
       "unlock": 8
     },
@@ -100,7 +100,7 @@
       "id": "iron_skin",
       "icon": "🛡️",
       "name": "Iron Skin",
-      "desc": "Survive one extra hit. Healthy → Injured → Injured → Downed (3 hits to down).",
+      "desc": "While injured, successfully stunning the Killer with a Pallet clears Hindered and increases vault speed by 15% for 6 seconds. 35-second cooldown. Does not absorb hits.",
       "tag": "defense",
       "unlock": 2
     },
@@ -124,7 +124,7 @@
       "id": "self_medicate",
       "icon": "🧴",
       "name": "Self Medicate",
-      "desc": "Press E to heal from Injured to Healthy. 8s channel. Once per match.",
+      "desc": "You can heal yourself without a charged Med-Kit, at 70% of normal self-healing speed. A charged Med-Kit removes this penalty.",
       "tag": "recovery",
       "unlock": 1
     },
@@ -132,7 +132,7 @@
       "id": "field_medic",
       "icon": "⚕️",
       "name": "Field Medic",
-      "desc": "Self Medicate channels 50% faster. Start with a medkit.",
+      "desc": "While healthy, heal injured teammates 35% faster during the first half of their healing progress. Does not affect your own healing.",
       "tag": "recovery",
       "unlock": 3
     },
@@ -148,7 +148,7 @@
       "id": "sixth_sense",
       "icon": "🧠",
       "name": "Sixth Sense",
-      "desc": "See Infector direction as a red arrow when in terror radius.",
+      "desc": "When the Killer is within 280 units, reveal their Aura for 3 seconds. 35-second cooldown.",
       "tag": "awareness",
       "unlock": 1
     },
@@ -204,7 +204,7 @@
       "id": "glass_cannon",
       "icon": "💥",
       "name": "Glass Cannon",
-      "desc": "All actions 50% faster, but you go down in 1 hit from Healthy.",
+      "desc": "While healthy, repair Generators, heal other Survivors, and open Exit Gates 18% faster. A hit while healthy puts you directly into the Dying State.",
       "tag": "risk",
       "unlock": 6
     },
@@ -260,7 +260,7 @@
       "id": "quiet_step",
       "icon": "🐾",
       "name": "Quiet Step",
-      "desc": "Leave no blood trail while crouching and Injured.",
+      "desc": "While injured and standing still or walking at 110 units per second or slower, suppress injury tracking noises. Scratch Marks are unaffected.",
       "tag": "stealth",
       "unlock": 2
     },
@@ -292,7 +292,7 @@
       "id": "nimble_fingers",
       "icon": "🖐️",
       "name": "Nimble Fingers",
-      "desc": "Skill check needles move 15% slower.",
+      "desc": "While using a Toolbox to repair, your Toolbox charge consumption is reduced by 35%. No extra repair speed.",
       "tag": "skill",
       "unlock": 3
     },
@@ -348,7 +348,7 @@
       "id": "hyperaware",
       "icon": "🔭",
       "name": "Hyperaware",
-      "desc": "Your vision radius is 15% larger while Injured or worse.",
+      "desc": "When a damaging hit leaves you standing, reveal the Killer's Aura for 6 seconds. 40-second cooldown.",
       "tag": "awareness",
       "unlock": 2
     },
@@ -356,7 +356,7 @@
       "id": "built_different",
       "icon": "🪛",
       "name": "Built Different",
-      "desc": "Vault windows 15% faster.",
+      "desc": "While injured, vault dropped Pallets 25% faster. The bonus has a 20-second cooldown after use; Windows are unaffected.",
       "tag": "utility",
       "unlock": 3
     },
@@ -380,7 +380,7 @@
       "id": "high_stakes",
       "icon": "🎰",
       "name": "High Stakes",
-      "desc": "A gold skill check grants 3 additional generator progress; a missed skill check causes 3% more generator regression.",
+      "desc": "Repair Generators at 80% progress or higher 20% faster. Failed Skill Checks at those Generators cost 4 extra percentage points.",
       "tag": "risk",
       "unlock": 10
     },
@@ -396,7 +396,7 @@
       "id": "safety_net",
       "icon": "🕸️",
       "name": "Safety Net",
-      "desc": "Your second hook stage each match lasts 20% longer before progressing.",
+      "desc": "After you unhook a teammate, their existing hit-protection window is extended by 2 seconds. 35-second cooldown.",
       "tag": "team",
       "unlock": 4
     },
@@ -412,7 +412,7 @@
       "id": "safe_harbor",
       "icon": "⚓",
       "name": "Safe Harbor",
-      "desc": "While exit gates are powered, your hook-stage timer pauses.",
+      "desc": "Recover from the Dying State 50% faster while the Killer is farther than 260 units. Crawl 10% slower. Does not grant self-revival.",
       "tag": "escape",
       "unlock": 9
     }
@@ -491,7 +491,7 @@
     {
       "id": "lockdown",
       "name": "Lockdown",
-      "desc": "The hunter periodically Seals generators, pallets and windows, making them unusable until the Seal fades."
+      "desc": "Damage a Generator that had at least 60% progress to block it for 5 seconds. 35-second cooldown."
     },
     {
       "id": "iron_grip",
@@ -501,7 +501,7 @@
     {
       "id": "chain_hunt",
       "name": "Chain Hunt",
-      "desc": "While a survivor is hooked, their aura is revealed to the killer every 20 seconds."
+      "desc": "After hooking a Survivor, reveal the nearest other standing Survivor actively repairing a Generator within 500 units for 5 seconds. 30-second cooldown."
     },
     {
       "id": "no_way_out",

@@ -200,7 +200,17 @@ for (let i = 0; i < MATCHES; i++) {
   assert.ok(result.killerStats && ["hits", "hooks", "kicks", "palletsBroken", "trapsPlaced", "trapsTriggered", "downs", "sacrifices", "powerUses"].every((key) => typeof result.killerStats[key] === "number"), "Match result must preserve the killer's real gameplay statistics");
   assert.ok(result.survivors.every((survivor) => survivor.stats && ["repaired", "rescued", "healed", "vaults", "stuns", "abilityUses"].every((key) => typeof survivor.stats[key] === "number")), "Match result must preserve each survivor's real gameplay statistics");
   }
+  const originalPerkUsage = {};
+  for (const actor of [...game.survivors, game.killer]) {
+    const mods = actor.kind === "survivor" && actor.isPlayer ? game.playerMods : actor.mods;
+    for (const id of mods?.originalPerks || []) {
+      const counts = originalPerkUsage[id] ||= { equippedActors: 0, eventActivations: 0 };
+      counts.equippedActors++;
+      counts.eventActivations += actor.originalPerkStates?.[id]?.uses || 0;
+    }
+  }
   const row = {
+    originalPerkUsage,
     match: i + 1,
     seed, seedGroup: Number(process.env.BALANCE_SEED) || 12345, mapId: game.layout.mapId,
     ...Object.fromEntries(["checks","blocked","approaches","abandoned"].map(k => ["palletNav" + k[0].toUpperCase() + k.slice(1), game.survivors.some(s => s.ai?.palletDiagnostics) ? game.survivors.reduce((n,s) => n + (s.ai?.palletDiagnostics?.[k] || 0),0) : null])),
@@ -285,6 +295,15 @@ for (let i = 0; i < MATCHES; i++) {
   console.log(JSON.stringify(row));
 }
 
+// Passive/conditional perks can contribute without triggering an event; zero
+// activations must not be interpreted as zero gameplay value.
+const originalPerkUsage = {};
+for (const row of results) for (const [id, usage] of Object.entries(row.originalPerkUsage)) {
+  const counts = originalPerkUsage[id] ||= { equippedMatches: 0, equippedActors: 0, eventActivations: 0 };
+  counts.equippedMatches++;
+  counts.equippedActors += usage.equippedActors;
+  counts.eventActivations += usage.eventActivations;
+}
 const totalRuntime = results.reduce((sum, row) => sum + row.runtimeMs, 0);
 const completed = results.filter((row) => row.ended).length;
 const { mkdir, writeFile } = await import("node:fs/promises");
@@ -327,6 +346,7 @@ await writeFile(`${reportDir}/nightfall-match-metrics.json`, JSON.stringify({
   matchesCompletedNormally: completed,
   simulationTimeLimitSeconds: MAX_SECONDS,
   totalRunnerRuntimeMs: totalRuntime,
+  originalPerkUsage,
   results,
 }, null, 2) + "\n");
 const report = [

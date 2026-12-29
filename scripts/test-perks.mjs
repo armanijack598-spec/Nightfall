@@ -63,7 +63,7 @@ assert.ok(render.includes("ARENA_MATERIALS") && render.includes("workPulse"), "A
 checks.push("Dead Hard timing", "AI pallet saves during carry", "Downed AI loop positioning");
 assert.match(ai, /game\.getSurvivorMovementSpeed\(s, true, SURVIVOR_BASE\.runSpeed\)/, "Recorded survivor chase movement must respect Haste and movement modifiers");
 
-assert.ok(perks.includes('id: "last_resort"') && perks.includes("selfUnhookGuaranteed: true"), "Last Resort must grant a guaranteed self-unhook/self-recovery use");
+assert.ok(perks.includes('originalEntry("last_resort"') && !perks.includes("selfUnhookGuaranteed"), "Last Resort must use its redesigned timer extension, not the retired guaranteed escape");
 assert.ok(game.includes("attemptSelfUnhook(s)") && game.includes("s.hookStage !== 2") && game.includes("(s.selfUnhookAttempts || 0) >= 3") && game.includes("Math.random() < 0.02"), "Ordinary self-unhook must allow three 2% attempts during the second Hook Stage only");
 assert.ok(game.includes("/3 used, 2% chance each") && game.includes("First stage — wait for a teammate to unhook you."), "Hook prompts must explain three second-stage 2% attempts and first-stage rescue-only rules");
 assert.ok(game.includes("s.hookTimer = Math.max(0, s.hookTimer - 1.5)"), "Each failed self-unhook attempt must reduce the hook timer by 1.5 seconds");
@@ -88,7 +88,7 @@ assert.match(killerAI, /visible && hasDirectRoute\(game, k, target\.x, target\.y
 assert.match(perks, /item\.similarPerksOrAddons =/, "Exact/near duplicate effect groups must be surfaced for review");
 assert.match(perks, /gauze: \{ selfHealSpeed: 1\.25 \}/, "Gauze must be distinct from Clean Cloth");
 assert.match(perks, /lucky_coin: \{ avoidHitChance: 0\.2 \}/, "Lucky Coin must be distinct from Styptic");
-assert.match(perks, /safety_net: \{ unhookProtectionTime: 2 \}/, "Safety Net must have a distinct unhook-protection effect");
+assert.match(perks, /originalEntry\(perk.id, perk.name, "survivor"/, "Original catalogue perks must use the shared rule registry");
 assert.match(perks, /mods\.unhookProtectionTime \+= e\.unhookProtectionTime \?\? 0/, "Additional unhook protection must stack with the base protection");
 assert.match(perks, /unhookEnduranceTime: 10, unhookHaste: 1\.1, unhookHasteTime: 10/, "Borrowed Time must grant ten seconds of Endurance and ten percent Haste");
 assert.match(interactions, /target\.enduranceUntil = game\.time \+ targetMods\.unhookEnduranceTime[\s\S]{0,100}target\.enduranceAvailable = true/, "Borrowed Time Endurance must arm on unhook");
@@ -304,7 +304,7 @@ assert.match(game, /if \(s\.mods\.noMither\) s\.status = "injured"/, "No Mither 
 assert.match(game, /!I\.getMods\(this, t\)\.noMither/, "No Mither must prevent altruistic healing");
 assert.match(game, /canSelfHeal\(s\) \{[\s\S]{0,650}return !mods\.noMither &&/, "No Mither must prevent self-healing");
 assert.match(game, /canSelfHeal\(s\) \{[\s\S]{0,180}this\.hasStatusEffect\(s, "broken"\)/, "Broken must prevent self-healing");
-assert.match(game, /return !mods\.noMither && \(\(s\.itemId === "medkit" && \(s\.itemCharges \|\| 0\) > 0\) \|\| perks\.includes\("self_medicate"\)\)/, "Self-healing requires a charged Med-Kit or Self Medicate");
+assert.match(game, /return !mods\.noMither && \(\(s\.itemId === "medkit" && \(s\.itemCharges \|\| 0\) > 0\) \|\| originalFlag\(this,s,"selfHeal"\)\)/, "Self-healing requires a charged Med-Kit or Self Medicate");
 assert.match(game, /const canNoMither = !!mods\.noMither[\s\S]{0,450}if \(canSelfRecover && s\.recoverProgress >= 1\)/, "No Mither must allow full self-recovery");
 assert.match(game, /if \(mods\.buckleUp\)[\s\S]{0,180}t\.hasteMult = 1\.5/, "Buckle Up must grant 50% Haste after a revive");
 assert.match(render, /const buckleUpReveal = [\s\S]{0,600}buckleUp/, "Buckle Up must reveal the Killer Aura during a revive");
@@ -316,7 +316,7 @@ assert.match(game, /if \(s\.mods\.noMither\) s\.status = "injured"/, "No Mither 
 assert.match(game, /!I\.getMods\(this, t\)\.noMither/, "No Mither must prevent altruistic healing");
 assert.match(game, /canSelfHeal\(s\) \{[\s\S]{0,650}return !mods\.noMither &&/, "No Mither must prevent self-healing");
 assert.match(game, /canSelfHeal\(s\) \{[\s\S]{0,180}this\.hasStatusEffect\(s, "broken"\)/, "Broken must prevent self-healing");
-assert.match(game, /return !mods\.noMither && \(\(s\.itemId === "medkit" && \(s\.itemCharges \|\| 0\) > 0\) \|\| perks\.includes\("self_medicate"\)\)/, "Self-healing requires a charged Med-Kit or Self Medicate");
+assert.match(game, /return !mods\.noMither && \(\(s\.itemId === "medkit" && \(s\.itemCharges \|\| 0\) > 0\) \|\| originalFlag\(this,s,"selfHeal"\)\)/, "Self-healing requires a charged Med-Kit or Self Medicate");
 assert.match(game, /const canNoMither = !!mods\.noMither[\s\S]{0,450}if \(canSelfRecover && s\.recoverProgress >= 1\)/, "No Mither must allow full self-recovery");
 assert.match(game, /if \(mods\.buckleUp\)[\s\S]{0,180}t\.hasteMult = 1\.5/, "Buckle Up must grant 50% Haste after a revive");
 assert.match(render, /const buckleUpReveal = [\s\S]{0,600}buckleUp/, "Buckle Up must reveal the Killer Aura during a revive");
@@ -369,7 +369,7 @@ assert.match(render, /mods\.clairvoyance && game\.time < \(ps\.clairvoyanceUntil
 
 assert.match(perks, /low_profile: \{ description:[^\n]*implemented: true, effects: \{ lowProfile: true \}/, "Low Profile must be implemented");
 assert.match(game, /remainingSurvivors\.length === 1 && !s\.lowProfileTriggered[\s\S]{0,120}s\.lowProfileUntil = this\.time \+ 90/, "Low Profile must activate for 90 seconds when the Survivor is last alive");
-assert.match(game, /if \(!lowProfileActive\)[\s\S]{0,180}type: "scratch"/, "Low Profile must suppress Scratch Mark trails");
+assert.match(game, /if \(!lowProfileActive && !originalFlag\(this,s,"scratchHidden"\)\)[\s\S]{0,180}type: "scratch"/, "Low Profile must suppress Scratch Mark trails");
 assert.match(game, /if \(!lowProfileActive && !mods\.noMither\)[\s\S]{0,180}type: "blood"/, "Low Profile and No Mither must suppress Blood Pool trails");
 assert.match(render, /_drawTrails\(ctx, game, inView\)[\s\S]{0,120}game\.mode !== "killer"/, "Only the Killer must see survivor tracking trails");
 
@@ -406,7 +406,7 @@ assert.match(perks, /streetwise: false,[\s\S]{0,50}overwhelming: false/, "Item p
 
 // Load the actual catalogue with its JSON dependency inlined for Node 20/24.
 const { PERK_ART, getPerkArt } = await import("../src/game/perkArt.js");
-const catalogueModule = perks.replace('import sourceCatalogue from "./sourceCatalogue.json";', 'const sourceCatalogue = ' + JSON.stringify(sourceCatalogue) + ';');
+const catalogueModule = perks.replace('import sourceCatalogue from "./sourceCatalogue.json";', 'const sourceCatalogue = ' + JSON.stringify(sourceCatalogue) + ';').replace('"./originalPerks.js"', JSON.stringify(new URL("../src/game/originalPerks.js", import.meta.url).href));
 const { ALL_PERKS: actualPerks } = await import("data:text/javascript," + encodeURIComponent(catalogueModule));
 assert.equal(Object.keys(PERK_ART).length, actualPerks.length, "Every perk must have its own illustration");
 assert.equal(new Set(Object.values(PERK_ART)).size, actualPerks.length, "Perk illustrations must not be duplicates");
