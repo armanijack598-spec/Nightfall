@@ -890,6 +890,13 @@ export class Game {
     return speed;
   }
 
+  canSelfHeal(s) {
+    if (!s || s.status !== "injured" || this.hasStatusEffect(s, "broken")) return false;
+    const mods = s.mods || (s.isPlayer ? this.playerMods : this.emptyMods);
+    const perks = s.isPlayer ? (this.config.perks || []) : (s.perkIds || []);
+    return !mods.noMither && ((s.itemId === "medkit" && (s.itemCharges || 0) > 0) || perks.includes("self_medicate"));
+  }
+
   attemptSelfUnhook(s) {
     if (!s || s.status !== "hooked" || s.hookStage !== 2 || (s.selfUnhookAttempts || 0) >= 3 || this.time < (s.nextSelfUnhookAt || 0)) return false;
     const mods = s.mods || (s.isPlayer ? this.playerMods : this.emptyMods);
@@ -1527,7 +1534,7 @@ export class Game {
     }
     if (best) return { type: "locker_enter", hold: false, obj: best, label: "Hide in locker" };
 
-    if (s.status === "injured" && !this.hasStatusEffect(s, "broken")) return { type: "self_heal", hold: true, label: "Hold still to heal" };
+    if (this.canSelfHeal(s)) return { type: "self_heal", hold: true, label: "Hold still to heal" };
     return null;
   }
 
@@ -1951,9 +1958,10 @@ export class Game {
       }
 
       // SELF HEAL
-      if (s.selfHealing && s.status === "injured" && !mods.noMither && !this.hasStatusEffect(s, "broken")) {
+      if (s.selfHealing && !this.canSelfHeal(s)) s.selfHealing = false;
+      if (s.selfHealing && this.canSelfHeal(s)) {
         const medkitActive = s.itemId === "medkit" && (s.itemCharges || 0) > 0;
-        s.healProgress += (actionDt / SURVIVOR_BASE.selfHealTime) * (mods.selfHealSpeed || 1) * (mods.allActionSpeed || 1) * resilienceMultiplier * thanatophobiaFactor * (medkitActive ? 1.5 : 1) * (this.hasStatusEffect(s, "mangled") ? 0.75 : 1);
+        s.healProgress += (actionDt / SURVIVOR_BASE.selfHealTime) * (mods.selfHealSpeed || 1) * (mods.allActionSpeed || 1) * resilienceMultiplier * thanatophobiaFactor * (medkitActive ? 1.5 : 1) * (s.hasImplant ? 0.5 * (this.killer.mods?.implantActionMult || 1) : 1) * (this.hasStatusEffect(s, "mangled") ? 0.75 : 1);
         if (medkitActive) {
           const nearbyStreetwise = this.survivors.some((ally) => ally !== s && ally.status !== "escaped" && ally.status !== "sacrificed" && (ally.mods?.streetwise || (ally.isPlayer && this.playerMods.streetwise)) && I.dist(ally.x, ally.y, s.x, s.y) <= 8 * 28);
           const streetwiseFactor = mods.streetwise || nearbyStreetwise ? 0.75 : 1;
