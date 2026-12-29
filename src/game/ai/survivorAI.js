@@ -359,7 +359,7 @@ function decide(game, s) {
       return;
     }
     const unsafeSelfHealSpot = game.hooks.some(h => dist(s.x,s.y,h.x,h.y) < 145 && (h.survivorId || time - (h.lastUnhookedAt || -999) < 25));
-    if (s.status === "injured" && p.healPriority * 50 > 20 && !unsafeSelfHealSpot) {
+    if (game.canSelfHeal(s) && p.healPriority * 50 > 20 && !unsafeSelfHealSpot) {
       ai.action = "heal";
       ai.targetId = s.id;
       ai.target = { type: "self" };
@@ -909,6 +909,11 @@ function executeRevive(game, s, dt, opts) {
 function executeHeal(game, s, dt, opts) {
   const ai = s.ai;
   if (ai.targetId === s.id) {
+    if (!game.canSelfHeal(s)) {
+      ai.action = "idle";
+      s.selfHealing = false;
+      return;
+    }
     s.vx = 0;
     s.vy = 0;
     s.selfHealing = true;
