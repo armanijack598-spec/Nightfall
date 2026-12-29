@@ -132,7 +132,9 @@ try {
     Object.assign(other,{x:gen.x+70,y:gen.y,progress:60,repairingIds:[]});
     for(const remaining of originalGame.generators.slice(2))remaining.progress=0;
     const k=originalGame.killer;
-    k.action={type:"kick_gen",genId:gen.id,timer:0,duration:1};
+    Object.assign(k,{x:gen.x,y:gen.y});
+    assert.equal(originalGame.startKillerAction(k,"kick_gen",{genId:gen.id}),true);
+    k.action.duration=1;
     originalGame.updateKiller(1);
     near(gen.progress,70);
     near(originalRegression(originalGame,gen),.30);
@@ -170,6 +172,7 @@ try {
     survivorGame.killer.mods=computeModifiers([]);
     const s=survivorGame.playerSurvivor, gen=survivorGame.generators[0];
     gen.progress=50;
+    Object.assign(s,{x:gen.x,y:gen.y,repairTargetId:gen.id});
     I.startSkillCheck(survivorGame,s,gen);
     assert.ok(s.skillCheck.bonusZoneWidth>0,"Original Great-check perks must expose a usable Great zone");
     I.resolveSkillCheck(survivorGame,s,true,true);

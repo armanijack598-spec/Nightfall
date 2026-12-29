@@ -259,6 +259,7 @@ export class Game {
 
   // ---------- loop ----------
   start() {
+    if (this.running || this.ended) return;
     this.running = true;
     if (typeof PerformanceObserver !== "undefined" && PerformanceObserver.supportedEntryTypes?.includes("longtask")) {
       try {
@@ -301,7 +302,7 @@ export class Game {
       let steps = 0;
       const updateStart = performance.now();
       const maxSteps = 5;
-      while (this.acc >= FIXED_STEP && steps < maxSteps) {
+      while (this.acc >= FIXED_STEP && steps < maxSteps && !this.ended && !this.paused && this.running) {
         this.update(FIXED_STEP);
         if (this.input?.endFrame) this.input.endFrame();
         this.acc -= FIXED_STEP;
@@ -671,7 +672,6 @@ export class Game {
   shootSpores(k) {
     if (!k || k.abilityCooldown > 0 || (k.sporeCharge || 0) <= 0) return;
     if ((k.sporeAiFiringUntil || 0) <= this.time) {
-      k.stats.powerUses = (k.stats.powerUses || 0) + 1;
       k.sporeWindup = 0;
     }
     k.sporeAiFiringUntil = this.time + 0.7;
@@ -683,13 +683,14 @@ export class Game {
     const k = this.killer;
     const ab = this.killerDef.ability;
     if (this.mode === "killer" && this.input.aimDirection) k.facing = Math.atan2(this.input.aimDirection.y, this.input.aimDirection.x);
-    const playerFiring = this.mode === "killer" && this.input.isHeld("ability");
+    const playerFiring = k.isPlayer && !this.config.simulationAI && this.input.isHeld("ability");
     const aiFiring = (!k.isPlayer || this.config.simulationAI) && this.time < (k.sporeAiFiringUntil || 0);
     const requested = (playerFiring || aiFiring) && k.status === "idle" && !k.carryingId && !k.action && !k.vault && k.attack.phase === "ready" && !k.sporeRecharging && k.abilityCooldown <= 0;
     if (!requested) {
       this.sporeStream = null;
       k.sporeWindup = 0;
-      const regenRate = k.sporeRecharging ? 12.5 : 8;
+      k.sporeEmitting = false;
+      const regenRate = (k.sporeRecharging ? 100 / (ab.rechargeTime || 8) : 8) / (k.mods?.sporeRechargeMult || 1);
       k.sporeCharge = Math.min(100, (k.sporeCharge || 0) + regenRate * dt);
       if (k.sporeRecharging && k.sporeCharge >= 100) {
         k.sporeRecharging = false;
@@ -721,6 +722,7 @@ export class Game {
       return;
     }
 
+    if (!k.sporeEmitting) { k.sporeEmitting = true; k.stats.powerUses = (k.stats.powerUses || 0) + 1; }
     const drain = (ab.chargeDrainPerSecond || 20) * (k.mods?.sporeChargeDrainMult || 1);
     const chargeBefore = k.sporeCharge || 0;
     const activeDt = Math.min(dt, chargeBefore / drain);
@@ -744,6 +746,8 @@ export class Game {
       if (this.isSurvivorInvincible(survivor)) continue;
       const corruptPurge = this.time < (k.corruptPurgeUntil || 0);
       if ((survivor.hasImplant && !corruptPurge) || !["healthy", "injured"].includes(survivor.status) || survivor.inLockerId) continue;
+      if ((survivor.x-k.x)*dx+(survivor.y-k.y)*dy < 0 ||
+          !hasLOS(this.map,k.x,k.y,survivor.x,survivor.y)) continue;
       const t = Math.max(0, Math.min(1, ((survivor.x - sx) * (ex - sx) + (survivor.y - sy) * (ey - sy)) / segLenSq));
       const px = sx + (ex - sx) * t, py = sy + (ey - sy) * t;
       if (I.dist(px, py, survivor.x, survivor.y) > width + survivor.radius) continue;
@@ -772,9 +776,51 @@ export class Game {
     }
   }
 
+  consumeCorruptedStation(k, box) {
+    if (k.type !== "infector" || k.status !== "idle" || k.carryingId || k.action ||
+        k.abilityState || k.attack.phase !== "ready" || !box?.corrupted ||
+        !this.removalBoxes.includes(box) || I.dist(k.x,k.y,box.x,box.y) >= 52) return false;
+    box.corrupted = false;
+    k.corruptPurgeUntil = this.time + 45 * (k.mods?.sporeCorruptDurationMult || 1);
+    this.pushMessage("Corrupt Purge acquired! Your spores can now injure and down Survivors.");
+    this.spawnBurst(k.x,k.y,"#fb7185",14);
+    return true;
+  }
+
+  canKillerAction(k, type, data = {}) {
+    if (!k || ["stunned","vaulting","dormant"].includes(k.status) || k.abilityState || k.attack.phase !== "ready") return false;
+    const near = (obj, range) => !!obj && I.dist(k.x,k.y,obj.x,obj.y) < range;
+    if (type === "hook") {
+      const h = this.hooks.find(h => h.id === data.hookId);
+      const target = this.survivors.find(s => s.id === data.survivorId);
+      return near(h,48) && !!target && target.status === "carried" && k.carryingId === target.id &&
+        !h.survivorId && this.time >= (h.cooldownUntil || 0) && this.time >= (h.sabotagedUntil || 0);
+    }
+    if (type === "break_pallet") {
+      const p = this.pallets.find(p => p.id === data.palletId);
+      return near(p,50) && p.state === "down";
+    }
+    if (k.carryingId) return false;
+    if (type === "pickup") {
+      const s = this.survivors.find(s => s.id === data.survivorId);
+      return near(s,40) && !this.isSurvivorInvincible(s) && !s.inLockerId &&
+        (s.status === "downed" || (s.status === "injured" && this.time < (s.pinnedUntil || 0)));
+    }
+    if (type === "kick_gen") {
+      const g = this.generators.find(g => g.id === data.genId);
+      return near(g,52) && !this.powerOn && !g.repaired && !g.blockedPermanently &&
+        this.time >= (g.blockedUntil || 0) && !g.kickLocked && g.regressionEvents < 8 && g.progress > 0 && g.repairingIds.length === 0;
+    }
+    if (type === "open_locker") return near(this.lockers.find(l => l.id === data.lockerId),50);
+    if (type === "close_hatch") return near(this.hatch,50) && this.hatch.open;
+    if (type === "place_trap") return k.type === "trapper" && k.trapsLeft > 0 && !this.isSolidFor(k,k.x,k.y) &&
+      !this.traps.some(t => I.dist(k.x,k.y,t.x,t.y) < 32);
+    return false;
+  }
+
   startKillerAction(k, type, data) {
     if (k.action || k.status === "stunned" || k.status === "vaulting" || k.attack.phase !== "ready") return;
-    if (k.abilityState) return;
+    if (k.abilityState || !this.canKillerAction(k,type,data)) return false;
     const mods = k.mods || this.emptyMods;
     let duration = 0.5;
     const fireUpMultiplier = mods.fireUp ? 1 + 0.08 * Math.min(5, k.fireUpStacks || 0) : 1;
@@ -802,20 +848,21 @@ export class Game {
     k.vx = 0;
     k.vy = 0;
     if (type === "place_trap") k.abilityCooldown = this.killerDef.ability.cooldown;
+    return true;
   }
 
   placeTrap(k) {
     const ab = this.killerDef.ability;
-    if (k.trapsLeft <= 0) return;
+    if (!this.canKillerAction(k,"place_trap")) return false;
     k.trapsLeft--;
     const trap = createTrap(k.x, k.y, k.id);
     trap.armTimer = ab.armTime / (k.mods?.trapArmSpeed || 1);
     trap.radius = (trap.radius || 18) * (k.mods?.trapRadiusMult || 1);
-    if (k.ai && k.ai.trapSpots) {
+    if ((!k.isPlayer || this.config.simulationAI) && k.ai && k.ai.trapSpots) {
       let best = null;
       let bd = 80;
       for (const sp of k.ai.trapSpots) {
-        if (sp.placed) continue;
+        if (sp.placed || this.isSolidFor(k,sp.x,sp.y) || this.traps.some(t => I.dist(sp.x,sp.y,t.x,t.y) < 32)) continue;
         const d = I.dist(k.x, k.y, sp.x, sp.y);
         if (d < bd) {
           bd = d;
@@ -835,6 +882,7 @@ export class Game {
     k.abilityCooldown = ab.cooldown * (k.mods?.abilityCooldownMult || 1);
     this.audio.tone(240, 0.12, "triangle", 0.16);
     this.pushMessage(`${k.isPlayer ? "You" : k.name} placed a trap`);
+    return true;
   }
 
   activateAdrenaline(s) {
@@ -920,7 +968,7 @@ export class Game {
   }
 
   canSelfHeal(s) {
-    if (!s || s.status !== "injured" || this.hasStatusEffect(s, "broken")) return false;
+    if (!I.canWork(this, s) || s.status !== "injured" || this.hasStatusEffect(s, "broken")) return false;
     const mods = s.mods || (s.isPlayer ? this.playerMods : this.emptyMods);
     return !mods.noMither && ((s.itemId === "medkit" && (s.itemCharges || 0) > 0) || originalFlag(this,s,"selfHeal"));
   }
@@ -1078,7 +1126,7 @@ export class Game {
     s.implantKeyBoxId = null;
     s.implantSearched = [];
     s.removingImplant = false;
-    if (s.status !== "hooked" && s.status !== "carried") s.status = "injured";
+    if (s.status === "healthy") s.status = "injured";
     this.applyStatusEffect(s, "exhausted", 12);
     this.pushMessage("Implant removed. The Infector remains in the trial.");
     this.spawnBurst(s.x, s.y, "#86efac", 8);
@@ -1089,7 +1137,7 @@ export class Game {
     this.updateStatusEffects(dt);
     if (this.killerType !== "infector") return;
     for (const s of this.survivors) {
-      if (this.isSurvivorInvincible(s)) continue;
+      if (this.isSurvivorInvincible(s) || ["escaped","sacrificed"].includes(s.status)) continue;
       if (!s.hasImplant && (s.infection || 0) > 0 && this.time - (s.infectionLastHitAt || 0) > ((this.killerDef.implant.infectionDecayDelay || 12) * (this.killer.mods?.sporeDecayDelayMult || 1))) {
         s.infection = Math.max(0, s.infection - this.killerDef.implant.infectionDecayRate * (this.killer.mods?.sporeDecayMult || 1) * dt);
       }
@@ -1101,6 +1149,16 @@ export class Game {
 
   sacrificeSurvivor(s, k) {
     if (this.isSurvivorInvincible(s) || s.status === "sacrificed") return;
+    if (s.status === "escaped") return;
+    if (s.inLockerId) {
+      const locker = this.lockers.find(l => l.id === s.inLockerId);
+      if (locker?.occupantId === s.id) locker.occupantId = null;
+      s.inLockerId = null;
+    }
+    if (k?.carryingId === s.id) { k.carryingId = null; k.action = null; k.status = "idle"; }
+    s.carriedBy = null;
+    s.pinnedUntil = 0;
+    I.clearSurvivorWork(s);
     s.status = "sacrificed";
     s.hookStage = 3;
     s.hookTimer = 0;
@@ -1120,6 +1178,7 @@ export class Game {
 
   // ---------- update ----------
   update(dt) {
+    if (this.ended || this.paused) return;
     this.time += dt;
     if (this.killer?.mods?.whispers) {
       const nearby = this.survivors.some((survivor) =>
@@ -1279,7 +1338,7 @@ export class Game {
     }
     const primaryPressed = input.consumePressed("primary");
     const secondaryPressed = input.consumePressed("secondary");
-    const interactPressed = primaryPressed || secondaryPressed;
+    let interactPressed = primaryPressed || secondaryPressed;
     const interactHeld = input.isHeld("primary") || input.isHeld("secondary");
     const abilityPressed = input.consumePressed("ability");
     const survivorMods = this.playerMods;
@@ -1302,6 +1361,7 @@ export class Game {
       const bonus = success && sc.bonusZoneWidth > 0 && diff >= sc.bonusZoneStart && diff <= sc.bonusZoneStart + sc.bonusZoneWidth;
       I.resolveSkillCheck(this, s, success, bonus);
       if (this.audio) this.audio.click();
+      interactPressed = false;
     }
 
     if (s.status === "hooked") {
@@ -1374,7 +1434,12 @@ export class Game {
 
     s.hatchInteracting = false;
     s.removingImplant = false;
-    const ctx = this.getSurvivorContext(s);
+    let ctx = this.getSurvivorContext(s);
+    if (s.skillCheck && I.canWork(this,s)) {
+      const sc = s.skillCheck;
+      const target = sc.targetType === "heal" ? this.survivors.find(t => t.id === sc.targetId) : this.generators.find(g => g.id === sc.genId);
+      if (target) ctx = { type: sc.targetType === "heal" ? (target === s ? "self_heal" : "heal") : "repair", hold:true, obj:target, label:"Complete the skill check" };
+    }
     this.playerContext = ctx;
     if (ctx && !s.vault) {
       if (ctx.type === "locker_exit") {
@@ -1414,7 +1479,7 @@ export class Game {
                 s.removingImplant = true;
                 break;
               case "self_heal":
-                if (move.x === 0 && move.y === 0 && !s.skillCheck) s.selfHealing = true;
+                if (move.x === 0 && move.y === 0) s.selfHealing = true;
                 break;
               default:
                 break;
@@ -1471,7 +1536,7 @@ export class Game {
     best = null;
     bd = 46;
     for (const o of this.survivors) {
-      if (o.id === s.id || o.status !== "injured" || this.hasStatusEffect(o, "broken")) continue;
+      if (!I.canHealOther(this, s, o)) continue;
       const d = I.dist(s.x, s.y, o.x, o.y);
       if (d < bd) { bd = d; best = o; }
     }
@@ -1650,7 +1715,7 @@ export class Game {
     const autoHitReady = input.autoHit && k.attack.phase === "ready" && k.attack.cooldown <= 0 && !k.carryingId && !busy && k.status === "idle";
     const hasAutoHitTarget = autoHitReady && this.survivors.some((s) => {
       if ((s.status !== "healthy" && s.status !== "injured") || s.inLockerId) return false;
-      return I.dist(k.x, k.y, s.x, s.y) <= this.killerDef.attackRange + s.radius + (this.cheats.longReach ? 28 : 16);
+      return hasLOS(this.map,k.x,k.y,s.x,s.y) && I.dist(k.x, k.y, s.x, s.y) <= this.killerDef.attackRange + s.radius + (this.cheats.longReach ? 28 : 16);
     });
     const wantsRush = k.type === "stalker" && (mobilityPressed || abilityPressed);
     if (wantsRush && !busy && k.status === "idle") {
@@ -1672,12 +1737,7 @@ export class Game {
           I.dropCarried(this, k, "manual");
           break;
         case "drink_pool":
-          if (ctx.obj?.corrupted && this.killerType === "infector") {
-            ctx.obj.corrupted = false;
-            k.corruptPurgeUntil = this.time + 45 * (k.mods?.sporeCorruptDurationMult || 1);
-            this.pushMessage("Corrupt Purge acquired! Your spores can now injure and down Survivors.");
-            this.spawnBurst(k.x, k.y, "#fb7185", 14);
-          }
+          this.consumeCorruptedStation(k,ctx.obj);
           break;
         case "close_hatch":
           if (this.hatch?.open) this.startKillerAction(k, "close_hatch", { hatchId: this.hatch.id });
@@ -1716,7 +1776,7 @@ export class Game {
       let best = null;
       let bd = 48;
       for (const h of this.hooks) {
-        if (h.survivorId || time < h.cooldownUntil) continue;
+        if (!this.canKillerAction(k,"hook",{hookId:h.id,survivorId:k.carryingId})) continue;
         const d = I.dist(k.x, k.y, h.x, h.y);
         if (d < bd) {
           bd = d;
@@ -1729,9 +1789,7 @@ export class Game {
     let best = null;
     let bd = 40;
     for (const s of this.survivors) {
-      if (this.isSurvivorInvincible(s)) continue;
-      const pickable = s.status === "downed" || (s.status === "injured" && time < (s.pinnedUntil || 0));
-      if (!pickable) continue;
+      if (!this.canKillerAction(k,"pickup",{survivorId:s.id})) continue;
       const d = I.dist(k.x, k.y, s.x, s.y);
       if (d < bd) {
         bd = d;
@@ -1766,7 +1824,7 @@ export class Game {
     best = null;
     bd = 52;
     for (const g of this.generators) {
-      if (g.repaired || g.kickLocked || g.regressionEvents >= 8 || g.progress <= 0 || g.repairingIds.length > 0) continue;
+      if (!this.canKillerAction(k,"kick_gen",{genId:g.id})) continue;
       const d = I.dist(k.x, k.y, g.x, g.y);
       if (d < bd) {
         bd = d;
@@ -1812,9 +1870,13 @@ export class Game {
           continue;
         }
       }
-      if (s.status === "escaped" || s.status === "sacrificed" || s.status === "carried" || s.status === "hooked") continue;
-      if (s.inLockerId) continue;
+      if (s.status === "escaped" || s.status === "sacrificed" || s.status === "carried" || s.status === "hooked" || s.inLockerId || s.vault) {
+        I.clearSurvivorWork(s);
+        continue;
+      }
+      if (s.status === "downed") I.clearSurvivorWork(s, true);
       if (this.time < (s.pinnedUntil || 0)) {
+        I.clearSurvivorWork(s);
         s.vx = 0;
         s.vy = 0;
         continue;
@@ -1861,7 +1923,8 @@ export class Game {
       const healingTarget = s.healingTargetId
         ? this.survivors.find((survivor) => survivor.id === s.healingTargetId)
         : (s.selfHealing ? s : null);
-      if (mods.hyperfocus && healingTarget && !s.skillCheck && !s.ai?.pendingSkill) {
+      if (mods.hyperfocus && healingTarget && (healingTarget === s ? this.canSelfHeal(s) :
+        I.canHealOther(this, s, healingTarget) && I.dist(s.x,s.y,healingTarget.x,healingTarget.y) < 46) && !s.skillCheck && !s.ai?.pendingSkill) {
         const hyperfocusFrequency = 1 + (s.hyperfocusStacks || 0) * 0.04;
         s.healSkillTimer = (s.healSkillTimer ?? ((5 + Math.random() * 4) / hyperfocusFrequency)) - actionDt;
         if (s.healSkillTimer <= 0) {
@@ -1870,7 +1933,7 @@ export class Game {
         }
       } else if (!healingTarget) s.healSkillTimer = undefined;
       if (s.hasImplant && s.removingImplant) {
-        const station = this.removalBoxes.find((b) => I.dist(s.x, s.y, b.x, b.y) < 56);
+        const station = this.removalBoxes.find((b) => !s.implantSearched.includes(b.id) && I.dist(s.x, s.y, b.x, b.y) < 56);
         if (station && !s.implantSearched.includes(station.id)) {
           s.implantSearchProgress = (s.implantSearchProgress || 0) + actionDt / (5.2 * (this.killer.mods?.implantRemovalTimeMult || 1));
           s.removeProgress = s.implantSearchProgress;
@@ -1890,11 +1953,13 @@ export class Game {
           }
         } else { s.implantSearchProgress = 0; s.removeProgress = 0; }
       } else if (s.hasImplant) { s.implantSearchProgress = 0; s.removeProgress = 0; }
-      if (s.hatchInteracting && this.hatch?.open && I.dist(s.x, s.y, this.hatch.x, this.hatch.y) < 54) {
+      if (s.hatchInteracting && remainingSurvivors.length === 1 && this.hatch?.open && I.dist(s.x, s.y, this.hatch.x, this.hatch.y) < 54) {
         s.hatchProgress = (s.hatchProgress || 0) + (actionDt * (this.isRecorderActor(s) ? this.recorderScale(s, "hatch") : 1)) / 2.5;
         if (s.hatchProgress >= 1) {
+          I.clearSurvivorWork(s);
           s.status = "escaped"; s.escapedAt = this.time; s.hatchProgress = 0; s.hatchInteracting = false;
           this.audio.escape(); this.spawnBurst(s.x, s.y, "#86efac", 14); this.pushMessage(`${s.isPlayer ? "You escaped through" : s.name + " escaped through"} the hatch!`);
+          continue;
         }
       } else if (s.hatchProgress > 0) s.hatchProgress = Math.max(0, s.hatchProgress - dt * 0.7);
 
@@ -1903,7 +1968,7 @@ export class Game {
         const gen = this.generators.find((g) => g.id === s.repairTargetId);
         const valid =
           gen &&
-          !gen.repaired &&
+          !gen.repaired && !gen.blockedPermanently && !this.powerOn &&
           I.dist(s.x, s.y, gen.x, gen.y) < 52 &&
           (s.status === "healthy" || s.status === "injured") &&
           this.time >= gen.blockedUntil &&
@@ -1930,8 +1995,9 @@ export class Game {
           if (t.rescueProgress >= 1) {
             t.rescueProgress = 0;
             I.rescueSurvivor(this, s, t);
+            s.rescueTargetId = null;
           }
-        }
+        } else s.rescueTargetId = null;
       }
 
       // TOTEM CLEANSING
@@ -1990,14 +2056,15 @@ export class Game {
             originalEvent(this,s,"revive",{target:t});
             this.pushMessage(`${s.isPlayer ? "You" : s.name} revived ${t.isPlayer ? "you" : t.name}`);
             this.spawnBurst(t.x, t.y, "#22c55e", 6);
+            s.reviveTargetId = null;
           }
-        }
+        } else s.reviveTargetId = null;
       }
 
       // HEAL OTHER
       if (s.healingTargetId) {
         const t = this.survivors.find((o) => o.id === s.healingTargetId);
-        if (t && t.status === "injured" && !this.hasStatusEffect(t, "broken") && !I.getMods(this, t).noMither && I.dist(s.x, s.y, t.x, t.y) < 46) {
+        if (I.canHealOther(this, s, t) && I.dist(s.x, s.y, t.x, t.y) < 46) {
           const medkitActive = s.itemId === "medkit" && (s.itemCharges || 0) > 0;
           t.healProgress += (actionDt / SURVIVOR_BASE.healTime) * (mods.healSpeed || 1) * (mods.allActionSpeed || 1) * resilienceMultiplier * thanatophobiaFactor * wellMakeItMultiplier * (medkitActive ? 1.5 : 1) * (s.hasImplant ? 0.5 * (this.killer.mods?.implantActionMult || 1) : 1) * (this.hasStatusEffect(t, "mangled") ? 0.75 : 1) * originalFactor(this,s,"heal",{target:t}) * originalFactor(this,this.killer,"healPressure",{survivor:s});
           if (medkitActive) {
@@ -2026,8 +2093,9 @@ export class Game {
             originalEvent(this,this.killer,"heal_other",{survivor:s,target:t});
             this.pushMessage(`${s.isPlayer ? "You" : s.name} healed ${t.isPlayer ? "you" : t.name}`);
             this.spawnBurst(t.x, t.y, "#22c55e", 6);
+            s.healingTargetId = null;
           }
-        }
+        } else s.healingTargetId = null;
       }
 
       // SELF HEAL
@@ -2071,7 +2139,8 @@ export class Game {
       }
 
       // EXIT GATE OPENING
-      if (s.openingGateId && this.powerOn && this.killer.mods?.noWayOut && !this.killer.noWayOutTriggered) {
+      const requestedGate = this.powerOn && this.gates.find(g => g.id === s.openingGateId && !g.open && I.dist(s.x,s.y,g.x,g.y) < 68);
+      if (requestedGate && I.canWork(this,s) && this.killer.mods?.noWayOut && !this.killer.noWayOutTriggered) {
         this.killer.noWayOutTriggered = true;
         const blockDuration = Math.min(60, 12 + 12 * (this.killer.noWayOutTokens || 0));
         for (const gate of this.gates) gate.blockedUntil = this.time + blockDuration;
@@ -2452,6 +2521,14 @@ export class Game {
       }
     }
 
+    // Cancel interrupted actions before they can mutate a stale target.
+    if (k.action && !this.canKillerAction(k,k.action.type,k.action)) {
+      if (k.action.type === "break_pallet") {
+        const p = this.pallets.find(p => p.id === k.action.palletId);
+        if (p) p.breakProgress = 0;
+      }
+      k.action = null;
+    }
     // timed action (pickup / hook / break pallet / kick gen / place trap / open locker)
     if (k.action) {
       const a = k.action;
@@ -2523,8 +2600,8 @@ export class Game {
           const l = this.lockers.find((lk) => lk.id === a.lockerId);
           if (l && l.occupantId) {
             const s = this.survivors.find((sv) => sv.id === l.occupantId);
-            l.occupantId = null;
-            if (s && !this.isSurvivorInvincible(s)) {
+            if (s && !this.isSurvivorInvincible(s) && s.inLockerId === l.id && ["healthy","injured"].includes(s.status)) {
+              l.occupantId = null;
               s.inLockerId = null;
               s.pinnedUntil = 0;
               s.path = null;
@@ -2571,7 +2648,7 @@ export class Game {
         for (const s of this.survivors) {
           if (this.isSurvivorInvincible(s)) continue;
           if (s.status !== "healthy" && s.status !== "injured") continue;
-          if (s.inLockerId || s.vault) continue;
+          if (s.inLockerId || s.vault || this.time < (s.pinnedUntil || 0)) continue;
           if (I.dist(s.x, s.y, t.x, t.y) < ab.triggerRadius * (t.radius ? t.radius / 18 : 1)) {
             t.triggered = true;
             t.triggeredBy = s.id;
@@ -2580,10 +2657,8 @@ export class Game {
             s.pinnedUntil = this.time + Math.max(0.5, ab.pinTime + (this.killer.mods?.trapPinBonus || 0));
             this.applyStatusEffect(s, "hindered", 5);
             this.applyStatusEffect(s, "exposed", 6);
-            s.repairTargetId = null;
+            I.clearSurvivorWork(s);
             s.path = null;
-            s.skillCheck = null;
-            if (s.ai) s.ai.pendingSkill = null;
             s.vx = 0;
             s.vy = 0;
             this.killer.stats.trapsTriggered++;
@@ -2597,9 +2672,9 @@ export class Game {
           }
         }
       } else {
-        t.pinTimer -= dt;
+        const sv = this.survivors.find((s) => s.id === t.triggeredBy);
+        t.pinTimer = sv && ["healthy","injured"].includes(sv.status) ? Math.max(0,(sv.pinnedUntil || 0) - this.time) : 0;
         if (t.pinTimer <= 0) {
-          const sv = this.survivors.find((s) => s.id === t.triggeredBy);
           if (sv && this.time >= sv.pinnedUntil - 0.05) sv.pinnedUntil = 0;
           if (this.killer.type === "trapper") {
             this.killer.trapsLeft = Math.min(ab.maxTraps, this.killer.trapsLeft + 1);
@@ -2616,10 +2691,11 @@ export class Game {
   updateEscapes() {
     for (const s of this.survivors) {
       if (s.status === "escaped" || s.status === "sacrificed" || s.status === "carried" || s.status === "hooked") continue;
-      if (s.inLockerId) continue;
+      if (s.inLockerId || s.vault || this.time < (s.pinnedUntil || 0)) continue;
       for (const g of this.gates) {
         if (!g.open) continue;
         if (I.dist(s.x, s.y, g.x, g.y) < 28) {
+          I.clearSurvivorWork(s);
           s.status = "escaped";
           s.escapedAt = this.time;
           s.path = null;

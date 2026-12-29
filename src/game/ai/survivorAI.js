@@ -11,6 +11,7 @@ import {
   enterLocker,
   exitLocker,
   survivorSeesKiller,
+  canHealOther,
 } from "../interactions";
 
 const TAU = Math.PI * 2;
@@ -332,7 +333,7 @@ function decide(game, s) {
     let bestHeal = null;
     let bestHealScore = 42;
     for (const o of game.survivors) {
-      if (o.id === s.id || o.status !== "injured") continue;
+      if (!canHealOther(game,s,o)) continue;
       if (game.hooks.some(h => dist(o.x,o.y,h.x,h.y) < 145 && (h.survivorId || time - (h.lastUnhookedAt || -999) < 25))) continue;
       const already = game.survivors.some(
         (x) => x.id !== s.id && x.id !== o.id && x.archetype && x.ai.action === "heal" && x.ai.targetId === o.id
@@ -949,7 +950,7 @@ function executeHeal(game, s, dt, opts) {
     s.selfHealing = true;
     return;
   }
-  const target = game.survivors.find((o) => o.id === ai.targetId && o.status === "injured");
+  const target = game.survivors.find((o) => o.id === ai.targetId && canHealOther(game,s,o));
   if (!target) {
     ai.action = "idle";
     return;

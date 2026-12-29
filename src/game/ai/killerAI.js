@@ -89,6 +89,11 @@ export function updateKillerAI(game, k, dt) {
   if (k.action) return; // action (break/pickup/hook/kick/trap) is resolved by Game
   if (k.abilityState) return; // lunge is driven by Game
   if (k.carryingId) ai.state = "carry";
+  if (k.type === "infector" && game.time >= (k.corruptPurgeUntil || 0)) {
+    const pool = game.removalBoxes.find(box => box.corrupted && dist(k.x,k.y,box.x,box.y) < 52 &&
+      hasLOS(game.map,k.x,k.y,box.x,box.y));
+    if (pool && game.consumeCorruptedStation(k,pool)) return;
+  }
 
   if(ai.state==="chase"){ai.chaseTime=(ai.chaseTime||0)+dt;if(ai.chaseTime>=60)ai.bloodlust=Math.min(3,1+Math.floor((ai.chaseTime-60)/30));}
   else {ai.chaseTime=0;ai.bloodlust=0;ai.bloodlustTargetId=null;}
@@ -437,7 +442,7 @@ function act(game, k, dt, seen) {
       ai.state = "patrol";
       return;
     }
-    if (target.status === "downed") {
+    if (target.status === "downed" || (target.status === "injured" && game.time < (target.pinnedUntil || 0))) {
       const d = dist(k.x, k.y, target.x, target.y);
       if (d < 30 && k.attack.phase === "ready") {
         game.startKillerAction(k, "pickup", { survivorId: target.id });
@@ -491,7 +496,7 @@ function act(game, k, dt, seen) {
     }
     if (k.type === "infector" && k.abilityCooldown <= 0 && visible && d > 76 &&
         d < ((def.ability.streamRange || 190) * (k.mods?.sporeRangeMult || 1) + 24) &&
-        !target.hasImplant && (target.infection || 0) < 100 &&
+        (time < (k.corruptPurgeUntil || 0) || (!target.hasImplant && (target.infection || 0) < 100)) &&
         hasLOS(game.map, k.x, k.y, target.x, target.y)) {
       // Predict a short time ahead, but never fire beyond the actual stream range.
       const lead = Math.min(0.42, d / Math.max(1, k.speed) * 0.45);
@@ -509,9 +514,7 @@ function act(game, k, dt, seen) {
         pathClear(game.map, k.x, k.y, sp.x, sp.y, game.getPathOpts()))
         .sort((a, b) => dist(k.x, k.y, a.x, a.y) - dist(k.x, k.y, b.x, b.y))[0];
       if (spot) {
-        game.startKillerAction(k, "place_trap", {});
-        ai.trapChaseAt = time + 5.5;
-        return;
+        if (game.startKillerAction(k, "place_trap", {})) { ai.trapChaseAt = time + 5.5; return; }
       }
     }
 
@@ -618,7 +621,7 @@ function act(game, k, dt, seen) {
   if (!target) return;
   const d = dist(k.x, k.y, target.x, target.y);
 
-  if(target.type==="gen"&&target.id){const gen=game.generators.find(g=>g.id===target.id);if(gen&&gen.progress>50&&d<48&&!gen.repaired&&!gen.kickLocked&&k.attack.phase==="ready"&&!k.action){game.startKillerAction(k,"kick_gen",{genId:gen.id});return;}if(d<40){ai.genPatrolledAt=ai.genPatrolledAt||{};ai.genPatrolledAt[target.id]=time;ai.path=null;ai.pathTimer=0;}}
+  if(target.type==="gen"&&target.id){const gen=game.generators.find(g=>g.id===target.id);if(gen&&gen.progress>50&&d<48&&!k.action&&game.canKillerAction(k,"kick_gen",{genId:gen.id})){game.startKillerAction(k,"kick_gen",{genId:gen.id});return;}if(d<40){ai.genPatrolledAt=ai.genPatrolledAt||{};ai.genPatrolledAt[target.id]=time;ai.path=null;ai.pathTimer=0;}}
   if(target.type==="gate_search"&&d<30){markSearchPoint(ai,"gates",target);ai.gateSearchPoint=null;k.vx=0;k.vy=0;ai.path=null;ai.pathTimer=0;return;}
   if(target.type==="scout"&&d<30){markSearchPoint(ai,"generators",target);ai.generatorSearchPoint=null;k.vx=0;k.vy=0;ai.path=null;ai.pathTimer=0;return;}
   if(target.type==="gate"&&d<40){
@@ -630,8 +633,7 @@ function act(game, k, dt, seen) {
   if (target.type === "trapspot") {
     if (d < 30) {
       if (k.trapsLeft > 0 && k.abilityCooldown <= 0 && k.attack.phase === "ready") {
-        game.startKillerAction(k, "place_trap", {});
-        return;
+        if (game.startKillerAction(k, "place_trap", {})) return;
       }
       // no traps left or on cooldown: move on
       k.facing += dt * 0.8;
@@ -665,7 +667,7 @@ function choosePatrolTarget(game,k){
    return{type:"gate_search",...ai.gateSearchPoint};
  }
  if(k.type==="trapper"&&k.trapsLeft>0&&ai.trapSpots){
-   const best=ai.trapSpots.filter(sp=>!sp.placed).map(sp=>({sp,score:dist(k.x,k.y,sp.x,sp.y)+sp.priority*105})).sort((a,b)=>a.score-b.score)[0];
+   const best=ai.trapSpots.filter(sp=>!sp.placed&&!game.traps.some(t=>dist(t.x,t.y,sp.x,sp.y)<32)).map(sp=>({sp,score:dist(k.x,k.y,sp.x,sp.y)+sp.priority*105})).sort((a,b)=>a.score-b.score)[0];
    if(best&&best.score<260)return{type:"trapspot",x:best.sp.x,y:best.sp.y};
  }
  const candidates=game.generators.filter(g=>{
@@ -802,7 +804,7 @@ function nearUnplacedSpot(k, x, y, r) {
 
 function findBestHook(game, k) {
   const ai = k.ai;
-  const available = h => h && !h.survivorId && game.time >= (h.cooldownUntil || 0);
+  const available = h => h && !h.survivorId && game.time >= (h.cooldownUntil || 0) && game.time >= (h.sabotagedUntil || 0);
   // Reuse an eligible target for a short interval instead of running A* on every tick.
   const cached = game.hooks.find(h => h.id === ai.carryHookId);
   if (ai.carryHookSurvivorId === k.carryingId && game.time < (ai.carryHookCheckAt || 0) && available(cached) && !k.pathFailed) return cached;

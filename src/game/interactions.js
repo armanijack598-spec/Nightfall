@@ -16,6 +16,43 @@ export function getMods(game, entity) {
   return entity.mods || game.emptyMods;
 }
 
+// Interaction eligibility is shared by context prompts, AI and action resolution.
+export function canWork(game, s) {
+  return !!s && ["healthy", "injured"].includes(s.status) && !s.inLockerId &&
+    !s.vault && game.time >= (s.pinnedUntil || 0);
+}
+
+export function canHealOther(game, s, target) {
+  return canWork(game, s) && target !== s && canWork(game, target) &&
+    target.status === "injured" && !getMods(game, target).noMither &&
+    !game.hasStatusEffect(target, "broken");
+}
+
+export function clearSurvivorWork(s, keepRecovery = false) {
+  for (const key of ["repairTargetId", "originalRepairId", "healingTargetId",
+    "rescueTargetId", "reviveTargetId", "sabotageTargetId", "totemTargetId", "openingGateId"]) s[key] = null;
+  s.selfHealing = false;
+  s.removingImplant = false;
+  if (!keepRecovery) {
+    s.recovering = false;
+    s.hatchInteracting = false;
+  }
+  s.skillCheck = null;
+  if (s.ai) s.ai.pendingSkill = null;
+}
+
+function validSkillTarget(game, s, check) {
+  if (!canWork(game, s) || !check) return false;
+  if (check.targetType === "heal") {
+    const target = game.survivors.find(o => o.id === check.targetId);
+    return target === s ? game.canSelfHeal(s) :
+      canHealOther(game, s, target) && dist(s.x, s.y, target.x, target.y) < 46;
+  }
+  const gen = game.generators.find(g => g.id === check.genId);
+  return !!gen && !gen.repaired && !gen.blockedPermanently && !game.powerOn &&
+    game.time >= (gen.blockedUntil || 0) && dist(s.x, s.y, gen.x, gen.y) < 52;
+}
+
 export function nearestOf(list, x, y, maxDist, filter) {
   let best = null;
   let bestD = maxDist;
@@ -124,7 +161,7 @@ export function resolveSkillCheck(game, s, success, bonus = false) {
   const gen = healingCheck ? null : game.generators.find((g) => g.id === check.genId);
   const healTarget = healingCheck ? game.survivors.find((survivor) => survivor.id === check.targetId) : null;
   s.skillCheck = null;
-  if (healingCheck ? (!healTarget || healTarget.status !== "injured") : (!gen || gen.repaired)) return;
+  if (!validSkillTarget(game, s, check)) return;
   const originalBefore=gen?.progress;
   if (success) {
     let hyperfocusBonus = 0;
@@ -180,6 +217,7 @@ export function resolveSkillCheck(game, s, success, bonus = false) {
 export function updateSkillChecks(game, dt) {
   for (const s of game.survivors) {
     if (s.skillCheck) {
+      if (!validSkillTarget(game, s, s.skillCheck)) { s.skillCheck = null; continue; }
       s.skillCheck.elapsed += dt;
       if (s.skillCheck.elapsed >= s.skillCheck.duration) resolveSkillCheck(game, s, false);
     } else if (s.ai?.pendingSkill && game.time >= s.ai.pendingSkill.at) {
@@ -192,7 +230,7 @@ export function updateSkillChecks(game, dt) {
       const valid = healingCheck
         ? !!healTarget && healTarget.status === "injured" && (s.selfHealing || s.healingTargetId === healTarget.id)
         : !!gen && !gen.repaired && s.repairTargetId === gen.id && (s.status === "healthy" || s.status === "injured");
-      if (!valid) continue;
+      if (!valid || !validSkillTarget(game, s, pending)) continue;
       const originalBefore=gen?.progress;
       if (pending.willSucceed) {
         if (mods.hyperfocus && pending.willBonus) s.hyperfocusStacks = Math.min(6, (s.hyperfocusStacks || 0) + 1);
@@ -238,7 +276,7 @@ export function updateSkillChecks(game, dt) {
 
 // ---- Pallets ----
 export function dropPallet(game, s, pallet) {
-  if (!pallet || pallet.state !== "up" || game.time < pallet.cooldownUntil) return false;
+  if (!pallet || pallet.state !== "up" || game.time < pallet.cooldownUntil || !canWork(game,s) || dist(s.x,s.y,pallet.x,pallet.y) >= 50) return false;
   pallet.state = "down";
   pallet.dropFromSide = pallet.dir === "h"
     ? (s.y >= pallet.y ? "south" : "north")
@@ -267,8 +305,11 @@ export function dropPallet(game, s, pallet) {
 }
 
 export function startVault(game, entity, type, obj) {
-  if (entity.vault) return false;
-  if (entity.kind === "killer" && entity.carryingId) return false;
+  if (!obj || entity.vault || (type !== "window" && type !== "pallet")) return false;
+  if (dist(entity.x,entity.y,obj.x,obj.y) > (type==="window"?48:50)) return false;
+  if (type==="pallet" && (obj.state!=="down" || game.time < (obj.cooldownUntil||0))) return false;
+  if (entity.kind === "survivor" && !canWork(game,entity)) return false;
+  if (entity.kind === "killer" && (entity.carryingId || entity.action || entity.abilityState || entity.attack.phase!=="ready" || type!=="window")) return false;
   if (entity.status === "stunned" || entity.status === "hooked" || entity.status === "downed" || entity.status === "carried") return false;
   let toX = entity.x;
   let toY = entity.y;
@@ -383,7 +424,7 @@ export function breakPalletInstant(game, k, pallet) {
 
 // ---- Lockers ----
 export function enterLocker(game, s, locker) {
-  if (!locker || locker.occupantId) return false;
+  if (!locker || locker.occupantId || !canWork(game, s) || dist(s.x, s.y, locker.x, locker.y) >= 50) return false;
   if (s.inLockerId) return false;
   if (s.status !== "healthy" && s.status !== "injured") return false;
   const enterFrom = { x: s.x, y: s.y };
@@ -396,10 +437,8 @@ export function enterLocker(game, s, locker) {
   s.y = locker.y;
   s.vx = 0;
   s.vy = 0;
-  s.repairTargetId = null;
+  clearSurvivorWork(s);
   s.path = null;
-  s.skillCheck = null;
-  s.ai.pendingSkill = null;
   game.audio.vault();
   game.addClue(locker.x, locker.y, "locker");
   return true;
@@ -452,7 +491,8 @@ export function exitLocker(game, s, silent) {
 
 // ---- Carrying / hooking ----
 export function startCarry(game, k, s) {
-  if (!s || game.isSurvivorInvincible?.(s) || s.status !== "downed") return;
+  if (!s || k.carryingId || game.isSurvivorInvincible?.(s) || s.status !== "downed") return;
+  clearSurvivorWork(s);
   s.status = "carried";
   s.carriedBy = k.id;
   s.carryingId = null;
@@ -741,6 +781,11 @@ export function applyHit(game, k, s, isBasicAttack = false) {
     s.skillCheck = null;
     k.stats.downs++;
 
+  }
+  if (s.status === "downed") {
+    clearSurvivorWork(s);
+    s.pinnedUntil = 0;
+    s.vault = null;
   }
   if(s.status!==originalPreviousStatus) {
     const context={target:s,previous:originalPreviousStatus,isBasicAttack};

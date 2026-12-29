@@ -9,6 +9,7 @@ export class Input {
     this.autoHit = false;
     this.aimDirection = null;
     this.pressed = { primary: false, secondary: false, ability: false, perk_dead_hard: false, perk_clairvoyance: false, perk_wiretap: false, mobility: false, run: false, drop: false };
+    this.actionSources = new Map();
     this.attached = false;
     this._onKeyDown = (e) => this.handleKeyDown(e);
     this._onKeyUp = (e) => this.handleKeyUp(e);
@@ -34,6 +35,7 @@ export class Input {
 
   reset() {
     this.keys.clear();
+    this.actionSources.clear();
     this.joy.x = 0;
     this.joy.y = 0;
     this.held.primary = false;
@@ -63,12 +65,12 @@ export class Input {
       this.keys.add(k);
     }
     if (e.repeat) return;
-    if (k === " " || k === "spacebar" || k === "j") this.press("primary");
-    else if (k === "e" || k === "k") this.press("secondary");
-    else if (k === "q" || k === "f") this.press("ability");
-    else if (ACTIVE_PERK_KEYS[k]) this.press(ACTIVE_PERK_KEYS[k]);
-    else if (k === "c") this.press("mobility");
-    else if (k === "r") this.press("drop");
+    if (k === " " || k === "spacebar" || k === "j") this.press("primary",k);
+    else if (k === "e" || k === "k") this.press("secondary",k);
+    else if (k === "q" || k === "f") this.press("ability",k);
+    else if (ACTIVE_PERK_KEYS[k]) this.press(ACTIVE_PERK_KEYS[k],k);
+    else if (k === "c") this.press("mobility",k);
+    else if (k === "r") this.press("drop",k);
     else if (k === "shift") {
       this.held.run = true;
       this.pressed.run = true;
@@ -79,23 +81,29 @@ export class Input {
     const k = e.key.toLowerCase();
     this.keys.delete(k);
     if (k === "shift") this.held.run = false;
-    if (k === " " || k === "spacebar" || k === "j") this.release("primary");
-    if (k === "e" || k === "k") this.release("secondary");
-    if (k === "r") this.release("drop");
-    if (k === "c") this.release("mobility");
-    if (ACTIVE_PERK_KEYS[k]) this.release(ACTIVE_PERK_KEYS[k]);
-    if (k === "q" || k === "f") this.release("ability");
+    if (k === " " || k === "spacebar" || k === "j") this.release("primary",k);
+    if (k === "e" || k === "k") this.release("secondary",k);
+    if (k === "r") this.release("drop",k);
+    if (k === "c") this.release("mobility",k);
+    if (ACTIVE_PERK_KEYS[k]) this.release(ACTIVE_PERK_KEYS[k],k);
+    if (k === "q" || k === "f") this.release("ability",k);
   }
 
-  press(name) {
+  press(name, source = "touch") {
     if (!(name in this.pressed)) return;
+    let sources = this.actionSources.get(name);
+    if (!sources) this.actionSources.set(name, sources = new Set());
+    if (sources.has(source)) return;
+    sources.add(source);
     this.pressed[name] = true;
     this.held[name] = true;
   }
 
-  release(name) {
+  release(name, source = "touch") {
     if (!(name in this.held)) return;
-    this.held[name] = false;
+    const sources = this.actionSources.get(name);
+    sources?.delete(source);
+    this.held[name] = !!sources?.size;
   }
 
   toggle(name) {

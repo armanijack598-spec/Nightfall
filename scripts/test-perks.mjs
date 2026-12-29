@@ -144,10 +144,10 @@ assert.ok(game.includes("if (this.isSurvivorInvincible(survivor)) continue;"), "
 assert.ok(game.includes("if (this.isSurvivorInvincible(s)) continue;") && game.includes("s.implantTimer = Math.max"), "Infection timer must skip invincible survivors");
 assert.ok(game.includes("if (this.isSurvivorInvincible(s) || s.status === \"sacrificed\") return;"), "All sacrifice paths must respect invincibility");
 assert.ok(game.includes("if (this.isSurvivorInvincible(s) || s.status !== \"hooked\") continue;"), "Hook timers must respect invincibility");
-assert.ok(game.includes("if (s && !this.isSurvivorInvincible(s))"), "Locker grabs must respect invincibility");
+assert.ok(game.includes("if (s && !this.isSurvivorInvincible(s) && s.inLockerId === l.id"), "Locker grabs must respect invincibility");
 assert.ok(game.includes("if (this.isSurvivorInvincible(s)) continue;") && game.includes("t.triggered = true;"), "Traps must respect invincibility");
 assert.ok(interactions.includes("game.isSurvivorInvincible?.(s)"), "Shared attack, carry and hook interactions must respect invincibility");
-assert.ok(game.includes("k.sporeWindup < 0.45") && game.includes("const regenRate = k.sporeRecharging ? 12.5 : 8"), "Infector must charge before infecting and passively regenerate unused tank charge");
+assert.ok(game.includes("k.sporeWindup < 0.45") && game.includes("const regenRate = (k.sporeRecharging ? 100 / (ab.rechargeTime || 8) : 8) / (k.mods?.sporeRechargeMult || 1)"), "Infector must charge before infecting and passively regenerate unused tank charge");
 assert.ok(game.includes("sporeWindup > 0 || this.sporeStream") && game.includes("? 0.82 : 1"), "Infector must move slower while charging or using Spore Stream");
 assert.ok(render.includes('"CHARGING"') && render.includes('game.killer.action?.type === "close_hatch"') && render.includes('game.killer.action?.type === "kick_gen"') && render.includes('k.action?.type === "hook"'), "Charge-up, hatch, generator-kick and hook animations must be rendered");
 assert.ok(interactions.includes("s.hookAnimationUntil = game.time + 0.85"), "Hook placement must trigger a Survivor animation");
@@ -301,7 +301,7 @@ assert.match(interactions, /s\.adrenalinePending\) game\.activateAdrenaline\?\.\
 assert.match(perks, /buckle_up: \{[^\n]*implemented: true, effects: \{ buckleUp: true \}/, "Buckle Up must be implemented");
 assert.match(perks, /no_mither: \{[^\n]*implemented: true, effects: \{ noMither: true \}/, "No Mither must be implemented");
 assert.match(game, /if \(s\.mods\.noMither\) s\.status = "injured"/, "No Mither must start AI Survivors injured");
-assert.match(game, /!I\.getMods\(this, t\)\.noMither/, "No Mither must prevent altruistic healing");
+assert.match(interactions, /!getMods\(game, target\)\.noMither/, "No Mither must prevent altruistic healing");
 assert.match(game, /canSelfHeal\(s\) \{[\s\S]{0,650}return !mods\.noMither &&/, "No Mither must prevent self-healing");
 assert.match(game, /canSelfHeal\(s\) \{[\s\S]{0,180}this\.hasStatusEffect\(s, "broken"\)/, "Broken must prevent self-healing");
 assert.match(game, /return !mods\.noMither && \(\(s\.itemId === "medkit" && \(s\.itemCharges \|\| 0\) > 0\) \|\| originalFlag\(this,s,"selfHeal"\)\)/, "Self-healing requires a charged Med-Kit or Self Medicate");
@@ -313,7 +313,7 @@ checks.push("No Mither self-recovery and anti-healing", "Buckle Up revive aura a
 assert.match(perks, /buckle_up: \{[^\n]*implemented: true, effects: \{ buckleUp: true \}/, "Buckle Up must be implemented");
 assert.match(perks, /no_mither: \{[^\n]*implemented: true, effects: \{ noMither: true \}/, "No Mither must be implemented");
 assert.match(game, /if \(s\.mods\.noMither\) s\.status = "injured"/, "No Mither must start AI Survivors injured");
-assert.match(game, /!I\.getMods\(this, t\)\.noMither/, "No Mither must prevent altruistic healing");
+assert.match(interactions, /!getMods\(game, target\)\.noMither/, "No Mither must prevent altruistic healing");
 assert.match(game, /canSelfHeal\(s\) \{[\s\S]{0,650}return !mods\.noMither &&/, "No Mither must prevent self-healing");
 assert.match(game, /canSelfHeal\(s\) \{[\s\S]{0,180}this\.hasStatusEffect\(s, "broken"\)/, "Broken must prevent self-healing");
 assert.match(game, /return !mods\.noMither && \(\(s\.itemId === "medkit" && \(s\.itemCharges \|\| 0\) > 0\) \|\| originalFlag\(this,s,"selfHeal"\)\)/, "Self-healing requires a charged Med-Kit or Self Medicate");

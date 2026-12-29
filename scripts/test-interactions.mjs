@@ -1,0 +1,292 @@
+import assert from "node:assert/strict";
+import { createServer } from "vite";
+
+globalThis.navigator ||= { userAgent: "Nightfall gameplay integration tests" };
+const vite = await createServer({ configFile: "./vite.config.js", optimizeDeps: { noDiscovery:true, include:[] }, server:{ middlewareMode:true }, appType:"custom" });
+const games = [];
+try {
+  const { Game } = await vite.ssrLoadModule("/src/game/Game.js");
+  const { Input } = await vite.ssrLoadModule("/src/game/input.js");
+  const I = await vite.ssrLoadModule("/src/game/interactions.js");
+  const { computeModifiers } = await vite.ssrLoadModule("/src/game/perks.js");
+  const { createTrap } = await vite.ssrLoadModule("/src/game/entities.js");
+  const { updateSurvivorAI } = await vite.ssrLoadModule("/src/game/ai/survivorAI.js");
+  const { updateKillerAI } = await vite.ssrLoadModule("/src/game/ai/killerAI.js");
+  const { TILE } = await vite.ssrLoadModule("/src/game/config.js");
+
+  function make(mode="survivor",killerType="stalker",onEnd=()=>{}) {
+    const game = new Game({canvas:null,config:{mode,killerType,perks:[],addons:[],killerAddons:[]},
+      input:new Input(),audio:new Proxy({}, {get:(_,key)=>key==="ctx"||key==="ambientNodes"?null:()=>{}}),
+      settings:{sound:false,debug:false},onSnapshot:()=>{},onEnd});
+    games.push(game);
+    game.time=50;
+    game.killer.mods=computeModifiers([]);
+    for (const s of game.survivors) {
+      s.mods=computeModifiers([]);
+      s.status="healthy";
+      I.clearSurvivorWork(s);
+    }
+    return game;
+  }
+
+  function floor(game) {
+    for (let y=3;y<game.map.height-3;y++) for (let x=3;x<game.map.width-5;x++) {
+      if ([-1,0,1].every(dy=>[-1,0,1,2,3].every(dx=>game.map.tileAt(x+dx,y+dy)===0))) return {x:(x+.5)*TILE,y:(y+.5)*TILE};
+    }
+    throw new Error("Expected a clear gameplay area on the loaded map");
+  }
+  function at(actor,point,dx=0,dy=0) { Object.assign(actor,{x:point.x+dx,y:point.y+dy,vx:0,vy:0}); }
+
+  // Actual player and bot actions must obey the same eligibility rules.
+  {
+    const g=make(), a=g.playerSurvivor, [b,c]=g.survivors.filter(s=>s!==a), gen=g.generators[0];
+    at(a,gen); at(b,gen,15); at(c,gen,300);
+    b.status="injured"; b.mods=computeModifiers(["no_mither"]);
+    assert.equal(I.canHealOther(g,a,b),false);
+    assert.notEqual(g.getSurvivorContext(a)?.type,"heal");
+    a.healingTargetId=b.id;
+    g.updateSurvivorActions(.2);
+    assert.equal(a.healingTargetId,null);
+    assert.equal(b.healProgress,0);
+    b.mods=computeModifiers([]);
+    g.applyStatusEffect(b,"broken",10);
+    assert.equal(I.canHealOther(g,a,b),false);
+    g.time+=11; g.updateStatusEffects(11);
+    assert.equal(I.canHealOther(g,a,b),true);
+    assert.equal(g.getSurvivorContext(a)?.type,"heal");
+    a.healingTargetId=b.id;
+    g.updateSurvivorActions(.2);
+    assert.ok(b.healProgress>0);
+    b.inLockerId=g.lockers[0].id;
+    assert.equal(I.canHealOther(g,a,b),false);
+    b.inLockerId=null;
+    // AI must abandon an invalid heal, instead of guarding it indefinitely.
+    c.ai.action="heal"; c.ai.targetId=b.id; c.ai.thinkTimer=10;
+    b.mods=computeModifiers(["no_mither"]);
+    updateSurvivorAI(g,c,.05);
+    assert.equal(c.healingTargetId,null);
+    // A stale generator or altruistic action cannot persist after a knockdown.
+    b.mods=computeModifiers([]);
+    a.status="injured"; a.hitProtectionUntil=0; a.repairTargetId=gen.id; a.healingTargetId=b.id;
+    a.openingGateId=g.gates[0].id; a.sabotageTargetId=g.hooks[0].id; a.skillCheck={genId:gen.id};
+    assert.equal(I.applyHit(g,g.killer,a,true),true);
+    assert.equal(a.status,"downed");
+    for(const field of ["repairTargetId","healingTargetId","openingGateId","sabotageTargetId","skillCheck"])assert.equal(a[field],null);
+    const prior=b.healProgress;
+    a.healingTargetId=b.id; a.recovering=true;
+    g.updateSurvivorActions(.2);
+    assert.equal(b.healProgress,prior);
+    assert.ok(a.recoverProgress>0);
+    // A disabled actor cannot take credit for an already-open skill check.
+    a.status="healthy"; at(a,gen); gen.progress=40; gen.blockedUntil=0;
+    I.startSkillCheck(g,a,gen);
+    at(a,gen,100);
+    I.resolveSkillCheck(g,a,true,true);
+    assert.equal(gen.progress,40);
+    at(c,gen); c.repairTargetId=gen.id; c.ai.pendingSkill={genId:gen.id,at:g.time,willSucceed:true};
+    gen.blockedUntil=g.time+2;
+    g.updateSkillChecks(0);
+    assert.equal(gen.progress,40);
+    assert.equal(c.ai.pendingSkill,null);
+    console.log("PASS: shared healing eligibility, knockdown cancellation, recovery, stale player/AI skill checks");
+  }
+
+  {
+    const g=make("killer"), k=g.killer, s=g.survivors[0], gen=g.generators[0], hook=g.hooks[0];
+    gen.progress=40; gen.blockedUntil=0; gen.repairingIds=[];
+    at(k,gen,150);
+    assert.equal(g.startKillerAction(k,"kick_gen",{genId:gen.id}),false);
+    at(k,gen);
+    assert.equal(g.startKillerAction(k,"kick_gen",{genId:gen.id}),true);
+    gen.repairingIds=[s.id];
+    g.updateKiller(2);
+    assert.equal(gen.progress,40);
+    assert.equal(k.action,null);
+    gen.repairingIds=[];
+    assert.equal(g.startKillerAction(k,"kick_gen",{genId:gen.id}),true);
+    g.updateKiller(2);
+    assert.ok(gen.progress<40);
+    s.status="downed"; at(s,k,10);
+    assert.equal(g.startKillerAction(k,"pickup",{survivorId:s.id}),true);
+    s.status="injured";
+    g.updateKiller(1);
+    assert.equal(k.carryingId,null);
+    s.status="downed";
+    assert.equal(g.startKillerAction(k,"pickup",{survivorId:s.id}),true);
+    g.updateKiller(1);
+    assert.equal(s.status,"carried");
+    at(k,hook); hook.sabotagedUntil=g.time+10;
+    assert.equal(g.startKillerAction(k,"hook",{hookId:hook.id,survivorId:s.id}),false);
+    assert.notEqual(g.getKillerContext(k)?.obj,hook);
+    hook.sabotagedUntil=0;
+    assert.equal(g.startKillerAction(k,"hook",{hookId:hook.id,survivorId:s.id}),true);
+    hook.sabotagedUntil=g.time+10;
+    g.updateKiller(1);
+    assert.equal(s.status,"carried");
+    assert.equal(hook.survivorId,null);
+    hook.sabotagedUntil=0;
+    assert.equal(g.startKillerAction(k,"hook",{hookId:hook.id,survivorId:s.id}),true);
+    g.updateKiller(1);
+    assert.equal(s.status,"hooked");
+    assert.equal(hook.survivorId,s.id);
+    assert.equal(k.carryingId,null);
+    console.log("PASS: timed action range, interrupted generator kick/pickup/hook, and valid completion");
+  }
+
+  {
+    const g=make("killer","trapper"), k=g.killer, s=g.survivors[0], spot=floor(g);
+    at(k,spot);
+    k.ai.trapSpots=[{x:spot.x+45,y:spot.y,placed:false}];
+    const capacity=k.trapsLeft;
+    assert.equal(g.placeTrap(k),true);
+    assert.equal(g.traps[0].x,spot.x,"Player traps must stay where placed");
+    assert.equal(k.trapsLeft,capacity-1);
+    assert.equal(g.placeTrap(k),false);
+    assert.equal(k.trapsLeft,capacity-1);
+    // Adjacent traps can overlap trigger radii. Exactly one may pin an actor.
+    const t2=createTrap(spot.x+8,spot.y,k.id);
+    g.traps.push(t2); k.trapsLeft--;
+    for(const t of g.traps)t.armTimer=0;
+    for(const sv of g.survivors)at(sv,spot,180);
+    at(s,spot);
+    s.repairTargetId=g.generators[0].id;
+    g.updateTraps(.01);
+    assert.equal(g.traps.filter(t=>t.triggered).length,1);
+    assert.ok(s.pinnedUntil>g.time);
+    assert.equal(s.repairTargetId,null);
+    s.pinnedUntil=g.time; at(s,spot,180);
+    g.updateTraps(.01);
+    assert.equal(g.traps.length,1);
+    assert.equal(k.trapsLeft,capacity-1);
+    g.updateTraps(.01);
+    assert.equal(k.trapsLeft,capacity-1,"An expired trap must return inventory only once");
+    console.log("PASS: trap placement, overlap resistance, work interruption and inventory restoration");
+  }
+
+  {
+    const g=make("killer","infector"), k=g.killer, [s,b]=g.survivors, point=floor(g);
+    at(k,point); k.facing=0;
+    for(const sv of g.survivors)at(sv,point,0,150);
+    at(s,point,64); at(b,point,-8);
+    g.input.press("ability");
+    g.updateSporeStream(.2);
+    assert.equal(s.infection||0,0);
+    g.updateSporeStream(.3);
+    assert.ok(s.infection>0);
+    assert.equal(b.infection||0,0);
+    assert.equal(k.stats.powerUses,1);
+    g.updateSporeStream(.1);
+    assert.equal(k.stats.powerUses,1);
+    g.input.release("ability");
+    g.updateSporeStream(.1);
+    assert.equal(g.sporeStream,null);
+    // The recharge add-on must influence the actual tank refill, not just the UI timer.
+    k.sporeCharge=0; k.sporeRecharging=true; k.mods.sporeRechargeMult=.5;
+    g.updateSporeStream(2);
+    assert.equal(k.sporeCharge,50);
+    g.updateSporeStream(2);
+    assert.equal(k.sporeCharge,100);
+    assert.equal(k.sporeRecharging,false);
+    g.implantSurvivor(s,k);
+    const [box,wrong]=g.removalBoxes;
+    s.implantKeyBoxId=box.id;
+    at(s,wrong); s.removingImplant=true; s.implantSearchProgress=.99;
+    g.updateSurvivorActions(.2);
+    assert.equal(s.hasImplant,true);
+    assert.ok(s.implantSearched.includes(wrong.id));
+    at(s,box); s.removingImplant=true; s.implantSearchProgress=.99;
+    g.updateSurvivorActions(.2);
+    assert.equal(s.hasImplant,false);
+    assert.equal(box.corrupted,true);
+    at(k,box,100);
+    assert.equal(g.consumeCorruptedStation(k,box),false);
+    at(k,box);
+    assert.equal(g.consumeCorruptedStation(k,box),true);
+    assert.equal(g.consumeCorruptedStation(k,box),false);
+    assert.ok(k.corruptPurgeUntil>g.time);
+    // Run the real AI entrypoint with a nearby station, not merely its shared helper.
+    const aiGame=make("survivor","infector"), aiK=aiGame.killer, aiBox=aiGame.removalBoxes[0];
+    at(aiK,aiBox); aiBox.corrupted=true;
+    updateKillerAI(aiGame,aiK,.05);
+    assert.equal(aiBox.corrupted,false);
+    assert.ok(aiK.corruptPurgeUntil>aiGame.time);
+    // Terminal survivors must never have their escape outcome overwritten by an implant timer.
+    s.status="escaped"; s.hasImplant=true; s.implantTimer=.01;
+    g.updateInfections(1);
+    assert.equal(s.status,"escaped");
+    console.log("PASS: spore windup, forward targeting, shared refill, station search/purge and terminal immunity");
+  }
+
+  {
+    const g=make("killer"), k=g.killer, [s,t]=g.survivors, p=g.pallets[0], w=g.windows[0], locker=g.lockers[0];
+    at(s,p,100);
+    assert.equal(g.dropPallet(s,p),false);
+    at(s,p,0,-22); at(k,p);
+    assert.equal(g.dropPallet(s,p),true);
+    assert.equal(p.state,"down");
+    assert.equal(k.status,"stunned");
+    assert.equal(I.startVault(g,s,"pallet",p),false,"Pallet transition must finish before a vault");
+    g.time+=1;
+    assert.equal(I.startVault(g,s,"pallet",p),true);
+    I.updateVault(g,s,s.vault.duration);
+    assert.equal(s.vault,null);
+    at(s,w,150);
+    assert.equal(I.startVault(g,s,"window",w),false);
+    at(s,w,w.axis==="v"?0:-28,w.axis==="v"?-28:0);
+    assert.equal(I.startVault(g,s,"window",w),true);
+    const endpoint={x:s.vault.toX,y:s.vault.toY};
+    I.updateVault(g,s,s.vault.duration);
+    assert.deepEqual({x:s.x,y:s.y},endpoint);
+    at(t,locker,100); assert.equal(I.enterLocker(g,t,locker),false);
+    at(t,locker); assert.equal(I.enterLocker(g,t,locker),true);
+    assert.equal(locker.occupantId,t.id);
+    assert.equal(t.inLockerId,locker.id);
+    I.exitLocker(g,t,true);
+    assert.equal(locker.occupantId,null); assert.equal(t.inLockerId,null);
+    // Only a real nearby gate interaction may trigger the gate-blocking perk.
+    g.powerExitGates();
+    const gate=g.gates[0];
+    g.killer.mods=computeModifiers(["no_way_out"]);
+    at(s,gate,150); s.openingGateId=gate.id;
+    g.updateSurvivorActions(.1);
+    assert.ok(!k.noWayOutTriggered);
+    at(s,gate);
+    g.updateSurvivorActions(.1);
+    assert.equal(k.noWayOutTriggered,true);
+    assert.ok(gate.blockedUntil>g.time);
+    console.log("PASS: pallet and window lifecycle, locker consistency, gate activation and range checks");
+  }
+
+  {
+    let ends=0;
+    const g=make("survivor","stalker",()=>ends++), s=g.playerSurvivor, gate=g.gates[0];
+    g.powerExitGates();
+    gate.open=true;
+    at(s,gate); s.pinnedUntil=g.time+2;
+    g.updateEscapes(); assert.notEqual(s.status,"escaped");
+    s.pinnedUntil=0;
+    g.updateEscapes();
+    assert.equal(s.status,"escaped");
+    g.checkEnd(); g.checkEnd();
+    assert.equal(ends,1);
+    const time=g.time; g.update(1); assert.equal(g.time,time);
+    const replay=make(); replay.setPaused(true);
+    const replayTime=replay.time; replay.update(1); assert.equal(replay.time,replayTime);
+    replay.setPaused(false); replay.update(.001); assert.ok(replay.time>replayTime);
+    assert.equal(replay.ended,false);
+    assert.equal(replay.gensDone,0);
+    const input=replay.input;
+    const key=k=>({key:k,target:{tagName:"BODY"},repeat:false,preventDefault(){}});
+    input.handleKeyDown(key("j")); input.press("primary"); input.handleKeyUp(key("j"));
+    assert.equal(input.isHeld("primary"),true); input.release("primary");
+    assert.equal(input.isHeld("primary"),false);
+    input.handleKeyDown(key("q")); input.handleKeyDown(key("f")); input.handleKeyUp(key("q"));
+    assert.equal(input.isHeld("ability"),true); input.handleKeyUp(key("f"));
+    assert.equal(input.isHeld("ability"),false);
+    console.log("PASS: escape validity, one-shot end callback, paused/finished clocks, fresh match and mixed input");
+  }
+} finally {
+  for(const game of games)game.destroy();
+  await vite.close();
+}
+console.log("Nightfall gameplay integration regression suite passed.");
