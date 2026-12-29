@@ -178,7 +178,8 @@ for (let i = 0; i < MATCHES; i++) {
   }
   const row = {
     match: i + 1,
-    seed, mapId: game.layout.mapId,
+    seed, seedGroup: Number(process.env.BALANCE_SEED) || 12345, mapId: game.layout.mapId,
+    ...Object.fromEntries(["checks","blocked","approaches","abandoned"].map(k => ["palletNav" + k[0].toUpperCase() + k.slice(1), game.survivors.some(s => s.ai?.palletDiagnostics) ? game.survivors.reduce((n,s) => n + (s.ai?.palletDiagnostics?.[k] || 0),0) : null])),
     chaseSeconds, stunSeconds, chaseEpisodes, stunEpisodes,
     measuredVaults, beneficialVaults, vaultSeparationTotal,
     palletApproaches: approachedPallets.size, palletDrops: droppedPallets.size, palletThreatSeconds,
