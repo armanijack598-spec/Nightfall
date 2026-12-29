@@ -579,8 +579,7 @@ export class Game {
     if (name === "instantGens" && value) {
       for (const gen of this.generators) { gen.progress = 100; gen.repaired = true; gen.regressing = false; }
       this.gensDone = this.generators.length;
-      this.powerOn = true;
-      this.endgameCollapse = { remaining: 120, duration: 120 };
+      this.powerExitGates();
     }
     if (name === "noCooldowns" && value) { this.killer.abilityCooldown = 0; this.killer.attack.cooldown = 0; }
     this.emitSnapshot(true);
@@ -899,16 +898,43 @@ export class Game {
     return !mods.noMither && ((s.itemId === "medkit" && (s.itemCharges || 0) > 0) || perks.includes("self_medicate"));
   }
 
+  canDeadHard(s, running) {
+    const mods = s.isPlayer ? this.playerMods : (s.mods || this.emptyMods);
+    return !!mods.deadHard && running && s.status === "injured" && Number.isFinite(s.unhookedAt) && this.time >= s.unhookedAt && this.time - s.unhookedAt <= 10 && this.time >= (s.deadHardReadyAt || 0) && !this.hasStatusEffect(s, "exhausted");
+  }
+
+  activateDeadHard(s, running) {
+    if (!this.canDeadHard(s, running)) return false;
+    s.enduranceUntil = this.time + 0.5;
+    s.enduranceAvailable = true;
+    s.deadHardReadyAt = this.time + 40 / this.recorderScale(s, "cooldown");
+    this.applyStatusEffect(s, "exhausted", 40);
+    s.stats.abilityUses = (s.stats.abilityUses || 0) + 1;
+    this.pushMessage("Dead Hard — Endurance!");
+    return true;
+  }
+
+  updateCarryEscape(s, dt, struggling) {
+    if (s.status !== "carried" || this.killer.carryingId !== s.id) return;
+    const wiggleThreshold = this.killer.mods?.carryEscapeTimeMult || 1;
+    if (struggling) {
+      s.wiggle = Math.min(wiggleThreshold, (s.wiggle || 0) + dt * 0.07 * (this.killer.mods?.wiggleStrengthMult || 1));
+      if (s.wiggle >= wiggleThreshold) I.dropCarried(this, this.killer, "wiggle");
+    } else s.wiggle = Math.max(0, (s.wiggle || 0) - dt * 0.08);
+  }
+
   attemptSelfUnhook(s) {
-    if (!s || s.status !== "hooked" || s.hookStage !== 2 || (s.selfUnhookAttempts || 0) >= 3 || this.time < (s.nextSelfUnhookAt || 0)) return false;
+    if (!s || s.status !== "hooked" || s.hookStage !== 2 || (s.selfUnhookAttempts || 0) >= 3 || s.hookTimer <= 0 || this.time < (s.nextSelfUnhookAt || 0)) return false;
     const mods = s.mods || (s.isPlayer ? this.playerMods : this.emptyMods);
-    const guaranteed = (!!mods.selfUnhookGuaranteed && !s.lastResortUsed) || (!!mods.deliverance && !!s.deliveranceReady && !s.deliveranceUsed);
+    const lastResort = !!mods.selfUnhookGuaranteed && !s.lastResortUsed;
+    const deliverance = !!mods.deliverance && !!s.deliveranceReady && !s.deliveranceUsed;
+    const guaranteed = lastResort || deliverance;
     s.selfUnhookAnimation = 0.65;
     s.nextSelfUnhookAt = this.time + 5;
     s.selfUnhookAttempts = (s.selfUnhookAttempts || 0) + 1;
     const success = guaranteed || Math.random() < 0.02;
     if (guaranteed) {
-      if (mods.deliverance && s.deliveranceReady && !s.selfUnhookGuaranteed) {
+      if (!lastResort && deliverance) {
         s.deliveranceUsed = true;
         s.deliveranceReady = false;
         this.applyStatusEffect(s, "broken", 120);
@@ -916,20 +942,12 @@ export class Game {
     }
     if (success) {
       s.selfUnhookSuccesses = (s.selfUnhookSuccesses || 0) + 1;
-      const hook = this.hooks.find((h) => h.id === s.hookId);
-      if (hook) hook.survivorId = null;
-      s.status = "injured";
-      s.hookId = null;
-      s.hookedBy = null;
-      s.hookTimer = 0;
-      s.hitProtectionUntil = this.time + 1.5;
-      s.hasteUntil = this.time + 4;
-      s.hasteMult = 1.05;
-      this.applyStatusEffect(s, "haste", 4);
-      this.pushMessage(guaranteed ? "Last Resort — guaranteed escape!" : `${s.isPlayer ? "You" : s.name} escaped the hook!`);
+      I.rescueSurvivor(this, null, s);
+      this.pushMessage(guaranteed ? "Guaranteed self-unhook!" : `${s.isPlayer ? "You" : s.name} escaped the hook!`);
     } else {
       s.selfUnhookFailures = (s.selfUnhookFailures || 0) + 1;
-      s.hookTimer = Math.max(1, s.hookTimer - 1.5);
+      s.hookTimer = Math.max(0, s.hookTimer - 1.5);
+      if (s.hookTimer === 0) this.sacrificeSurvivor(s, this.killer);
     }
     return true;
   }
@@ -1202,14 +1220,8 @@ export class Game {
     const interactHeld = input.isHeld("primary") || input.isHeld("secondary");
     const abilityPressed = input.consumePressed("ability");
     const survivorMods = this.playerMods;
-    if (abilityPressed && survivorMods.deadHard && s.status === "injured" && input.isHeld("run") &&
-        this.time >= (s.unhookedAt || Infinity) && this.time - (s.unhookedAt || 0) <= 10 && this.time >= (s.deadHardReadyAt || 0) &&
-        !this.hasStatusEffect(s, "exhausted")) {
-      s.enduranceUntil = this.time + 0.5;
-      s.enduranceAvailable = true;
-      s.deadHardReadyAt = this.time + 40 / this.recorderScale(s, "cooldown");
-      this.applyStatusEffect(s, "exhausted", 40);
-      this.pushMessage("Dead Hard — Endurance!");
+    if (abilityPressed && this.activateDeadHard(s, input.isHeld("run"))) {
+      // Shared ability rules also apply to simulated survivors.
     }
     else if (abilityPressed && survivorMods.clairvoyance && s.clairvoyanceReady) {
       s.clairvoyanceReady = false;
@@ -1239,30 +1251,25 @@ export class Game {
     }
 
     if (s.status === "hooked") {
-      if (interactPressed && s.hookTimer > 0) {
-        if (s.hookStage >= 2) {
+      if (s.hookStage === 2 && s.hookTimer > 0) {
+        if (primaryPressed) {
           s.struggleGrip = 2.2;
-          this.attemptSelfUnhook(s);
+          this.audio.hookStruggle();
+          this.spawnBurst(s.x, s.y, "#ef4444", 2);
         }
-        this.audio.hookStruggle();
-        this.spawnBurst(s.x, s.y, "#ef4444", 2);
+        if (secondaryPressed) this.attemptSelfUnhook(s);
+        if (s.status !== "hooked") { this.playerContext = null; return; }
       }
       this.playerContext = {
         type: "struggle",
         hold: false,
-        label: s.hookStage >= 2 ? `Tap to struggle or attempt self-unhook (${Math.min(3, s.selfUnhookAttempts || 0)}/3 used, 2% chance each).` : "First stage — wait for a teammate to unhook you.",
+        label: s.hookStage >= 2 ? `Space: struggle. E: self-unhook (${Math.min(3, s.selfUnhookAttempts || 0)}/3 used, 2% chance each).` : "First stage — wait for a teammate to unhook you.",
       };
       return;
     }
     if (s.status === "carried") {
-      if (interactHeld) {
-        const wiggleThreshold = this.killer.mods?.carryEscapeTimeMult || 1;
-        s.wiggle = Math.min(wiggleThreshold, (s.wiggle || 0) + dt * 0.62 * (this.killer.mods?.wiggleStrengthMult || 1));
-        this.audio.hookStruggle();
-        if (s.wiggle >= wiggleThreshold) I.dropCarried(this, this.killer, "wiggle");
-      } else {
-        s.wiggle = Math.max(0, (s.wiggle || 0) - dt * 0.08);
-      }
+      this.updateCarryEscape(s, dt, interactHeld);
+      if (interactHeld) this.audio.hookStruggle();
       this.playerContext = { type: "wiggle", hold: true, label: "Hold to struggle free!" };
       return;
     }
@@ -1444,7 +1451,7 @@ export class Game {
     best = null;
     bd = 48;
     for (const g of this.generators) {
-      if (g.repaired) continue;
+      if (g.repaired || g.blockedPermanently || this.powerOn) continue;
       const d = I.dist(s.x, s.y, g.x, g.y);
       if (d < bd) {
         bd = d;
@@ -2087,6 +2094,11 @@ export class Game {
         }
         if (this.cheats.fastGens && this.mode === "survivor") rate *= 4;
         gen.progress = Math.min(100, gen.progress + rate * dt);
+        if (gen.kickLocked && gen.kickRepairUnlockProgress != null && gen.progress >= gen.kickRepairUnlockProgress) {
+          gen.kickLocked = false;
+          gen.kickUnlockProgress = null;
+          gen.kickRepairUnlockProgress = null;
+        }
         if (this.killer.mods?.mercilessStorm && gen.progress >= 90 && !gen.mercilessStormTriggered) {
           gen.mercilessStormTriggered = true;
           gen.mercilessStormActive = true;
@@ -2140,38 +2152,7 @@ export class Game {
             if (sv.repairTargetId === gen.id) sv.repairTargetId = null;
           }
           if (this.gensDone >= 5 && !this.powerOn) {
-            this.powerOn = true;
-            if (this.killer.mods?.noed) {
-              const dullTotem = this.totems.find((totem) => !totem.cleansed && !totem.hex);
-              if (dullTotem) {
-                dullTotem.hex = true;
-                dullTotem.hexType = "noed";
-                this.killer.noedActive = true;
-                for (const survivor of this.survivors) survivor.statusEffects.exposed = Infinity;
-                this.pushMessage("Hex: No One Escapes Death has activated!");
-              }
-            }
-            if (this.killer.mods?.endgameExposed) {
-              for (const survivor of this.survivors) survivor.statusEffects.exposed = Infinity;
-            }
-            if (this.killer.mods?.rancor) {
-              const obsession = this.survivors.find((survivor) => survivor.id === this.obsessionId);
-              if (obsession) obsession.statusEffects.exposed = Infinity;
-            }
-            this.endgameCollapse = { remaining: 120, duration: 120 };
-            for (const survivor of this.survivors) this.activateAdrenaline(survivor);
-            for (const g of this.gates) g.powered = true;
-            for (const gen of this.generators) {
-              if (!gen.repaired) {
-                gen.blockedPermanently = true;
-                gen.blockedUntil = Infinity;
-                gen.repairingIds.length = 0;
-                gen.regressing = false;
-              }
-            }
-            this.audio.gatePowered();
-            this.pushMessage("The exit gates are powered!");
-            this._opts = null;
+            this.powerExitGates();
           }
         }
       } else if (gen.progress > 0) {
@@ -2185,6 +2166,7 @@ export class Game {
           if (gen.kickLocked && gen.kickUnlockProgress !== null && gen.progress <= gen.kickUnlockProgress + 0.0001) {
             gen.kickLocked = false;
             gen.kickUnlockProgress = null;
+            gen.kickRepairUnlockProgress = null;
           }
           if (gen.progress <= 0) gen.regressing = false;
         }
@@ -2197,6 +2179,42 @@ export class Game {
     }
   }
 
+  powerExitGates() {
+    if (this.powerOn) return;
+    this.powerOn = true;
+    if (this.killer.mods?.noed) {
+      const dullTotem = this.totems.find((totem) => !totem.cleansed && !totem.hex);
+      if (dullTotem) {
+        dullTotem.hex = true;
+        dullTotem.hexType = "noed";
+        this.killer.noedActive = true;
+        for (const survivor of this.survivors) survivor.statusEffects.exposed = Infinity;
+        this.pushMessage("Hex: No One Escapes Death has activated!");
+      }
+    }
+    if (this.killer.mods?.endgameExposed) {
+      for (const survivor of this.survivors) survivor.statusEffects.exposed = Infinity;
+    }
+    if (this.killer.mods?.rancor) {
+      const obsession = this.survivors.find((survivor) => survivor.id === this.obsessionId);
+      if (obsession) obsession.statusEffects.exposed = Infinity;
+    }
+    if (!this.endgameCollapse) this.endgameCollapse = { remaining: 120, duration: 120 };
+    for (const survivor of this.survivors) this.activateAdrenaline(survivor);
+    for (const g of this.gates) g.powered = true;
+    for (const gen of this.generators) {
+      if (!gen.repaired) {
+        gen.blockedPermanently = true;
+        gen.blockedUntil = Infinity;
+        gen.repairingIds.length = 0;
+        gen.regressing = false;
+      }
+    }
+    this.audio?.gatePowered();
+    this.pushMessage("The exit gates are powered!");
+    this._opts = null;
+  }
+
   updateHooks(dt) {
     for (const s of this.survivors) {
       if (this.isSurvivorInvincible(s) || s.status !== "hooked") continue;
@@ -2204,18 +2222,17 @@ export class Game {
       if (s.hookStage >= 3) continue;
       let drain = 1;
       if (s.hookStage >= 2) {
-        if (s.isPlayer) {
-          // keep tapping to hold on; the timer runs out faster if you stop
-          s.struggleGrip = Math.max(0, (s.struggleGrip || 0) - dt);
-          drain = s.struggleGrip > 0 ? 1 : 3.5;
-        }
+        // AI maintains the same grip that a human refreshes with the struggle action.
+        if (!s.isPlayer || this.config.simulationAI) s.struggleGrip = 2.2;
+        s.struggleGrip = Math.max(0, (s.struggleGrip || 0) - dt);
+        drain = s.struggleGrip > 0 ? 1 : 3.5;
       }
       s.hookTimer -= drain * dt;
       if (s.hookTimer <= 0) {
         if (s.hookStage === 1) {
           s.hookStage = 2;
           s.hookTimer = SURVIVOR_BASE.hookStage2;
-          s.struggleGrip = s.isPlayer ? 2.2 : 99;
+          s.struggleGrip = 2.2;
           s.selfUnhookAttempted = false;
           this.pushMessage(`${s.isPlayer ? "You enter" : s.name + " enters"} the struggle stage!`);
           this.audio.hook();
@@ -2316,7 +2333,8 @@ export class Game {
               k.ai.lastHitAt = this.time;
             }
           }
-          st.timer = Math.min(st.timer, 0.05);
+          st.timer = 0;
+          break;
         }
       }
       if (st.timer <= 0) {
@@ -2375,32 +2393,7 @@ export class Game {
           if (this.hatch?.open) {
             this.hatch.open = false;
             this.hatch.closed = true;
-            this.powerOn = true;
-            if (this.killer.mods?.noed) {
-              const dullTotem = this.totems.find((totem) => !totem.cleansed && !totem.hex);
-              if (dullTotem) {
-                dullTotem.hex = true;
-                dullTotem.hexType = "noed";
-                this.killer.noedActive = true;
-                for (const survivor of this.survivors) survivor.statusEffects.exposed = Infinity;
-                this.pushMessage("Hex: No One Escapes Death has activated!");
-              }
-            }
-            if (this.killer.mods?.rancor) {
-              const obsession = this.survivors.find((survivor) => survivor.id === this.obsessionId);
-              if (obsession) obsession.statusEffects.exposed = Infinity;
-            }
-            for (const gate of this.gates) gate.powered = true;
-            for (const gen of this.generators) {
-              if (!gen.repaired) {
-                gen.blockedPermanently = true;
-                gen.blockedUntil = Infinity;
-                gen.repairingIds.length = 0;
-                gen.regressing = false;
-              }
-            }
-            if (!this.endgameCollapse) this.endgameCollapse = { remaining: 120, duration: 120 };
-            this._opts = null;
+            this.powerExitGates();
             this.pushMessage("The hatch is sealed. Endgame Collapse has begun!");
           }
         } else if (a.type === "kick_gen") {
@@ -2414,6 +2407,7 @@ export class Game {
             if (damage >= 2.5) g.regressionEvents++;
             g.kickLocked = g.progress > 0;
             g.kickUnlockProgress = g.kickLocked ? Math.max(0, g.progress - 5) : null;
+            g.kickRepairUnlockProgress = g.kickLocked ? Math.min(100, g.progress + 5) : null;
             g.regressing = g.progress > 0;
             k.stats.kicks++;
             this.audio.palletBreak();
@@ -2625,7 +2619,7 @@ export class Game {
       return `Repair generators (${this.gensDone}/5)`;
     }
     const kills = this.survivors.filter((s) => s.status === "sacrificed").length;
-    if (this.gensDone >= 5) return `Stop the survivors escaping (${kills}/4 sacrificed)`;
+    if (this.powerOn) return `Stop the survivors escaping (${kills}/4 sacrificed)`;
     return `Sacrifice survivors (${kills}/4)`;
   }
 
@@ -2645,6 +2639,7 @@ export class Game {
       objective: this.objectiveText(),
       prompt: this.playerContext ? this.playerContext.label : null,
       promptHold: this.playerContext ? !!this.playerContext.hold : false,
+      canSelfUnhook: !!ps && ps.status === "hooked" && ps.hookStage === 2 && ps.hookTimer > 0 && (ps.selfUnhookAttempts || 0) < 3 && this.time >= (ps.nextSelfUnhookAt || 0),
       canInteract: !!this.playerContext,
       interactionLabel: this.playerContext ? (this.playerContext.type === "repair" && this.time < (this.playerContext.obj?.blockedUntil || 0) ? "Blocked" : ({ repair: "Repair", rescue: "Unhook", revive: "Revive", heal: "Heal", gate: "Exit Gate", pallet_drop: "Drop Pallet", vault_pallet: "Vault", vault_window: "Vault", locker_enter: "Hide", locker_exit: "Exit Locker", self_heal: "Heal", self_recover: "Recover", hatch: "Escape", remove_implant: "Remove Implant", struggle: "Struggle", wiggle: "Break Free", pinned: "Break Free", hook: "Hook", pickup: "Pick Up", break_pallet: "Break", kick_gen: "Kick Gen", open_locker: "Open Locker" }[this.playerContext.type] || "Interact")) : "",
       survivors: this.survivors.map((s) => ({
@@ -2681,7 +2676,7 @@ export class Game {
         powered: g.powered,
       })),
       loadout: {
-        perks: (this.config.perks || []).map((id) => { const perk = ALL_PERKS.find((item) => item.id === id); if (!perk) return null; const readyAt = perk.id === "sprint_burst" ? ps.chasePerkReadyAt : perk.id === "lithe" ? ps.postVaultReadyAt : perk.id === "dead_hard" ? ps.deadHardReadyAt : 0; const total = perk.id === "sprint_burst" ? this.playerMods.chaseCooldown : perk.id === "lithe" ? this.playerMods.postVaultCooldown : perk.id === "dead_hard" ? 30 : 0; return { id: perk.id, name: perk.name, icon: perk.sourceIcon || perk.icon, implemented: perk.implemented !== false, stacks: perk.id === "fire_up" || perk.id === "play_food" ? this.gensDone : perk.id === "hex_devour" ? Math.min(5, this.killer.stats.hooks) : perk.id === "save_best" ? (this.killer.perkStacks?.save_best || 0) : perk.id === "iron_skin" ? Math.max(0, 1 - (ps.perkHitCount || 0)) : 0, activeAbility: perk.id === "dead_hard", cooldownRemaining: Math.max(0, (readyAt || 0) - this.time), cooldownTotal: total || 0 }; }).filter(Boolean),
+        perks: (this.config.perks || []).map((id) => { const perk = ALL_PERKS.find((item) => item.id === id); if (!perk) return null; const readyAt = perk.id === "sprint_burst" ? ps.chasePerkReadyAt : perk.id === "lithe" ? ps.postVaultReadyAt : perk.id === "dead_hard" ? ps.deadHardReadyAt : 0; const total = perk.id === "sprint_burst" ? this.playerMods.chaseCooldown : perk.id === "lithe" ? this.playerMods.postVaultCooldown : perk.id === "dead_hard" ? 40 : 0; return { id: perk.id, name: perk.name, icon: perk.sourceIcon || perk.icon, implemented: perk.implemented !== false, stacks: perk.id === "fire_up" || perk.id === "play_food" ? this.gensDone : perk.id === "hex_devour" ? Math.min(5, this.killer.stats.hooks) : perk.id === "save_best" ? (this.killer.perkStacks?.save_best || 0) : perk.id === "iron_skin" ? Math.max(0, 1 - (ps.perkHitCount || 0)) : 0, activeAbility: perk.id === "dead_hard", cooldownRemaining: Math.max(0, (readyAt || 0) - this.time), cooldownTotal: total || 0 }; }).filter(Boolean),
         addons: (this.config.addons || []).map((id) => { const addon = ADDON_CATALOGUE.find((item) => item.id === id); return addon ? { id: addon.id, name: addon.name, rarity: addon.rarity, implemented: addon.implemented } : null; }).filter(Boolean),
       },
       player:

@@ -42,7 +42,7 @@ auditEffectMap("Survivor", survivorBlock, ["deadHard"]);
 auditEffectMap("Killer", killerBlock);
 
 assert.match(perks, /dead_hard: \{ description:[^\n]*implemented: true, effects: \{ deadHard: true \} \}/, "Dead Hard must be marked implemented with its actual perk modifier");
-assert.match(game, /survivorMods\.deadHard[\s\S]{0,600}enduranceAvailable = true[\s\S]{0,220}applyStatusEffect\(s, "exhausted", 40\)/, "Dead Hard must require an injured recently-unhooked runner and grant Endurance plus Exhausted");
+assert.match(game, /canDeadHard\(s, running\)[\s\S]{0,1000}enduranceAvailable = true[\s\S]{0,220}applyStatusEffect\(s, "exhausted", 40\)/, "Dead Hard must require an injured recently-unhooked runner and grant Endurance plus Exhausted");
 assert.match(game, /deadHardReadyAt = this\.time \+ 40/, "Dead Hard must enforce its 40-second Exhausted window");
 assert.match(interactions, /target\.unhookedAt = game\.time/, "Unhook timing must be recorded for Dead Hard");
 assert.match(game, /this\.playerSurvivor\.metaBuildType = "loop"/, "Recorded simulation player must use loop-focused chase AI");
@@ -51,13 +51,19 @@ assert.match(interactions, /game\.config\?\.simulationAI && s\.isPlayer \? 0\.94
 assert.match(ai, /Use nearby pallets and windows against the killer, including pallet saves while a teammate is carried\.[\s\S]{0,180}if \(kk\)/, "AI must consider pallets even while the Killer carries a Survivor");
 assert.doesNotMatch(ai, /if \(kk && !killer\.carryingId\)/, "Pallet-save logic must not be disabled during a carry");
 assert.match(ai, /crawlTarget[\s\S]{0,1000}navigate\(game, s, crawlTarget\.x, crawlTarget\.y/, "Downed AI must be able to crawl toward a safer pallet/window loop");
+assert.ok(ai.includes("game.activateDeadHard(s, movingToEvade)") && game.includes("this.activateDeadHard(s, input.isHeld(\"run\"))"), "Human and AI abilities must share Dead Hard activation");
+assert.ok(game.includes("I.rescueSurvivor(this, null, s)") && game.includes("if (s.hookTimer === 0) this.sacrificeSurvivor"), "Self-unhook must share release effects and resolve expiry immediately");
+assert.ok(game.includes("if (secondaryPressed) this.attemptSelfUnhook(s)") && game.includes("if (primaryPressed)"), "Struggle and self-unhook must have separate inputs");
+assert.ok(game.includes("gen.progress >= gen.kickRepairUnlockProgress") && game.includes("g.progress + 5"), "Repairing five points must unlock generator kicks");
+assert.ok(ai.includes("game.updateCarryEscape(s, dt, true)") && game.includes("this.updateCarryEscape(s, dt, interactHeld)"), "Human and AI carry escape must use the same rules");
+assert.ok(!/game\.gensDone\s*>=\s*5/.test(ai + killerAI) && game.includes("powerExitGates()"), "Gate AI must use actual power state");
 checks.push("Dead Hard timing", "AI pallet saves during carry", "Downed AI loop positioning");
 assert.match(ai, /game\.getSurvivorMovementSpeed\(s, true, SURVIVOR_BASE\.runSpeed\)/, "Recorded survivor chase movement must respect Haste and movement modifiers");
 
 assert.ok(perks.includes('id: "last_resort"') && perks.includes("selfUnhookGuaranteed: true"), "Last Resort must grant a guaranteed self-unhook/self-recovery use");
 assert.ok(game.includes("attemptSelfUnhook(s)") && game.includes("s.hookStage !== 2") && game.includes("(s.selfUnhookAttempts || 0) >= 3") && game.includes("Math.random() < 0.02"), "Ordinary self-unhook must allow three 2% attempts during the second Hook Stage only");
 assert.ok(game.includes("/3 used, 2% chance each") && game.includes("First stage — wait for a teammate to unhook you."), "Hook prompts must explain three second-stage 2% attempts and first-stage rescue-only rules");
-assert.ok(game.includes("s.hookTimer = Math.max(1, s.hookTimer - 1.5)"), "Each failed self-unhook attempt must reduce the hook timer by 1.5 seconds");
+assert.ok(game.includes("s.hookTimer = Math.max(0, s.hookTimer - 1.5)"), "Each failed self-unhook attempt must reduce the hook timer by 1.5 seconds");
 assert.ok(game.includes("s.selfUnhookSuccesses = (s.selfUnhookSuccesses || 0) + 1") && game.includes("s.selfUnhookFailures = (s.selfUnhookFailures || 0) + 1"), "Self-unhook successes and failures must be counted separately");
 assert.ok(bridge.includes("selfUnhookAttempts: game.survivors.reduce") && bridge.includes("selfUnhookSuccesses: game.survivors.reduce") && bridge.includes("selfUnhookFailures: game.survivors.reduce"), "Simulation reports must expose self-unhook attempt, success, and failure totals");
 assert.ok(ai.includes("game.attemptSelfUnhook(s)") && ai.includes("s.hookStage === 2") && ai.includes("(s.selfUnhookAttempts || 0) < 3") && ai.includes("(!s.isPlayer || game.config?.simulationAI)"), "AI Survivors must use up to three second-stage self-unhook attempts");
@@ -371,7 +377,8 @@ assert.match(killerAI, /const newestTrail = \[\.\.\.\(game\.trails \|\| \[\]\)\]
 assert.match(game, /!lowProfileActive && !mods\.noMither[\s\S]{0,120}type: "blood"/, "No Mither must suppress Blood Pool trails");
 assert.match(game, /strength: mods\.noMither \? 0\.25 : 1/, "No Mither must reduce tracking-noise range by 75 percent");
 assert.match(killerAI, /hearRange \* \(n\.strength \|\| 1\)/, "Killer hearing must respect reduced Grunt noise range");
-assert.match(game, /if \(this\.hatch\?\.open\)[\s\S]{0,700}this\.killer\.mods\?\.noed[\s\S]{0,300}dullTotem\.hexType = "noed"/, "No One Escapes Death must also activate when the hatch is closed");
+assert.match(game, /if \(this\.hatch\?\.open\)[\s\S]{0,200}this\.powerExitGates\(\)/, "Hatch closure must use shared endgame activation");
+assert.match(game, /powerExitGates\(\) \{[\s\S]{0,500}dullTotem\.hexType = "noed"/, "Shared endgame activation must activate the hex perk");
 
 assert.match(game, /if \(k\.mods\?\.playWithFood && !this\.config\.simulationAI\)[\s\S]{0,700}playWithFoodTokens = Math\.min\(3/, "Player-controlled Killers must gain Play With Your Food tokens after losing the Obsession");
 

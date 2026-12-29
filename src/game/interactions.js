@@ -563,8 +563,8 @@ export function rescueSurvivor(game, s, target) {
     target.secondWindReadyAt = game.time + 20;
     game.applyStatusEffect?.(target, "broken", 20);
   }
-  const rescuerMods = getMods(game, s);
-  if (rescuerMods.deliverance && !s.deliveranceUsed) {
+  const rescuerMods = s ? getMods(game, s) : {};
+  if (s && rescuerMods.deliverance && !s.deliveranceUsed) {
     s.deliverancePendingUntil = game.time + 10;
     target.deliveranceRescuerId = s.id;
   }
@@ -586,9 +586,9 @@ export function rescueSurvivor(game, s, target) {
   target.healProgress = 0;
   target.recoverProgress = 0;
   target.stunTimer = 0;
-  s.stats.rescued++;
-  if (rescuerMods.wellMakeIt) s.wellMakeItUntil = game.time + 90;
-  if (rescuerMods.rescueHaste > 1) {
+  if (s) s.stats.rescued++;
+  if (s && rescuerMods.wellMakeIt) s.wellMakeItUntil = game.time + 90;
+  if (s && rescuerMods.rescueHaste > 1) {
     const hasteUntil = game.time + (rescuerMods.rescueHasteTime || 4);
     for (const actor of [s, target]) {
       actor.hasteUntil = Math.max(actor.hasteUntil || 0, hasteUntil);
@@ -597,7 +597,7 @@ export function rescueSurvivor(game, s, target) {
     }
   }
   game.audio.escape();
-  game.pushMessage(`${s.isPlayer ? "You" : s.name} rescued ${target.isPlayer ? "you" : target.name}`);
+  if (s) game.pushMessage(`${s.isPlayer ? "You" : s.name} rescued ${target.isPlayer ? "you" : target.name}`);
   addClue(game, target.x, target.y, "rescue");
 }
 

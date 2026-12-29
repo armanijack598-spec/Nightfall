@@ -45,6 +45,52 @@ try {
     }
     game.destroy();
   }
+  // Exercise the real Game methods rather than relying only on string assertions.
+  const game = new Game({
+    canvas: null,
+    config: { mode: "survivor", killerType: "stalker", perks: ["dead_hard", "last_resort"], addons: [], killerAddons: [] },
+    input: { autoHit: false },
+    audio: new Proxy({}, { get: () => () => {} }),
+    settings: { sound: false, debug: false },
+    onSnapshot: () => {},
+    onEnd: () => {},
+  });
+  try {
+    const survivor = game.playerSurvivor;
+    const hook = game.hooks[0];
+    game.time = 50;
+    Object.assign(survivor, { status: "hooked", hookStage: 2, hookTimer: 20, hookId: hook.id, selfUnhookAttempts: 0, nextSelfUnhookAt: 0 });
+    hook.survivorId = survivor.id;
+    const rescues = survivor.stats.rescued;
+    assert.equal(game.attemptSelfUnhook(survivor), true);
+    assert.equal(survivor.status, "injured");
+    assert.equal(survivor.unhookedAt, game.time);
+    assert.equal(hook.survivorId, null);
+    assert.equal(survivor.stats.rescued, rescues, "Self-unhook must not count as a teammate rescue");
+    assert.equal(game.canDeadHard(survivor, false), false);
+    assert.equal(game.activateDeadHard(survivor, true), true);
+    assert.equal(survivor.enduranceAvailable, true);
+    assert.equal(game.canDeadHard(survivor, true), false, "Dead Hard must respect exhaustion and cooldown");
+
+    Object.assign(survivor, { status: "hooked", hookStage: 2, hookTimer: 0.5, hookId: hook.id, selfUnhookAttempts: 0, nextSelfUnhookAt: 0, lastResortUsed: true });
+    hook.survivorId = survivor.id;
+    const random = Math.random;
+    try {
+      Math.random = () => 0.5;
+      assert.equal(game.attemptSelfUnhook(survivor), true);
+    } finally { Math.random = random; }
+    assert.equal(survivor.hookTimer, 0);
+    assert.equal(survivor.status, "sacrificed", "A failed last-second attempt must resolve the hook immediately");
+
+    game.powerExitGates();
+    assert.equal(game.powerOn, true);
+    assert.ok(game.gates.every((gate) => gate.powered));
+    assert.ok(game.generators.every((gen) => gen.repaired || gen.blockedPermanently));
+    game.endgameCollapse.remaining = 42;
+    game.powerExitGates();
+    assert.equal(game.endgameCollapse.remaining, 42, "Shared activation must not reset an existing collapse");
+  } finally { game.destroy(); }
+  console.log("PASS: shared hook release, Dead Hard and idempotent gate transition");
   console.log("Nightfall command showcase regression tests passed: all 13 commands activate; 12 toggles reset; instant_gens completes and powers all seven generators.");
 } finally {
   await vite.close();

@@ -186,6 +186,7 @@ export function createGenerator(pos, idx) {
     regressionEvents: 0,
     kickLocked: false,
     kickUnlockProgress: null,
+    kickRepairUnlockProgress: null,
     blockedUntil: 0,
     repairingIds: [],
     power: 0,

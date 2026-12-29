@@ -412,7 +412,7 @@ function act(game, k, dt, seen) {
   const def = game.killerDef;
   const time = game.time;
   const mods = k.mods || game.emptyMods;
-  const speed = k.speed * (ai.state === "chase" ? (mods.chaseSpeed || 1) : 1);
+  const speed = k.speed; // Chase modifier is already included in Game.
 
   if ((game.config.rlTraining || game.config.ppoOpponent) && ai.state === "rl_patrol" && ai.rlTrainingTarget) {
     const gen = game.generators.find((item) => item.id === ai.rlTrainingTarget.id);
@@ -651,7 +651,7 @@ function act(game, k, dt, seen) {
 
 function choosePatrolTarget(game,k){
  const ai=k.ai;
- if(game.gensDone>=5){
+ if(game.powerOn){
    const known=game.gates.filter(g=>ai.knownGateIds?.includes(g.id));
    if(known.length>=2){
      let gate=known.find(g=>g.id===ai.gatePatrolCurrentId);

@@ -6,7 +6,6 @@ import { nextSearchPoint, markSearchPoint } from "./objectiveSearch";
 import {
   dist,
   dropPallet,
-  dropCarried,
   startVault,
   enterLocker,
   exitLocker,
@@ -47,8 +46,7 @@ export function updateSurvivorAI(game, s, dt) {
   const ai = s.ai;
 
   if (s.status === "carried" && game.killer?.carryingId === s.id) {
-    s.wiggle = Math.min(1, (s.wiggle || 0) + dt * 0.07);
-    if (s.wiggle >= 1) dropCarried(game, game.killer, "wiggle");
+    game.updateCarryEscape(s, dt, true);
   }
   if (s.status === "hooked" && (!s.isPlayer || game.config?.simulationAI) && s.hookStage === 2 && (s.selfUnhookAttempts || 0) < 3 && s.hookTimer > 0 && game.time >= (s.nextSelfUnhookAt || 0)) {
     game.attemptSelfUnhook(s);
@@ -88,9 +86,7 @@ export function updateSurvivorAI(game, s, dt) {
   }
 
   // Active Dead Hard: trigger only while evading an imminent attack, never just because the Killer is nearby.
-  if ((s.perkIds || []).includes("dead_hard") &&
-      (s.status === "healthy" || s.status === "injured") &&
-      game.time >= (s.deadHardReadyAt || 0) && killer && !s.vault && !s.inLockerId) {
+  if (game.canDeadHard(s, true) && killer && !s.vault && !s.inLockerId) {
     const kd = dist(s.x, s.y, killer.x, killer.y);
     const movingToEvade = ai.action === "flee" || Math.hypot(s.vx || 0, s.vy || 0) > 20;
     const attackThreat = movingToEvade && killer.attack?.phase === "windup" && kd < 112;
@@ -99,10 +95,7 @@ export function updateSurvivorAI(game, s, dt) {
     const angleDiff = Math.atan2(Math.sin(attackAngle), Math.cos(attackAngle));
     const facingThreat = movingToEvade && kd < 78 && Math.abs(angleDiff) < 0.85;
     if (attackThreat || lungeThreat || facingThreat) {
-      s.hitProtectionUntil = game.time + 0.5;
-      s.deadHardReadyAt = game.time + 30;
-      s.stats.abilityUses = (s.stats.abilityUses || 0) + 1;
-      game.pushMessage(`${s.name} used Dead Hard`);
+      game.activateDeadHard(s, movingToEvade);
     }
   }
 
@@ -129,7 +122,7 @@ function decide(game, s) {
   const p = { ...s.archetype };
   const ai = s.ai;
   const time = game.time;
-  if(game.gensDone>=5&&!ai.endgameRole)ai.endgameRole=Math.random()<0.5?"savior":"survivalist";
+  if(game.powerOn&&!ai.endgameRole)ai.endgameRole=Math.random()<0.5?"savior":"survivalist";
   if (s.metaBuildType === "chase") { p.id = "aggressive"; p.fleeAt = Math.min(p.fleeAt, 205); p.threatRadius = Math.max(p.threatRadius, 270); p.hideBonus = 0; }
   if (s.metaBuildType === "loop") { p.id = "aggressive"; p.fleeAt = Math.min(p.fleeAt, 185); p.threatRadius = Math.max(p.threatRadius, 250); p.palletHungry = true; p.hideBonus = 0; }
   if (s.metaBuildType === "heal") { p.healPriority *= 1.65; p.repairWeight *= 0.72; }
@@ -159,7 +152,7 @@ function decide(game, s) {
   // Status effects (including infection/implants), archetype, and optional
   // objectives must not delay an otherwise viable escape.
   const kk = freshKnown(game, s);
-  if (game.gensDone >= 5) {
+  if (game.powerOn) {
     const openGates = game.gates.filter((gate) =>
       gate.open && ai.knownGateIds?.includes(gate.id)
     );
@@ -204,7 +197,7 @@ function decide(game, s) {
     }
   }
 
-  if(panic&&game.gensDone>=5&&ai.endgameRole==="survivalist"){
+  if(panic&&game.powerOn&&ai.endgameRole==="survivalist"){
     const known=game.gates.filter(g=>ai.knownGateIds?.includes(g.id));
     const open=known.filter(g=>g.open);
     if(open.length){
@@ -243,12 +236,12 @@ function decide(game, s) {
     return;
   }
 
-  if(game.gensDone>=5&&ai.endgameRole==="savior"){
+  if(game.powerOn&&ai.endgameRole==="savior"){
     const hooked=game.survivors.find(o=>o.id!==s.id&&o.status==="hooked");
     if(hooked){const key=hooked.id+":"+hooked.hookStage;if(ai.endgameRescueKey!==key){const high=(hooked.hookTimer||0)>12;const chance=hooked.hookStage<=1?0.90:(high?0.70:0.40);ai.endgameRescueKey=key;ai.endgameRescue=Math.random()<chance;}if(ai.endgameRescue){ai.action="rescue";ai.targetId=hooked.id;ai.target={type:"survivor",id:hooked.id};return;}}
   }
   // ---- Endgame: locally discovered gate search and escape ----
-  if(game.gensDone>=5){
+  if(game.powerOn){
     const knownGates=game.gates.filter(g=>ai.knownGateIds.includes(g.id));
     const openGates=knownGates.filter(g=>g.open);
     let gate=null;
@@ -270,7 +263,7 @@ function decide(game, s) {
   }
 
   // ---- Rescue hooked allies ----
-  const hooked = game.survivors.filter(o=>o.id!==s.id&&o.status==="hooked"&&!(game.gensDone>=5&&ai.endgameRole==="savior"&&ai.endgameRescue===false));
+  const hooked = game.survivors.filter(o=>o.id!==s.id&&o.status==="hooked"&&!(game.powerOn&&ai.endgameRole==="savior"&&ai.endgameRescue===false));
   if (hooked.length > 0) {
     hooked.sort((a, b) => a.hookTimer - b.hookTimer);
     for (const h of hooked) {

@@ -162,11 +162,12 @@ export default function TouchControls({ input, snapshot }) {
                 disabled={locked || playerStatus === "downed"}
               />
             </div>
+            {snapshot.canSelfUnhook && <ActionButton input={input} action="secondary" label="Self-unhook" icon={Hand} accent="amber" />}
             {snapshot.canInteract && (
               <ActionButton
                 input={input}
                 action="primary"
-                label={playerStatus === "downed" ? "Recover" : (snapshot.interactionLabel || "Interact")}
+                label={snapshot.interactionLabel || "Interact"}
                 icon={playerStatus === "downed" ? Lock : Hand}
                 size="lg"
                 accent="amber"
