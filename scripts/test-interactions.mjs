@@ -31,7 +31,7 @@ try {
 
   function floor(game) {
     for (let y=3;y<game.map.height-3;y++) for (let x=3;x<game.map.width-5;x++) {
-      if ([-1,0,1].every(dy=>[-1,0,1,2,3].every(dx=>game.map.tileAt(x+dx,y+dy)===0))) return {x:(x+.5)*TILE,y:(y+.5)*TILE};
+      if ([-1,0,1].every(dy=>[-1,0,1,2,3].every(dx=>game.map.tileAt(x+dx,y+dy)===0&&!game.map.isBlockedTile(x+dx,y+dy,game.getPathOpts())))) return {x:(x+.5)*TILE,y:(y+.5)*TILE};
     }
     throw new Error("Expected a clear gameplay area on the loaded map");
   }
@@ -310,6 +310,95 @@ try {
     assert.equal(g.isPickupLocked(s),false);
     console.log("PASS: player movement lock and immediate release on stun or revival");
   }
+  {
+    // Reproduce the real problem: target begins outside pickup range, crawls
+    // continuously, and the killer must close the distance and grab on the same tick.
+    for(const type of ["stalker","trapper","infector"]){
+      const g=make("survivor",type),k=g.killer,s=g.survivors.find(o=>!o.isPlayer);
+      g.map.grid.fill(0);g.pallets=[];g.lockers=[];g.windows=[];g._opts=null;
+      const point={x:12.5*TILE,y:12.5*TILE};
+      at(k,point);k.facing=0;at(s,point,155);s.status="downed";
+      for(const other of g.survivors)if(other!==s)at(other,point,0,450);
+      k.ai.state="pickup";k.ai.targetId=s.id;k.ai.thinkTimer=0;
+      let locked=null,steps=0;
+      for(;steps<120&&s.status!=="carried";steps++){
+        g.time+=1/30;
+        g.moveEntity(s,32,0,1/30);
+        updateKillerAI(g,k,1/30);
+        if(k.action?.type==="pickup"&&!locked)locked={x:s.x,y:s.y};
+        if(locked&&s.status==="downed"){assert.equal(s.x,locked.x);assert.equal(s.y,locked.y);}
+        // Collisions and action updates run between decisions as in real matches.
+        g.resolveActorCollisions();g.updateKiller(1/30);
+      }
+      assert.ok(locked,`${type}: never acquired the moving survivor`);
+      assert.equal(s.status,"carried",`${type}: failed to finish moving-target pickup`);
+      assert.ok(steps<100);
+    }
+    // Exercise the actual fixed-step match with held human movement while
+    // the killer is initially recovering from an attack.
+    const live=make("survivor","stalker"),lk=live.killer,ls=live.playerSurvivor;
+    live.map.grid.fill(0);live.pallets=[];live.windows=[];live.lockers=[];live._opts=null;
+    at(lk,{x:12.5*TILE,y:12.5*TILE});at(ls,lk,95);ls.status="downed";
+    for(const other of live.survivors)if(other!==ls)at(other,lk,0,650);
+    lk.ai.state="pickup";lk.ai.targetId=ls.id;lk.ai.thinkTimer=0;
+    lk.attack.phase="recover";lk.attack.timer=.2;lk.attack.recoveryDuration=.2;lk.attack.cooldown=.2;
+    live.input.keys.add("d");
+    for(let i=0;i<180&&ls.status!=="carried";i++)live.update(1/60);
+    assert.equal(ls.status,"carried","Fixed-step AI must acquire a player holding crawl input after recovery");
+    // The expanded shared interaction radius does not permit a pickup through a wall.
+    const g=make("survivor"),k=g.killer,s=g.survivors[0];
+    g.map.grid.fill(0);g.pallets=[];g.lockers=[];g._opts=null;
+    g.map.grid[12*g.map.width+13]=1;
+    at(k,{x:13*TILE-5,y:12.5*TILE});at(s,{x:14*TILE+5,y:k.y});s.status="downed";
+    assert.equal(g.tryAIPickup(k,s),false);
+    g.map.grid[12*g.map.width+13]=0;g._opts=null;
+    assert.equal(g.tryAIPickup(k,s),true);
+    console.log("PASS: all three killers intercept a continuously crawling target; pickups remain wall-safe");
+  }
+  {
+    const g=make("killer"),k=g.killer,s=g.survivors[0],p=g.pallets[0],w=g.windows[0];
+    g.map.grid.fill(0);g.lockers=[];g.windows=[];g.pallets=[p];g._opts=null;
+    const point={x:14.5*TILE,y:14.5*TILE};
+    Object.assign(p,{...point,tx:14,ty:14,dir:"v",state:"up",cooldownUntil:0});
+    at(s,p,-70);at(k,p,-160);s.ai.thinkTimer=0;s.ai.action="flee";
+    const before=s.x;
+    updateSurvivorAI(g,s,.1);
+    assert.ok(s.x>before,"AI should approach the safe far side of a standing pallet");
+    assert.equal(p.state,"up","Pallet must not be wasted with killer out of stun range");
+    at(s,p,32);at(k,p,-30);s.ai.thinkTimer=0;
+    updateSurvivorAI(g,s,.1);
+    assert.equal(p.state,"down");assert.equal(k.status,"stunned");
+    g.pallets=[];g.windows=[w];
+    Object.assign(w,{...point,tx:14,ty:14,axis:"h"});
+    g.map.grid[14*g.map.width+14]=2;g._opts=null;
+    k.status="idle";k.stunTimer=0;at(k,w,-100);at(s,w,-32);s.ai.thinkTimer=0;s.ai.nextChaseVaultAt=0;
+    updateSurvivorAI(g,s,.1);assert.equal(s.vault?.objId,w.id,"AI should choose a safe window vault");
+    I.updateVault(g,s,s.vault.duration);
+    at(k,w,100);s.ai.thinkTimer=0;
+    updateSurvivorAI(g,s,.1);assert.equal(s.vault,null,"AI must not immediately reverse-vault");
+    console.log("PASS: survivor pallet commitment, meaningful drop, safe window vault and reverse-vault cooldown");
+  }
+  {
+    const g=make("survivor"),k=g.killer,s=g.survivors[0],w=g.windows[0],p=g.pallets[0];
+    g.map.grid.fill(0);g.lockers=[];g.windows=[w];g.pallets=[];g._opts=null;
+    const point={x:14.5*TILE,y:14.5*TILE};
+    Object.assign(w,{...point,tx:14,ty:14,axis:"h"});
+    for(let y=0;y<g.map.height;y++)g.map.grid[y*g.map.width+14]=1;
+    g.map.grid[14*g.map.width+14]=2;
+    at(k,w,-32);at(s,w,64);s.status="downed";k.ai.state="pickup";k.ai.targetId=s.id;k.ai.thinkTimer=0;
+    updateKillerAI(g,k,.033);
+    assert.equal(k.vault?.objId,w.id,"Killer must vault toward a downed target behind a window");
+    I.updateVault(g,k,k.vault.duration);
+    g.map.grid.fill(0);g.windows=[];g.pallets=[p];g._opts=null;
+    Object.assign(p,{x:point.x+32,y:point.y+32,tx:15,ty:15,dir:"v",state:"down",cooldownUntil:0});
+    at(k,point);at(s,point,100);k.ai.state="pickup";k.ai.targetId=s.id;k.ai.thinkTimer=0;
+    const before=k.x;
+    updateKillerAI(g,k,.033);
+    assert.notEqual(k.action?.type,"break_pallet","Do not break a pallet that does not block pursuit");
+    assert.ok(k.x>before);
+    console.log("PASS: killer pursuit through a useful window and no unnecessary pallet break");
+  }
+
   {
     const g=make("killer"), [s,t]=g.survivors, gate=g.gates[0];
     g.powerExitGates();

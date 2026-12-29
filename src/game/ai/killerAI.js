@@ -88,6 +88,7 @@ export function updateKillerAI(game, k, dt) {
   if (k.status === "stunned" || k.status === "vaulting") return;
   if (k.action) return; // action (break/pickup/hook/kick/trap) is resolved by Game
   if (k.abilityState) return; // lunge is driven by Game
+  if (game.tryAIPickup(k)) return;
   if (k.carryingId) ai.state = "carry";
   if (k.type === "infector" && game.time >= (k.corruptPurgeUntil || 0)) {
     const pool = game.removalBoxes.find(box => box.corrupted && dist(k.x,k.y,box.x,box.y) < 52 &&
@@ -443,12 +444,17 @@ function act(game, k, dt, seen) {
       return;
     }
     if (target.status === "downed" || (target.status === "injured" && game.time < (target.pinnedUntil || 0))) {
-      if (game.canKillerAction(k,"pickup",{survivorId:target.id})) {
-        game.startKillerAction(k, "pickup", { survivorId: target.id });
-        return;
-      }
+      if (game.tryAIPickup(k,target)) return;
       if (checkPalletBlock(game, k, target)) return;
-      moveToward(game, k, target.x, target.y, speed, dt, true);
+      if (checkWindowVault(game, k, target, dt)) return;
+      const d=dist(k.x,k.y,target.x,target.y);
+      const lead=Math.min(.25,d/Math.max(1,speed)*.4);
+      const px=target.x+(target.vx||0)*lead,py=target.y+(target.vy||0)*lead;
+      const opts=game.getPathOpts();
+      // A short intercept rather than repeatedly following the previous crawl position.
+      const canLead=pathClear(game.map,k.x,k.y,px,py,opts);
+      moveToward(game,k,canLead?px:target.x,canLead?py:target.y,speed,dt,true);
+      game.tryAIPickup(k,target); // check again immediately after crossing into pickup range
       return;
     }
     if (target.inLockerId) {
@@ -721,7 +727,8 @@ function moveToward(game, k, tx, ty, speed, dt, direct) {
   if (hasDirectRoute(game, k, tx, ty, dt)) {
     const ang = Math.atan2(ty - k.y, tx - k.x);
     k.facing = ang;
-    game.moveEntity(k, Math.cos(ang) * speed, Math.sin(ang) * speed, dt);
+    const stepSpeed=Math.min(speed,d/Math.max(.001,dt));
+    game.moveEntity(k, Math.cos(ang) * stepSpeed, Math.sin(ang) * stepSpeed, dt);
     return;
   }
   ai.pathTimer = (ai.pathTimer || 0) - dt;
@@ -756,19 +763,23 @@ function moveToward(game, k, tx, ty, speed, dt, direct) {
 }
 
 function checkPalletBlock(game, k, target) {
+  if (k.attack.phase !== "ready" || k.abilityState || k.action) return false;
+  const opts=game.getPathOpts();
+  const dx=target.x-k.x,dy=target.y-k.y,len2=dx*dx+dy*dy;
+  if(len2<1)return false;
+  let best=null;
   for (const p of game.pallets) {
-    if (p.state !== "down") continue;
-    if (dist(k.x, k.y, p.x, p.y) > 46) continue;
-    if (dist(k.x, k.y, target.x, target.y) > 190) continue;
-    let opposite;
-    if (p.dir === "h") opposite = (k.y - p.y) * (target.y - p.y) < 0;
-    else opposite = (k.x - p.x) * (target.x - p.x) < 0;
-    if (!opposite) continue;
-    if (k.attack.phase !== "ready" || k.abilityState) return false;
-    game.startKillerAction(k, "break_pallet", { palletId: p.id });
-    return true;
+    if (p.state !== "down" || dist(k.x,k.y,p.x,p.y)>46) continue;
+    const opposite=p.dir==="h"?(k.y-p.y)*(target.y-p.y)<0:(k.x-p.x)*(target.x-p.x)<0;
+    if(!opposite)continue;
+    const t=((p.x-k.x)*dx+(p.y-k.y)*dy)/len2;
+    if(t<0||t>1)continue;
+    const lateral=dist(p.x,p.y,k.x+dx*t,k.y+dy*t);
+    if(lateral>TILE*.7)continue;
+    // Prefer the actual blocking pallet, not one merely on the opposite side of the target.
+    if(!best||lateral<best.lateral)best={p,lateral};
   }
-  return false;
+  return !!best && !pathClear(game.map,k.x,k.y,target.x,target.y,opts) && !!game.startKillerAction(k,"break_pallet",{palletId:best.p.id});
 }
 
 function checkWindowVault(game, k, target, dt) {
@@ -788,6 +799,16 @@ function checkWindowVault(game, k, target, dt) {
     if(!best||score<best.score)best={w,approach,score};
   }
   if(!best)return false;
+  const ai=k.ai, key=best.w.id+":"+Math.floor(target.x/TILE)+":"+Math.floor(target.y/TILE);
+  if(ai.windowRouteKey!==key||game.time>=(ai.windowRouteAt||0)){
+    const route=findPath(game.map,k.x,k.y,target.x,target.y,opts);
+    let walked=0,x=k.x,y=k.y;
+    for(const point of route){walked+=dist(x,y,point.x,point.y);x=point.x;y=point.y;}
+    ai.windowRouteDistance=route.length&&dist(x,y,target.x,target.y)<36?walked:Infinity;
+    ai.windowRouteKey=key;ai.windowRouteAt=game.time+.5;
+  }
+  const vaultEquivalent=best.score+game.killerDef.vaultTime*k.speed;
+  if(ai.windowRouteDistance+18<vaultEquivalent)return false;
   if(startVault(game,k,"window",best.w))return true;
   moveToward(game,k,best.approach.x,best.approach.y,k.speed,dt,true);
   return true;

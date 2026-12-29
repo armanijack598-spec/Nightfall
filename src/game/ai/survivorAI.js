@@ -1,5 +1,5 @@
 // Utility-based AI for survivor bots. Four archetypes with distinct priorities.
-import { SURVIVOR_BASE } from "../config";
+import { SURVIVOR_BASE, TILE } from "../config";
 import { originalSurvivorAura } from "../originalPerks.js";
 import { rememberEntity, recallEntity, scoreSurvivorThreat } from "./yukaTactics";
 import { findPath, followPath, setPath, hasLOS, pathClear, randomFloorNear } from "../navigation";
@@ -738,87 +738,78 @@ function executeFlee(game, s, dt, opts) {
         ai.pathTimer = 0;
       }
     }
-    // head for a standing pallet when the killer is closing in
-    if (kd < 175 && kd > 38) {
-      let pal = null;
-      let palD = 125;
-      for (const pl of game.pallets) {
-        if (pl.state !== "up") continue;
-        const d = dist(s.x, s.y, pl.x, pl.y);
-        if (d < palD && dist(kk.x, kk.y, pl.x, pl.y) > d + 25 && pathClear(game.map, s.x, s.y, pl.x, pl.y, opts)) {
-          palD = d;
-          pal = pl;
+    // Use a pallet only when the threat is close enough to matter. A failed
+    // interaction must not consume the survivor's entire decision tick.
+    const dropCandidates=game.pallets.filter(pl=>pl.state==="up"&&
+      dist(s.x,s.y,pl.x,pl.y)<46&&canDropPalletForThreat(pl,s,kk)&&
+      pathClear(game.map,s.x,s.y,pl.x,pl.y,opts)&&hasLOS(game.map,kk.x,kk.y,pl.x,pl.y))
+      .sort((a,b)=>dist(kk.x,kk.y,a.x,a.y)-dist(kk.x,kk.y,b.x,b.y));
+    if(kd<150)for(const pallet of dropCandidates){
+      if(dropPallet(game,s,pallet)){
+        s.path=null;ai.pathTimer=0;ai.loopAnchor=null;ai.fleePoint=null;
+        return;
+      }
+    }
+
+    // Rank every legal vault by the actual landing's safety, rather than
+    // taking the first object in map order. Do not bounce straight back.
+    let vault=null;
+    if(kd<150&&time>=(ai.nextChaseVaultAt||0)){
+      for(const [type,objects] of [["pallet",game.pallets],["window",game.windows]]){
+        for(const obj of objects){
+          if(type==="pallet"&&(obj.state!=="down"||time<(obj.cooldownUntil||0)))continue;
+          const landing=getVaultLanding(game,s,type,obj);
+          if(!landing)continue;
+          const axis=type==="window"?(obj.axis==="v"?"y":"x"):(obj.dir==="h"?"y":"x");
+          if((s[axis]-obj[axis])*(kk[axis]-obj[axis])<=0)continue;
+          const gain=dist(kk.x,kk.y,landing.x,landing.y)-kd;
+          if(gain<12)continue;
+          const score=gain-dist(s.x,s.y,obj.x,obj.y)*.25+(type==="window"?8:0);
+          if(!vault||score>vault.score)vault={type,obj,score};
         }
       }
-      if (pal) {
-        if (palD <= 42) {
-          if (canDropPalletForThreat(pal, s, kk) && dist(kk.x, kk.y, pal.x, pal.y) < 155) {
-            dropPallet(game, s, pal);
-            ai.path = null;
-            ai.pathTimer = 0;
-            return;
-          }
-        } else {
-          const side = palletSide(pal, s.x, s.y) || 1;
-          const x = pal.x + (pal.dir === "v" ? -side * 32 : 0);
-          const y = pal.y + (pal.dir === "h" ? -side * 32 : 0);
-          if (!game.map.isSolidAt(x, y, opts) && pathClear(game.map, s.x, s.y, x, y, opts)) {
-            navigate(game, s, x, y, evadeSpeed(), dt, opts);
-            return;
-          }
+      if(vault&&startVault(game,s,vault.type,vault.obj)){
+        ai.nextChaseVaultAt=time+1.65;ai.loopAnchor=null;ai.fleePoint=null;s.path=null;ai.pathTimer=0;
+        return;
+      }
+    }
+
+    // Approach a usable resource from the correct side. Standing pallets
+    // are crossed away from the threat before dropping, while solid windows
+    // and dropped pallets are approached on their near-side floor.
+    if(kd<235&&kd>38){
+      let best=null;
+      const consider=(obj,type)=>{
+        if(type==="pallet"&&obj.state==="broken")return;
+        const up=type==="pallet"&&obj.state==="up";
+        if(!up&&time<(ai.nextChaseVaultAt||0))return;
+        const axis=type==="window"?(obj.axis==="v"?"y":"x"):(obj.dir==="h"?"y":"x");
+        const side=Math.sign((up?kk:s)[axis]-obj[axis])||1;
+        const approach={x:obj.x,y:obj.y};approach[axis]+=(up?-side:side)*TILE;
+        const landing={x:obj.x,y:obj.y};landing[axis]-=side*TILE;
+        const d=dist(s.x,s.y,approach.x,approach.y);
+        if(d<12||d>160||!pathClear(game.map,s.x,s.y,approach.x,approach.y,opts))return;
+        if(!up&&game.map.isSolidAt(landing.x,landing.y,opts))return;
+        const safety=dist(kk.x,kk.y,landing.x,landing.y);
+        const approachSafety=dist(kk.x,kk.y,approach.x,approach.y);
+        if(approachSafety<d+18||(!up&&safety<approachSafety+12))return;
+        // Prefer a safe landing and give a short commitment bonus to the
+        // current resource to avoid alternating between equally good loops.
+        const committed=ai.chaseResourceId===obj.id&&time<(ai.chaseResourceUntil||0);
+        const score=safety-d*1.1+(up?10:0)+(committed?35:0);
+        if(!best||score>best.score)best={obj,approach,score};
+      };
+      for(const pl of game.pallets)consider(pl,"pallet");
+      for(const w of game.windows)consider(w,"window");
+      if(best){
+        if(ai.chaseResourceId!==best.obj.id||time>=(ai.chaseResourceUntil||0)){
+          ai.chaseResourceId=best.obj.id;ai.chaseResourceUntil=time+1.1;
         }
+        navigate(game,s,best.approach.x,best.approach.y,evadeSpeed(),dt,opts);
+        return;
       }
     }
-    // drop a standing pallet when the killer is right on top of us
-    const palletUp = game.pallets.find(
-      (pl) => pl.state === "up" && dist(s.x, s.y, pl.x, pl.y) < 46 &&
-        dist(kk.x, kk.y, pl.x, pl.y) < 155 && canDropPalletForThreat(pl, s, kk)
-    );
-    if (palletUp && kd < 150) {
-      dropPallet(game, s, palletUp);
-      ai.path = null;
-      ai.pathTimer = 0;
-      return;
-    }
-    // vault a downed pallet or window when the killer is on the same side
-    const palletDown = game.pallets.find((pl) => {
-      if (pl.state !== "down" || time < pl.cooldownUntil) return false;
-      const landing=getVaultLanding(game,s,"pallet",pl);
-      if (!landing || dist(kk.x,kk.y,landing.x,landing.y)<dist(kk.x,kk.y,s.x,s.y)+12) return false;
-      const sameSide = pl.dir === "h"
-        ? (s.y - pl.y) * (kk.y - pl.y) > 0
-        : (s.x - pl.x) * (kk.x - pl.x) > 0;
-      return sameSide && kd < 120;
-    });
-    if (palletDown && kd < 110) {
-      if (startVault(game, s, "pallet", palletDown)) return;
-    }
-    const win = game.windows.find((w) => {
-      const landing=getVaultLanding(game,s,"window",w);
-      if (!landing || dist(kk.x,kk.y,landing.x,landing.y)<dist(kk.x,kk.y,s.x,s.y)+12) return false;
-      const sameSide = w.axis === "v"
-        ? (s.y - w.y) * (kk.y - w.y) > 0
-        : (s.x - w.x) * (kk.x - w.x) > 0;
-      return sameSide && kd < 150;
-    });
-    if (win && kd < 130 && time >= (ai.nextChaseVaultAt || 0)) {
-      if (startVault(game, s, "window", win)) { ai.nextChaseVaultAt = time + 2; return; }
-    }
-    // Approach the near-side floor, not the solid window tile.
-    if (kd < 235 && kd > 55) {
-      let best = null;
-      for (const w of game.windows) {
-        const side = Math.sign(w.axis === "v" ? s.y - w.y : s.x - w.x) || 1;
-        const x = w.x + (w.axis === "v" ? 0 : side * 34);
-        const y = w.y + (w.axis === "v" ? side * 34 : 0);
-        const d = dist(s.x, s.y, x, y);
-        const farX = 2 * w.x - x, farY = 2 * w.y - y;
-        if (time < (ai.nextChaseVaultAt || 0) || game.map.isSolidAt(farX, farY, opts) || dist(kk.x, kk.y, farX, farY) < dist(kk.x, kk.y, x, y) + 15) continue;
-        if (d < 30 || d > 160 || dist(kk.x, kk.y, x, y) < d + 35 || !pathClear(game.map, s.x, s.y, x, y, opts)) continue;
-        if (!best || d < best.d) best = { x, y, d };
-      }
-      if (best) { navigate(game, s, best.x, best.y, evadeSpeed(), dt, opts); return; }
-    }
+
   }
 
   // Loop around nearby pallets/windows instead of choosing one straight escape line.

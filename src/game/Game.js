@@ -34,6 +34,7 @@ import { createArenaLayout } from "./authoredMaps";
 import { shufflePPOGeneratorOrder } from "./ai/ppoPolicy";
 
 const FIXED_STEP = 1 / 60;
+const PICKUP_RANGE = 48;
 const STATUS_EFFECT_SIDES = {
   haste: ["survivor", "killer"],
   exhausted: ["survivor"],
@@ -819,8 +820,9 @@ export class Game {
     if (k.carryingId) return false;
     if (type === "pickup") {
       const s = this.survivors.find(s => s.id === data.survivorId);
-      return near(s,40) && !this.isSurvivorInvincible(s) && !s.inLockerId && !s.vault &&
-        (s.status === "downed" || (s.status === "injured" && this.time < (s.pinnedUntil || 0)));
+      return near(s,PICKUP_RANGE) && !this.isSurvivorInvincible(s) && !s.inLockerId && !s.vault &&
+        (s.status === "downed" || (s.status === "injured" && this.time < (s.pinnedUntil || 0))) &&
+        pathClear(this.map,k.x,k.y,s.x,s.y,{...this.getPathOpts(),radius:1});
     }
     if (type === "kick_gen") {
       const g = this.generators.find(g => g.id === data.genId);
@@ -833,6 +835,20 @@ export class Game {
     if (type === "place_trap") return k.type === "trapper" && k.trapsLeft > 0 && !this.isSolidFor(k,k.x,k.y) &&
       !this.traps.some(t => I.dist(k.x,k.y,t.x,t.y) < 32);
     return false;
+  }
+
+  // Acquire a pickup on the actual simulation tick, before separation or another
+  // movement update can move an eligible target out of reach.
+  tryAIPickup(k = this.killer, preferred = null) {
+    if (!k || (k.isPlayer && !this.config.simulationAI) || k.action || k.vault || k.abilityState ||
+        k.carryingId || k.status !== "idle" || k.attack.phase !== "ready") return false;
+    const eligible = s => this.canKillerAction(k,"pickup",{survivorId:s.id});
+    const target = preferred && eligible(preferred) ? preferred :
+      this.survivors.filter(eligible).sort((a,b)=>I.dist(k.x,k.y,a.x,a.y)-I.dist(k.x,k.y,b.x,b.y))[0];
+    if (!target || !this.startKillerAction(k,"pickup",{survivorId:target.id})) return false;
+    k.ai.state = "pickup"; k.ai.targetId = target.id;
+    k.path = null; k.ai.pathTimer = 0;
+    return true;
   }
 
   startKillerAction(k, type, data) {
@@ -1255,6 +1271,7 @@ export class Game {
     }
     if (this.killer.vault) I.updateVault(this, this.killer, dt);
 
+    this.tryAIPickup();
     // player input
     if (!this.config.simulationAI) {
       if (this.mode === "survivor") this.updatePlayerSurvivor(dt * this.recorderScale(this.playerSurvivor, "pace"));
@@ -1283,6 +1300,7 @@ export class Game {
     this.updateHooks(dt);
     this.updateInfections(dt);
     this.updateKiller(dt);
+    this.tryAIPickup();
     this.updateSporeStream(dt);
     this.resolveActorCollisions();
     this.updateTraps(dt);
@@ -1834,7 +1852,7 @@ export class Game {
       return { type: "drop", obj: null, label: "Drop survivor" };
     }
     let best = null;
-    let bd = 40;
+    let bd = PICKUP_RANGE;
     for (const s of this.survivors) {
       if (!this.canKillerAction(k,"pickup",{survivorId:s.id})) continue;
       const d = I.dist(k.x, k.y, s.x, s.y);
