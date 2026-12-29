@@ -716,9 +716,9 @@ function executeFlee(game, s, dt, opts) {
       let pal = null;
       let palD = 125;
       for (const pl of game.pallets) {
-        if (pl.state !== "up" || !canDropPalletForThreat(pl, s, kk)) continue;
+        if (pl.state !== "up") continue;
         const d = dist(s.x, s.y, pl.x, pl.y);
-        if (d < palD && dist(kk.x, kk.y, pl.x, pl.y) < 155) {
+        if (d < palD && dist(kk.x, kk.y, pl.x, pl.y) > d + 25 && pathClear(game.map, s.x, s.y, pl.x, pl.y, opts)) {
           palD = d;
           pal = pl;
         }
@@ -769,6 +769,19 @@ function executeFlee(game, s, dt, opts) {
     });
     if (win && kd < 130) {
       if (startVault(game, s, "window", win)) return;
+    }
+    // Approach the near-side floor, not the solid window tile.
+    if (kd < 235 && kd > 55) {
+      let best = null;
+      for (const w of game.windows) {
+        const side = Math.sign(w.axis === "v" ? s.y - w.y : s.x - w.x) || 1;
+        const x = w.x + (w.axis === "v" ? 0 : side * 34);
+        const y = w.y + (w.axis === "v" ? side * 34 : 0);
+        const d = dist(s.x, s.y, x, y);
+        if (d < 30 || d > 160 || dist(kk.x, kk.y, x, y) < d + 35 || !pathClear(game.map, s.x, s.y, x, y, opts)) continue;
+        if (!best || d < best.d) best = { x, y, d };
+      }
+      if (best) { navigate(game, s, best.x, best.y, evadeSpeed(), dt, opts); return; }
     }
   }
 
