@@ -2556,6 +2556,12 @@ export class Game {
       this.hatchSpawned = true;
       this.pushMessage("The hatch has appeared. Find it and escape!");
     }
+    if (this.config.fullMatchEvaluation) {
+      if (alive.length > 0) return;
+      const kills = this.survivors.filter((s) => s.status === "sacrificed").length;
+      this.finish(kills >= 3 ? "killer" : "survivors", this.mode === "survivor" ? (this.playerSurvivor.status === "escaped" ? "escaped" : "sacrificed") : (kills >= 3 ? "win" : "lose"));
+      return;
+    }
     if (this.mode === "survivor") {
       const ps = this.playerSurvivor;
       if (ps.status === "escaped") {
