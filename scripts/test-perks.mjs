@@ -61,7 +61,7 @@ assert.ok(game.includes("this.activatePlayerPerk(s, selected[0])") && game.inclu
 assert.ok(game.includes("this.update(FIXED_STEP);\n        if (this.input?.endFrame) this.input.endFrame();"), "Preserve input until the fixed simulation step runs");
 assert.ok(render.includes("ARENA_MATERIALS") && render.includes("workPulse"), "Authored arenas should have distinct cached materials and activity animation");
 checks.push("Dead Hard timing", "AI pallet saves during carry", "Downed AI loop positioning");
-assert.match(ai, /game\.getSurvivorMovementSpeed\(s, true, SURVIVOR_BASE\.runSpeed\)/, "Recorded survivor chase movement must respect Haste and movement modifiers");
+assert.match(ai, /const evadeSpeed = \(\) => SURVIVOR_BASE\.runSpeed/, "Chase navigation must pass base speed so movement modifiers are applied only once");
 
 assert.ok(perks.includes('originalEntry("last_resort"') && !perks.includes("selfUnhookGuaranteed"), "Last Resort must use its redesigned timer extension, not the retired guaranteed escape");
 assert.ok(game.includes("attemptSelfUnhook(s)") && game.includes("s.hookStage !== 2") && game.includes("(s.selfUnhookAttempts || 0) >= 3") && game.includes("Math.random() < 0.02"), "Ordinary self-unhook must allow three 2% attempts during the second Hook Stage only");
@@ -95,8 +95,8 @@ assert.match(interactions, /target\.enduranceUntil = game\.time \+ targetMods\.u
 assert.match(interactions, /if \(s\.enduranceAvailable && game\.time < \(s\.enduranceUntil \|\| 0\)\)[\s\S]{0,650}s\.enduranceAvailable = false/, "Endurance must absorb one hit during its active window");
 assert.match(interactions, /targetMods\.unhookHaste > 1 \? targetMods\.unhookHaste : 1\.18/, "Borrowed Time must apply its Haste modifier after unhook");
 assert.match(interactions, /const targetMods = getMods\(game, target\)[\s\S]{0,650}target\.unhookProtectionUntil = game\.time \+ protectionTime/, "Player and AI survivors must use their own perk modifiers for unhook protection");
-assert.match(killerAI, /function checkWindowVault[\s\S]{0,1100}startVault\(game, k, "window", w\)/, "Killer AI must be able to vault windows to follow a survivor");
-assert.match(killerAI, /moveToward\(game, k, approach\.x, approach\.y/, "Killer AI must path to the correct side of a window before vaulting");
+assert.match(killerAI, /function checkWindowVault[\s\S]{0,2200}startVault\(game,k,"window",best\.w\)/, "Killer AI must be able to vault windows to follow a survivor");
+assert.match(killerAI, /moveToward\(game,k,best\.approach\.x,best\.approach\.y/, "Killer AI must path to the correct side of a window before vaulting");
 assert.match(killerAI, /baseChaseDistance = 18 \* 28[\s\S]{0,700}lostLOSFor >= 8/, "Killer chase termination must use state-aware DBD distance and sight thresholds");
 assert.match(ai, /DBD_CHASE_END_DISTANCE = 18 \* DBD_UNITS_PER_METER[\s\S]{0,120}DBD_LOST_SIGHT_SECONDS = 8/, "Survivor AI must clear stale killer knowledge using DBD chase rules");
 assert.match(interactions, /s\.inLockerSince = game\.time/, "Locker entry must timestamp the start of the five-second chase-break window");

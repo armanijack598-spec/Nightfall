@@ -284,7 +284,7 @@ export function dropPallet(game, s, pallet) {
     ? (s.y >= pallet.y ? "south" : "north")
     : (s.x >= pallet.x ? "east" : "west");
   pallet.cooldownUntil = game.time + 0.8;
-  game.audio.palletDrop();
+  game.audio.palletDrop(pallet.x,pallet.y);
   addClue(game, pallet.x, pallet.y, "pallet");
   game.alertKillerTo(pallet.x, pallet.y, "pallet");
   const killer = game.killer;
@@ -363,7 +363,7 @@ export function startVault(game, entity, type, obj) {
     entity.path = null;
     entity.stats.vaults++;
   }
-  game.audio.vault();
+  game.audio.vault(obj.x,obj.y);
   addClue(game, obj.x, obj.y, "vault");
   return true;
 }
@@ -409,7 +409,7 @@ export function breakPalletInstant(game, k, pallet) {
   pallet.animState = {type:"break",startedAt:game.time,duration:.36};
   k.stats.palletsBroken++;
   originalEvent(game,k,"pallet_break",{pallet});
-  game.audio.palletBreak();
+  game.audio.palletBreak(pallet.x,pallet.y);
   game.spawnBurst(pallet.x, pallet.y, "#a16207", 12);
   addClue(game, pallet.x, pallet.y, "pallet_break");
 }
@@ -431,7 +431,7 @@ export function enterLocker(game, s, locker) {
   s.vy = 0;
   clearSurvivorWork(s);
   s.path = null;
-  game.audio.vault();
+  game.audio.lockerAt?.(locker.x,locker.y);
   game.addClue(locker.x, locker.y, "locker");
   return true;
 }
@@ -476,7 +476,7 @@ export function exitLocker(game, s, silent) {
   }
   originalEvent(game,s,"locker_exit",{hiddenFor});
   if (!silent) {
-    game.audio.vault();
+    game.audio.lockerAt?.(s.x,s.y);
     game.addClue(s.x, s.y, "locker");
   }
 }
@@ -701,7 +701,7 @@ export function applyHit(game, k, s, isBasicAttack = false) {
       k.ai.targetLastLOSTAt = game.time;
     }
     s.killerCollisionIgnoreUntil = game.time + 0.65;
-    game.audio.hit();
+    game.audio.hit(s.x,s.y);
     game.spawnBurst(s.x, s.y, "#facc15", 10);
     addClue(game, s.x, s.y, "hit");
     game.alertKillerTo(s.x, s.y, "hit");
@@ -723,7 +723,7 @@ export function applyHit(game, k, s, isBasicAttack = false) {
   recordSaveBestToken(game, k, s, isBasicAttack);
   if(k.ai){k.ai.bloodlust=0;k.ai.chaseTime=0;k.ai.lastHitTargetId=s.id;k.ai.lastHitAt=game.time;k.ai.targetLastLOSTAt=game.time;}
   s.killerCollisionIgnoreUntil=game.time+0.65;
-  game.audio.hit();
+  game.audio.hit(s.x,s.y);
   game.spawnBurst(s.x, s.y, "#ef4444", 8);
   if ((k.mods?.resetGenOnHit || k.mods?.genHitPenalty > 0) && s.repairTargetId) {
     const activeGen = game.generators.find((g) => g.id === s.repairTargetId);

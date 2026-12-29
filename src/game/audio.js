@@ -53,7 +53,7 @@ export class AudioEngine {
   _spatialOutput(source, x, y, volume) {
     if (!this.ctx || !this.master) return null;
     const dx = x - this.listenerPosition.x, dy = y - this.listenerPosition.y;
-    const distance = Math.hypot(dx, dy), attenuation = Math.max(0.025, 1 - distance / 1500);
+    const distance = Math.hypot(dx, dy), attenuation = Math.max(0, 1 - distance / 1500) ** 2;
     const gain = this.ctx.createGain(); gain.gain.value = volume * attenuation;
     const pan = this.ctx.createStereoPanner ? this.ctx.createStereoPanner() : null;
     source.connect(gain);
@@ -61,6 +61,8 @@ export class AudioEngine {
     else gain.connect(this.master);
     return gain;
   }
+
+  audibleAt(x,y,range=750){return Math.hypot(x-this.listenerPosition.x,y-this.listenerPosition.y)<range;}
 
   toneAt(freq, dur, type, vol, slideTo, x, y) {
     if (!this.ctx || !this.enabled) return;
@@ -176,7 +178,12 @@ export class AudioEngine {
     setTimeout(() => this.tone(523, 0.12, "triangle", 0.2), 110);
     setTimeout(() => this.tone(784, 0.22, "triangle", 0.22), 220);
   }
-  hit() {
+  hit(x,y) {
+    if(Number.isFinite(x)&&Number.isFinite(y)){
+      if(!this.audibleAt(x,y))return;
+      this.toneAt(140,.18,"sawtooth",.28,60,x,y);
+      this.noiseAt(.18,.25,600,x,y);return;
+    }
     this.tone(140, 0.18, "sawtooth", 0.28, 60);
     this.noise(0.18, 0.25, 600);
   }
@@ -187,16 +194,64 @@ export class AudioEngine {
     this.tone(180, 0.4, "sawtooth", 0.22, 80);
     this.noise(0.3, 0.2, 500);
   }
-  palletDrop() {
+  palletDrop(x,y) {
+    if(Number.isFinite(x)&&Number.isFinite(y)){
+      if(!this.audibleAt(x,y,1000))return;
+      this.noiseAt(.22,.28,420,x,y);this.toneAt(110,.18,"square",.16,null,x,y);return;
+    }
     this.noise(0.22, 0.28, 420);
     this.tone(110, 0.18, "square", 0.16);
   }
-  palletBreak() {
+  palletBreak(x,y) {
+    if(Number.isFinite(x)&&Number.isFinite(y)){
+      if(!this.audibleAt(x,y,1000))return;
+      this.noiseAt(.35,.3,700,x,y);this.toneAt(90,.25,"square",.2,50,x,y);return;
+    }
     this.noise(0.35, 0.3, 700);
     this.tone(90, 0.25, "square", 0.2, 50);
   }
-  vault() {
+  vault(x,y) {
+    if(Number.isFinite(x)&&Number.isFinite(y)){
+      if(this.audibleAt(x,y,550))this.noiseAt(.16,.14,1100,x,y);
+      return;
+    }
     this.noise(0.16, 0.14, 1100);
+  }
+  lockerAt(x,y){
+    if(!this.audibleAt(x,y,420))return;
+    this.noiseAt(.16,.10,850,x,y);
+    this.toneAt(310,.07,"triangle",.065,210,x,y);
+  }
+  generatorKickAt(x,y){
+    if(!this.audibleAt(x,y,900))return;
+    this.noiseAt(.25,.18,1250,x,y);
+    this.toneAt(165,.28,"sawtooth",.13,55,x,y);
+  }
+  footstepAt(x,y,kind,running,local){
+    if(!this.audibleAt(x,y,kind==="killer"?460:running?360:190))return;
+    const volume=(kind==="killer"?.12:running?.085:.042)*(local?.55:1);
+    this.noiseAt(kind==="killer"?.12:.075,volume,kind==="killer"?340:running?660:470,x,y);
+  }
+  // Integrate distance instead of using frame-count timers. Ignore teleports,
+  // animations and inactive actors, and never emit catch-up bursts.
+  updateFootsteps(actors,listener,dt,time=0){
+    if(!this.ctx||!this.enabled||!listener)return;
+    this.steps ||= new Map();
+    const active=new Set();
+    for(const a of actors){
+      active.add(a.id);
+      const last=this.steps.get(a.id);this.steps.set(a.id,{x:a.x,y:a.y,travel:last?.travel||0});
+      const record=this.steps.get(a.id);
+      const mobile=a.kind==="killer"?!["stunned","vaulting"].includes(a.status):["healthy","injured"].includes(a.status);
+      if(!last||!mobile||a.vault||a.inLockerId||a.action||(a.pinnedUntil||0)>time){record.travel=0;continue;}
+      const moved=Math.hypot(a.x-last.x,a.y-last.y);
+      if(moved>80||moved<.1){record.travel=0;continue;}
+      const running=moved/Math.max(dt,.001)>105;
+      record.travel+=moved;
+      const stride=a.kind==="killer"?52:running?47:38;
+      if(record.travel>=stride){record.travel%=stride;this.footstepAt(a.x,a.y,a.kind,running,a.id===listener.id);}
+    }
+    for(const id of this.steps.keys())if(!active.has(id))this.steps.delete(id);
   }
   trapSnap() {
     this.tone(320, 0.06, "square", 0.22, 90);
@@ -279,6 +334,7 @@ export class AudioEngine {
   dispose() {
     this.stopAmbient();
     this.recordingDestination = null;
+    this.steps?.clear();
     if (this.ctx) {
       try {
         this.ctx.close();

@@ -262,6 +262,61 @@ try {
   }
 
   {
+    const g=make("killer"), k=g.killer,s=g.survivors[0],pos=floor(g);
+    g.config.simulationAI=true;
+    at(k,pos);at(s,pos,35);s.status="downed";
+    k.ai.state="pickup";k.ai.targetId=s.id;k.ai.thinkTimer=0;
+    assert.equal(g.canKillerAction(k,"pickup",{survivorId:s.id}),true);
+    updateKillerAI(g,k,.033);
+    assert.equal(k.action?.type,"pickup","AI must pick up at the same legal range as a player");
+    g.updateKiller(1);
+    assert.equal(s.status,"carried");
+    console.log("PASS: AI pickup shares legal player interaction range");
+  }
+  {
+    const g=make("killer"), [s,t]=g.survivors, gate=g.gates[0];
+    g.powerExitGates();
+    assert.equal(g.gatesPoweredAt,g.time);
+    const approach={x:gate.side==="left"?52:g.worldW-52,y:gate.y};
+    at(s,approach);at(t,approach,100);at(g.killer,g.gates[1]);
+    s.ai.thinkTimer=0;s.ai.knownGateIds=[];s.ai.endgameRole="survivalist";
+    gate.progress=.94;
+    updateSurvivorAI(g,s,.033);
+    assert.equal(s.ai.knownGateIds.length,2,"Powered gate locations are shared");
+    assert.equal(s.ai.action,"escape");assert.equal(s.ai.targetId,gate.id);
+    assert.equal(s.openingGateId,gate.id);
+    assert.ok(!s.removingImplant&&!s.healingTargetId);
+    g.updateSurvivorActions(2);
+    assert.equal(gate.open,true,"Nearly completed gate must finish normally");
+    s.ai.thinkTimer=0; updateSurvivorAI(g,s,.033);
+    assert.equal(s.ai.targetId,gate.id);
+    console.log("PASS: powered gate discovery, nearby gate commitment, normal opening, escape priority");
+  }
+  {
+    const {AudioEngine}=await vite.ssrLoadModule("/src/game/audio.js");
+    const audio=new AudioEngine(),events=[];
+    audio.ctx={};audio.setListenerPosition(100,100);
+    audio.noiseAt=(...args)=>events.push(["noise",...args]);
+    audio.toneAt=(...args)=>events.push(["tone",...args]);
+    audio.vault(150,100);assert.equal(events.length,1);
+    audio.vault(1300,100);assert.equal(events.length,1,"Distant vaults must not sound local");
+    audio.palletDrop(150,100);audio.generatorKickAt(150,100);audio.lockerAt(150,100);
+    assert.equal(events.length,7);
+    const s={id:"step",kind:"survivor",status:"healthy",x:100,y:100},listener=s;
+    let steps=0;audio.footstepAt=()=>steps++;
+    audio.updateFootsteps([s],listener,.1,1);
+    for(let i=0;i<10;i++){s.x+=10;audio.updateFootsteps([s],listener,.1,1+i*.1);}
+    assert.ok(steps>=2&&steps<=3,"Footstep cadence is based on actual movement");
+    const prev=steps;s.x+=300;audio.updateFootsteps([s],listener,.1,3);
+    assert.equal(steps,prev,"Teleports do not generate footstep bursts");
+    s.inLockerId="hidden";s.x+=45;audio.updateFootsteps([s],listener,.1,4);
+    assert.equal(steps,prev,"Hidden characters do not generate footsteps");
+    audio.enabled=false;s.inLockerId=null;s.x+=45;audio.updateFootsteps([s],listener,.1,5);
+    assert.equal(steps,prev,"Muted audio must not emit steps");
+    console.log("PASS: spatial action cues, movement-based footsteps, hidden/teleport/mute handling");
+  }
+
+  {
     let ends=0;
     const g=make("survivor","stalker",()=>ends++), s=g.playerSurvivor, gate=g.gates[0];
     g.powerExitGates();

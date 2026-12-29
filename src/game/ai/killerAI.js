@@ -443,8 +443,7 @@ function act(game, k, dt, seen) {
       return;
     }
     if (target.status === "downed" || (target.status === "injured" && game.time < (target.pinnedUntil || 0))) {
-      const d = dist(k.x, k.y, target.x, target.y);
-      if (d < 30 && k.attack.phase === "ready") {
+      if (game.canKillerAction(k,"pickup",{survivorId:target.id})) {
         game.startKillerAction(k, "pickup", { survivorId: target.id });
         return;
       }
@@ -772,23 +771,24 @@ function checkPalletBlock(game, k, target) {
 
 function checkWindowVault(game, k, target, dt) {
   if (k.attack.phase !== "ready" || k.carryingId || k.vault || k.action) return false;
+  const opts=game.getPathOpts();
+  if(pathClear(game.map,k.x,k.y,target.x,target.y,opts))return false;
+  let best=null;
   for (const w of game.windows) {
     const axis = w.axis === "v" ? "y" : "x";
-    const killerSide = k[axis] - w[axis];
-    const targetSide = target[axis] - w[axis];
-    if (killerSide * targetSide >= 0) continue;
-    if (dist(target.x, target.y, w.x, w.y) > 175) continue;
-    const d = dist(k.x, k.y, w.x, w.y);
-    if (d > 210) continue;
-    if (d <= 48 && startVault(game, k, "window", w)) return true;
-    const approach = { x: w.x, y: w.y };
-    if (axis === "y") approach.y += Math.sign(killerSide || 1) * 28;
-    else approach.x += Math.sign(killerSide || 1) * 28;
-    if (!pathClear(game.map, k.x, k.y, approach.x, approach.y, game.getPathOpts())) continue;
-    moveToward(game, k, approach.x, approach.y, k.speed, dt, true);
-    return true;
+    const killerSide = k[axis] - w[axis], targetSide = target[axis] - w[axis];
+    if (killerSide * targetSide >= 0 || dist(target.x,target.y,w.x,w.y)>175 || dist(k.x,k.y,w.x,w.y)>210) continue;
+    const approach={x:w.x,y:w.y};approach[axis]+=Math.sign(killerSide)*32;
+    const landing={x:w.x,y:w.y};landing[axis]-=Math.sign(killerSide)*32;
+    if(!pathClear(game.map,k.x,k.y,approach.x,approach.y,opts)||
+       !pathClear(game.map,landing.x,landing.y,target.x,target.y,opts))continue;
+    const score=dist(k.x,k.y,approach.x,approach.y)+dist(landing.x,landing.y,target.x,target.y);
+    if(!best||score<best.score)best={w,approach,score};
   }
-  return false;
+  if(!best)return false;
+  if(startVault(game,k,"window",best.w))return true;
+  moveToward(game,k,best.approach.x,best.approach.y,k.speed,dt,true);
+  return true;
 }
 
 function nearUnplacedSpot(k, x, y, r) {

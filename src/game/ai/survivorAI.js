@@ -68,6 +68,8 @@ export function updateSurvivorAI(game, s, dt) {
   // ---- perception: only what this survivor can see/hear, plus team callouts ----
   ai.knownGeneratorIds = game.generators.map((gen) => gen.id);
   ai.knownGateIds=ai.knownGateIds||[];
+  // Powered gate locations are visible to players; bots receive the same information.
+  if(game.powerOn)ai.knownGateIds=game.gates.map(g=>g.id);
   for(const gate of game.gates)if(dist(s.x,s.y,gate.x,gate.y)<280&&hasLOS(game.map,s.x,s.y,gate.x,gate.y)&&!ai.knownGateIds.includes(gate.id))ai.knownGateIds.push(gate.id);
   if(game.hatch?.open&&dist(s.x,s.y,game.hatch.x,game.hatch.y)<240&&hasLOS(game.map,s.x,s.y,game.hatch.x,game.hatch.y))ai.knownHatch={x:game.hatch.x,y:game.hatch.y,t:game.time};
   const killer = game.killer;
@@ -200,26 +202,39 @@ function decide(game, s) {
     }
   }
 
-  if(panic&&game.powerOn&&ai.endgameRole==="survivalist"){
-    const known=game.gates.filter(g=>ai.knownGateIds?.includes(g.id));
-    const open=known.filter(g=>g.open);
-    if(open.length){
-      const gate=open.slice().sort((a,b)=>kk?dist(b.x,b.y,kk.x,kk.y)-dist(a.x,a.y,kk.x,kk.y):dist(s.x,s.y,a.x,a.y)-dist(s.x,s.y,b.x,b.y))[0];
-      ai.action="escape";ai.targetId=gate.id;ai.target={type:"gate",id:gate.id};return;
-    }
-    const side=known.length?known.slice().sort((a,b)=>dist(s.x,s.y,a.x,a.y)-dist(s.x,s.y,b.x,b.y))[0].side:(s.x<(game.worldW||3584)/2?"left":"right");
-    ai.preferredGateSide=side==="left"?"right":"left";
-    ai.action="flee";ai.fleeUntil=time+2.2;ai.fleePoint=kk?computeFleePoint(game,s,kk):null;ai.path=null;return;
-  }
   if (panic) {
-    ai.action = "flee";
-    ai.fleeUntil = time + 2.2;
-    ai.fleePoint = null;
-    ai.path = null;
+    // Keep a usable existing route instead of resetting it on every think tick.
+    if(ai.action!=="flee"){
+      ai.fleePoint=null;ai.loopAnchor=null;s.path=null;ai.pathTimer=0;
+    }
+    ai.action="flee";
+    ai.fleeUntil=time+1.25;
     return;
   }
-  if (ai.action === "flee" && time < (ai.fleeUntil || 0)) {
-    return; // keep running to safety for a beat
+  if (ai.action === "flee" && time < (ai.fleeUntil || 0) && !game.powerOn) return;
+
+  // When gates are powered, prioritize completing an escape route instead of
+  // indefinitely alternating optional healing, removal and rescue duties.
+  if(game.powerOn){
+    const gates=game.gates.filter(g=>ai.knownGateIds.includes(g.id));
+    const gateScore=g=>{
+      const travel=dist(s.x,s.y,g.x,g.y);
+      const danger=kk&&!killer?.carryingId?Math.max(0,320-dist(kk.x,kk.y,g.x,g.y))*2:0;
+      const blocked=Math.max(0,(g.blockedUntil||0)-time)*SURVIVOR_BASE.runSpeed;
+      const remaining=(1-g.progress)*SURVIVOR_BASE.gateOpenTime*SURVIVOR_BASE.runSpeed*.65;
+      return travel+danger+blocked+remaining-(ai.targetId===g.id&&ai.action==="escape"?100:0);
+    };
+    const gate=gates.slice().sort((a,b)=>gateScore(a)-gateScore(b))[0];
+    // At most one rescuer while another mobile teammate works toward a gate.
+    const ally=game.survivors.filter(o=>o.id!==s.id&&o.status==="hooked")
+      .sort((a,b)=>a.hookTimer-b.hookTimer)[0];
+    const otherRescuer=game.survivors.some(o=>o.id!==s.id&&["healthy","injured"].includes(o.status)&&o.ai?.action==="rescue");
+    const otherRunner=game.survivors.some(o=>o.id!==s.id&&["healthy","injured"].includes(o.status)&&o.ai?.action==="escape");
+    const safeRescue=ally&&dist(s.x,s.y,ally.x,ally.y)<450&&(!kk||dist(kk.x,kk.y,ally.x,ally.y)>210||killer?.carryingId);
+    if(ai.endgameRole==="savior"&&!otherRescuer&&otherRunner&&safeRescue){
+      ai.action="rescue";ai.targetId=ally.id;ai.target={type:"survivor",id:ally.id};return;
+    }
+    if(gate){ai.action="escape";ai.targetId=gate.id;ai.target={type:"gate",id:gate.id};return;}
   }
 
   // An implanted Survivor must create space before searching a Removal Station.
@@ -237,32 +252,6 @@ function decide(game, s) {
     const box = candidates.slice().sort((a, b) => dist(s.x, s.y, a.x, a.y) - dist(s.x, s.y, b.x, b.y))[0];
     ai.action = "remove_implant"; ai.target = box ? { type: "removalBox", id: box.id } : null;
     return;
-  }
-
-  if(game.powerOn&&ai.endgameRole==="savior"){
-    const hooked=game.survivors.find(o=>o.id!==s.id&&o.status==="hooked");
-    if(hooked){const key=hooked.id+":"+hooked.hookStage;if(ai.endgameRescueKey!==key){const high=(hooked.hookTimer||0)>12;const chance=hooked.hookStage<=1?0.90:(high?0.70:0.40);ai.endgameRescueKey=key;ai.endgameRescue=Math.random()<chance;}if(ai.endgameRescue){ai.action="rescue";ai.targetId=hooked.id;ai.target={type:"survivor",id:hooked.id};return;}}
-  }
-  // ---- Endgame: locally discovered gate search and escape ----
-  if(game.powerOn){
-    const knownGates=game.gates.filter(g=>ai.knownGateIds.includes(g.id));
-    const openGates=knownGates.filter(g=>g.open);
-    let gate=null;
-    if(openGates.length){
-      gate=openGates.slice().sort((a,b)=>{
-        if(ai.endgameRole==="survivalist"&&kk)return dist(b.x,b.y,kk.x,kk.y)-dist(a.x,a.y,kk.x,kk.y);
-        return dist(s.x,s.y,a.x,a.y)-dist(s.x,s.y,b.x,b.y);
-      })[0];
-    }else if(knownGates.length){
-      gate=knownGates.slice().sort((a,b)=>{
-        if(ai.endgameRole==="survivalist"&&ai.preferredGateSide)return (a.side===ai.preferredGateSide?-1:1)-(b.side===ai.preferredGateSide?-1:1);
-        return dist(s.x,s.y,a.x,a.y)-dist(s.x,s.y,b.x,b.y);
-      })[0];
-    }
-    if(gate){ai.gateSearchPoint=null;ai.gateSearchSide=null;ai.action="escape";ai.targetId=gate.id;ai.target={type:"gate",id:gate.id};return;}
-    const side=ai.preferredGateSide||null;
-    if(!ai.gateSearchPoint||ai.gateSearchSide!==side){ai.gateSearchPoint=nextSearchPoint(game,s,ai,"gates",side,game.getPathOpts());ai.gateSearchSide=side;}
-    ai.action="search_gate";return;
   }
 
   // ---- Rescue hooked allies ----
@@ -670,7 +659,7 @@ function executeFlee(game, s, dt, opts) {
   const time = game.time;
   const kk = freshKnown(game, s);
   const killer = game.killer;
-  const evadeSpeed = () => game.getSurvivorMovementSpeed(s, true, SURVIVOR_BASE.runSpeed);
+  const evadeSpeed = () => SURVIVOR_BASE.runSpeed;
 
   // Cautious survivors duck into nearby lockers when the killer is closing in
   if (p.hideBonus > 0.4 && kk && !s.inLockerId) {
@@ -717,7 +706,7 @@ function executeFlee(game, s, dt, opts) {
       const angle = away + ai.jukeSide * 1.05;
       const jx = s.x + Math.cos(angle) * 78;
       const jy = s.y + Math.sin(angle) * 78;
-      if (!game.map.isSolidAt(jx, jy, opts)) {
+      if (!game.map.isSolidAt(jx, jy, opts) && pathClear(game.map,s.x,s.y,jx,jy,opts)) {
         ai.fleePoint = { x: jx, y: jy };
         ai.path = null;
         ai.pathTimer = 0;
@@ -768,7 +757,8 @@ function executeFlee(game, s, dt, opts) {
     // vault a downed pallet or window when the killer is on the same side
     const palletDown = game.pallets.find((pl) => {
       if (pl.state !== "down" || time < pl.cooldownUntil) return false;
-      if (!getVaultLanding(game,s,"pallet",pl)) return false;
+      const landing=getVaultLanding(game,s,"pallet",pl);
+      if (!landing || dist(kk.x,kk.y,landing.x,landing.y)<dist(kk.x,kk.y,s.x,s.y)+12) return false;
       const sameSide = pl.dir === "h"
         ? (s.y - pl.y) * (kk.y - pl.y) > 0
         : (s.x - pl.x) * (kk.x - pl.x) > 0;
@@ -778,7 +768,8 @@ function executeFlee(game, s, dt, opts) {
       if (startVault(game, s, "pallet", palletDown)) return;
     }
     const win = game.windows.find((w) => {
-      if (!getVaultLanding(game,s,"window",w)) return false;
+      const landing=getVaultLanding(game,s,"window",w);
+      if (!landing || dist(kk.x,kk.y,landing.x,landing.y)<dist(kk.x,kk.y,s.x,s.y)+12) return false;
       const sameSide = w.axis === "v"
         ? (s.y - w.y) * (kk.y - w.y) > 0
         : (s.x - w.x) * (kk.x - w.x) > 0;
@@ -809,7 +800,7 @@ function executeFlee(game, s, dt, opts) {
     const kd = dist(s.x, s.y, kk.x, kk.y);
     const anchors = [
       ...(killer.carryingId ? [] : game.pallets.filter((pl) => pl.state !== "broken").map((pl) => ({ x: pl.x, y: pl.y, kind: "pallet" }))),
-      ...game.windows.map((w) => ({ x: w.x, y: w.y, kind: "window" })),
+      ...game.windows.map(w=>{const side=Math.sign(w.axis==="v"?s.y-w.y:s.x-w.x)||1;return {x:w.x+(w.axis==="v"?0:side*32),y:w.y+(w.axis==="v"?side*32:0),kind:"window"};}),
     ].filter((a) => dist(s.x, s.y, a.x, a.y) < 220 && pathClear(game.map, s.x, s.y, a.x, a.y, opts));
     anchors.sort((a, b) => {
       const score = (anchor) => dist(anchor.x, anchor.y, kk.x, kk.y) - dist(s.x, s.y, anchor.x, anchor.y) * 0.65 + (anchor.kind === "window" ? 12 : 0);
@@ -821,6 +812,7 @@ function executeFlee(game, s, dt, opts) {
         ai.loopSide = -(ai.loopSide || 1);
         ai.loopAnchor = { x: anchor.x, y: anchor.y };
         ai.loopUntil = time + 1.15;
+        ai.fleePoint=null;
         const base = Math.atan2(s.y - anchor.y, s.x - anchor.x);
         const angle = base + ai.loopSide * 1.15;
         const point = { x: anchor.x + Math.cos(angle) * 72, y: anchor.y + Math.sin(angle) * 72 };
@@ -830,7 +822,7 @@ function executeFlee(game, s, dt, opts) {
           ai.pathTimer = 0;
         }
       }
-      if (ai.fleePoint && time < (ai.loopUntil || 0)) {
+      if (ai.fleePoint && time < (ai.loopUntil || 0) && dist(s.x,s.y,ai.fleePoint.x,ai.fleePoint.y)>24) {
         navigate(game, s, ai.fleePoint.x, ai.fleePoint.y, evadeSpeed(), dt, opts);
         return;
       }
@@ -839,7 +831,7 @@ function executeFlee(game, s, dt, opts) {
 
   // choose / refresh a flee destination away from the killer
   const fleePoint = ai.fleePoint;
-  if (!fleePoint || dist(s.x, s.y, fleePoint.x, fleePoint.y) < 30 || !s.path || s.path.length === 0) {
+  if (!fleePoint || dist(s.x, s.y, fleePoint.x, fleePoint.y) < 30 || s.pathFailed || (kk && dist(kk.x,kk.y,fleePoint.x,fleePoint.y)<65)) {
     ai.fleePoint = computeFleePoint(game, s, kk);
     ai.path = null;
     ai.pathTimer = 0;
@@ -858,7 +850,7 @@ function computeFleePoint(game, s, kk) {
   for (let i = 0; i < dirs; i++) {
     const off = (i / (dirs - 1) - 0.5) * Math.PI * 1.5;
     const ang = baseAngle + off;
-    for (const distMul of [5, 8]) {
+    for (const distMul of [2, 5, 8]) {
       const tx = Math.round((s.x + Math.cos(ang) * 32 * distMul) / 32);
       const ty = Math.round((s.y + Math.sin(ang) * 32 * distMul) / 32);
       if (tx < 1 || ty < 1 || tx >= map.width - 1 || ty >= map.height - 1) continue;
@@ -868,7 +860,7 @@ function computeFleePoint(game, s, kk) {
       let score = kk ? dist(wx, wy, kk.x, kk.y) : 0;
       // Prefer hard cover and a clear route, not only the farthest straight-line point.
       if (kk && !hasLOS(map, kk.x, kk.y, wx, wy)) score += 120;
-      if (pathClear(map, s.x, s.y, wx, wy, game.getPathOpts())) score += 60;
+      if (pathClear(map, s.x, s.y, wx, wy, game.getPathOpts())) score += 150;
       if (score > bestScore) {
         bestScore = score;
         best = { x: wx, y: wy };
@@ -876,8 +868,7 @@ function computeFleePoint(game, s, kk) {
     }
   }
   if (!best) {
-    const ang = Math.random() * Math.PI * 2;
-    best = { x: s.x + Math.cos(ang) * 100, y: s.y + Math.sin(ang) * 100 };
+    best = { x:s.x,y:s.y };
   }
   return best;
 }

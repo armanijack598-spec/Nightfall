@@ -379,6 +379,10 @@ export class Renderer {
         for (const gate of game.gates || []) if (dist(ps.x, ps.y, gate.x, gate.y) <= 64 * 28) add(gate, "CLAIRVOYANCE EXIT", "#a78bfa", ps, 2);
         if (game.hatch && dist(ps.x, ps.y, game.hatch.x, game.hatch.y) <= 64 * 28) add(game.hatch, "CLAIRVOYANCE HATCH", "#a78bfa", ps, 2);
       }
+      // Brief power-on waypoint for every survivor; gate aura perks remain persistent.
+      if (game.powerOn && !mods.showGateAuras && game.time < (game.gatesPoweredAt ?? -Infinity)+6) {
+        for(const gate of game.gates || [])add(gate,"EXIT GATE","#fbbf24",ps,2);
+      }
       if (mods.showGateAuras && game.powerOn) {
         for (const gate of game.gates || []) add(gate, "EXIT GATE", "#fbbf24", ps, 2);
       }

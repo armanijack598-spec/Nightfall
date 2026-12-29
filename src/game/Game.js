@@ -1284,7 +1284,10 @@ export class Game {
     // Stereo positional audio follows the locally controlled character.
     if (this.audio?.setListenerPosition) {
       const listener = this.mode === "killer" ? this.killer : (this.playerSurvivor || this.killer);
-      if (listener) this.audio.setListenerPosition(listener.x, listener.y);
+      if (listener) {
+        this.audio.setListenerPosition(listener.x, listener.y);
+        this.audio.updateFootsteps?.([this.killer,...this.survivors],listener,dt,this.time);
+      }
     }
     // heartbeat audio for the survivor player
     if (this.mode === "survivor" && this.playerSurvivor && this.audio) {
@@ -2325,6 +2328,7 @@ export class Game {
   powerExitGates() {
     if (this.powerOn) return;
     this.powerOn = true;
+    this.gatesPoweredAt=this.time;
     if (this.killer.mods?.noed) {
       const dullTotem = this.totems.find((totem) => !totem.cleansed && !totem.hex);
       if (dullTotem) {
@@ -2594,7 +2598,7 @@ export class Game {
             g.kickRepairUnlockProgress = g.kickLocked ? Math.min(100, g.progress + 5) : null;
             g.regressing = g.progress > 0;
             k.stats.kicks++;
-            this.audio.palletBreak();
+            this.audio.generatorKickAt?.(g.x,g.y);
             this.spawnBurst(g.x, g.y, "#eab308", 8);
             this.pushMessage(`${k.isPlayer ? "You" : k.name} damaged a generator`);
             I.addClue(this, g.x, g.y, "kick");
