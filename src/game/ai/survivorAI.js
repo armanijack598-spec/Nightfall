@@ -21,10 +21,10 @@ function palletSide(pallet, x, y) {
 }
 function canDropPalletForThreat(pallet, survivor, killer) {
   if (!killer) return false;
-  if (dist(killer.x, killer.y, pallet.x, pallet.y) <= 34) return true;
+  if (dist(killer.x, killer.y, pallet.x, pallet.y) < SURVIVOR_BASE.palletStunRadius) return true;
   const survivorSide = palletSide(pallet, survivor.x, survivor.y);
   const killerSide = palletSide(pallet, killer.x, killer.y);
-  return survivorSide !== 0 && killerSide !== 0 && survivorSide !== killerSide;
+  return survivorSide !== 0 && killerSide !== 0 && survivorSide !== killerSide && dist(killer.x, killer.y, pallet.x, pallet.y) < SURVIVOR_BASE.palletStunRadius + 12;
 }
 
 const DBD_UNITS_PER_METER = 28;
@@ -767,8 +767,8 @@ function executeFlee(game, s, dt, opts) {
         : (s.x - w.x) * (kk.x - w.x) > 0;
       return sameSide && kd < 150;
     });
-    if (win && kd < 130) {
-      if (startVault(game, s, "window", win)) return;
+    if (win && kd < 130 && time >= (ai.nextChaseVaultAt || 0)) {
+      if (startVault(game, s, "window", win)) { ai.nextChaseVaultAt = time + 2; return; }
     }
     // Approach the near-side floor, not the solid window tile.
     if (kd < 235 && kd > 55) {
@@ -778,6 +778,8 @@ function executeFlee(game, s, dt, opts) {
         const x = w.x + (w.axis === "v" ? 0 : side * 34);
         const y = w.y + (w.axis === "v" ? side * 34 : 0);
         const d = dist(s.x, s.y, x, y);
+        const farX = 2 * w.x - x, farY = 2 * w.y - y;
+        if (time < (ai.nextChaseVaultAt || 0) || game.map.isSolidAt(farX, farY, opts) || dist(kk.x, kk.y, farX, farY) < dist(kk.x, kk.y, x, y) + 15) continue;
         if (d < 30 || d > 160 || dist(kk.x, kk.y, x, y) < d + 35 || !pathClear(game.map, s.x, s.y, x, y, opts)) continue;
         if (!best || d < best.d) best = { x, y, d };
       }
