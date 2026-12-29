@@ -2060,7 +2060,7 @@ export class Game {
     const afflictedCount = this.survivors.filter((survivor) => ["injured", "downed", "hooked"].includes(survivor.status)).length;
     const thanatophobiaRepairFactor = this.killer.mods?.thanatophobia ? Math.max(0.88, 1 - 0.03 * afflictedCount) : 1;
     for (const gen of this.generators) {
-      if (gen.repaired) continue;
+      if (gen.repaired || gen.blockedPermanently || this.powerOn) continue;
       const n = gen.repairingIds.length;
       if (n > 0) {
         const mult = I.genRepairMultiplier(n);
@@ -2072,15 +2072,18 @@ export class Game {
           const resilienceFactor = mods.resilience && sv?.status === "injured" ? 1.09 : 1;
           const implantAction = sv?.hasImplant ? ((this.killerDef.implant?.actionSpeedMult || 0.5) * (this.killer.mods?.implantActionMult || 1)) : 1;
           const itemActive = sv?.itemId === "toolbox" && (sv.itemCharges || 0) > 0;
-          const itemSpeed = itemActive ? 1.5 : 1;
-          const contribution = SURVIVOR_BASE.repairRate * mult * mods.repairSpeed * resilienceFactor * thanatophobiaRepairFactor * (mods.allActionSpeed || 1) * implantAction * itemSpeed * this.recorderScale(sv, "pace") * (this.isRecorderActor(sv) ? this.recorderScale(sv, "generator") : 1);
+          let itemSpeed = 1;
+          const baseContribution = SURVIVOR_BASE.repairRate * mult * mods.repairSpeed * resilienceFactor * thanatophobiaRepairFactor * (mods.allActionSpeed || 1) * implantAction * this.recorderScale(sv, "pace") * (this.isRecorderActor(sv) ? this.recorderScale(sv, "generator") : 1);
           if (itemActive) {
             const nearbyStreetwise = this.survivors.some((ally) => ally !== sv && ally.status !== "escaped" && ally.status !== "sacrificed" && (ally.mods?.streetwise || (ally.isPlayer && this.playerMods.streetwise)) && I.dist(ally.x, ally.y, sv.x, sv.y) <= 8 * 28);
             const ownStreetwise = !!mods.streetwise;
             const streetwiseFactor = ownStreetwise || nearbyStreetwise ? 0.75 : 1;
             const overwhelmingFactor = this.killer.mods?.overwhelming && I.dist(this.killer.x, this.killer.y, sv.x, sv.y) <= 32 * 28 ? 2 : 1;
-            sv.itemCharges = Math.max(0, sv.itemCharges - dt * streetwiseFactor * overwhelmingFactor);
+            const chargeCost = dt * streetwiseFactor * overwhelmingFactor;
+            itemSpeed = 1 + 0.30 * Math.min(1, sv.itemCharges / Math.max(chargeCost, Number.EPSILON));
+            sv.itemCharges = Math.max(0, sv.itemCharges - chargeCost);
           }
+          const contribution = baseContribution * itemSpeed;
           rate += contribution;
           if (mods.wiretap) sv.wiretapRepairCharge = Math.min(50, (sv.wiretapRepairCharge || 0) + contribution * dt);
         }
