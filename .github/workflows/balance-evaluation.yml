@@ -4,10 +4,10 @@ on:
     inputs:
       baseline:
         description: Baseline commit or branch (must include pallet geometry fix)
-        default: '40f96cff4c0952e70d268649ad26fbcce4f4d753'
+        default: 'ad91b029857ae9b194c0635495b0c050280ba94a'
         required: true
       seed:
-        description: Starting random seed
+        description: First starting seed (two additional seed groups are derived)
         default: '48271'
       matches:
         description: Minimum matches per version
@@ -22,6 +22,7 @@ jobs:
       fail-fast: false
       matrix:
         version: [baseline, candidate]
+        seed_offset: [0, 1000003, 2000003]
     env:
       BALANCE_SEED: ${{ inputs.seed }}
       BALANCE_MATCHES: ${{ inputs.matches }}
@@ -60,11 +61,13 @@ jobs:
         run: npm run build
       - name: Simulate matches
         if: ${{ success() }}
-        run: node scripts/test-matches.mjs
+        run: |
+          export BALANCE_SEED=$((BALANCE_SEED + ${{ matrix.seed_offset }}))
+          node scripts/test-matches.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: balance-${{ matrix.version }}
+          name: balance-${{ matrix.version }}-${{ matrix.seed_offset }}
           path: reports/
           if-no-files-found: warn
   compare:
@@ -82,12 +85,15 @@ jobs:
           import json, os
           from pathlib import Path
           def load(version):
-              p = Path('comparison/balance-' + version + '/nightfall-match-metrics.json')
-              return json.loads(p.read_text())['results']
+              paths = sorted(Path('comparison').glob('balance-' + version + '-*/nightfall-match-metrics.json'))
+              if len(paths) != 3: raise SystemExit(f'Expected three seed reports for {version}')
+              return [r for p in paths for r in json.loads(p.read_text())['results']]
           def key(r):
               return (r['seed'], r['mapId'], r['mode'], r['killer'])
           a, b = ({key(r): r for r in load(v)} for v in ('baseline', 'candidate'))
           pairs = sorted(a.keys() & b.keys())
+          if len(pairs) != len(a) or len(pairs) != len(b):
+              raise SystemExit('Scenario sets differ')
           if not pairs:
               raise SystemExit('No matching scenarios')
           lines = ['# Paired balance comparison', f'Paired matches: {len(pairs)}; baseline: {len(a)}; candidate: {len(b)}', '', '| Metric | Baseline | Candidate | Delta |', '|---|---:|---:|---:|']
@@ -111,6 +117,20 @@ jobs:
               ks = [k for k in complete if k[1] == map_id and k[3] == killer]
               vals = [sum(d[k][m] for k in ks)/len(ks) for m in ('kills','killerDowns') for d in (a,b)]
               lines.append(f'| {map_id} | {killer} | {len(ks)} | ' + ' | '.join(f'{v:.3f}' for v in vals) + ' |')
+          lines.extend(['', '## Candidate pallet navigation observations', '| Metric | Mean per match |', '|---|---:|'])
+          for m in ('palletNavChecks','palletNavBlocked','palletNavApproaches','palletNavAbandoned'):
+              vals = [r[m] for r in b.values() if r.get(m) is not None]
+              if vals: lines.append(f'| {m} | {sum(vals)/len(vals):.3f} |')
+          lines.extend(['', '## Kill rate by seed, map and killer', '| Seed group | Map | Killer | Pairs | Baseline kill rate | Candidate kill rate |', '|---|---|---|---:|---:|---:|'])
+          for group in sorted({(b[k]['seedGroup'], k[1], k[3]) for k in complete}):
+              ks = [k for k in complete if (b[k]['seedGroup'], k[1], k[3]) == group]
+              x,y = (sum(d[k]['kills'] for k in ks)/(4*len(ks))*100 for d in (a,b))
+              lines.append(f'| {group[0]} | {group[1]} | {group[2]} | {len(ks)} | {x:.2f}% | {y:.2f}% |')
+          lines.extend(['', '## Overall kill rate by seed', '| Seed | Pairs | Baseline | Candidate |', '|---|---:|---:|---:|'])
+          for seed in sorted({b[k]['seedGroup'] for k in complete}):
+              ks = [k for k in complete if b[k]['seedGroup'] == seed]
+              x,y = (sum(d[k]['kills'] for k in ks)/(4*len(ks))*100 for d in (a,b))
+              lines.append(f'| {seed} | {len(ks)} | {x:.2f}% | {y:.2f}% |')
           report = '\n'.join(lines)
           print(report)
           Path('comparison/summary.md').write_text(report)
