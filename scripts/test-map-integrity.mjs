@@ -18,7 +18,7 @@ try {
   const maps = getAuthoredMapCatalog();
   assert.ok(maps.length > 0, "At least one authored map must be registered");
 
-  const worst={p95:0,max:0,unavailableMax:0,bypass:0};
+  const worst={p95:0,max:0,unavailableMax:0,bypass:0,minLoopApproaches:4};
   for (const map of maps) {
     const signatures=new Set();
     for (let i=1;i<=16;i++) {
@@ -50,6 +50,20 @@ try {
       const underPressure=measureHookCoverage(grid,layout.hooks,dropped);
       assert.ok(underPressure.reachable>=coverage.reachable-layout.pallets.length,"Dropped pallets must not isolate floor from hooks");
       assert.ok(underPressure.p95<=19&&underPressure.max<=30,`${map.name}: dropped-pallet hook coverage ${underPressure.p95}/${underPressure.max}`);
+      // Isolated loop ratings are only estimates. Verify their physical entries
+      // in the full live arena, after every pallet has been dropped.
+      for(const loop of layout.loopTiles){
+        const sides=[[],[],[],[]];
+        for(let x=loop.x;x<loop.x+loop.w;x++){
+          sides[0].push([x,loop.y-1]);sides[2].push([x,loop.y+loop.h]);
+        }
+        for(let y=loop.y;y<loop.y+loop.h;y++){
+          sides[1].push([loop.x+loop.w,y]);sides[3].push([loop.x-1,y]);
+        }
+        const open=sides.filter(side=>side.some(([x,y])=>x>0&&y>0&&x<grid.width-1&&y<grid.height-1&&underPressure.distances[y*grid.width+x]>=0)).length;
+        assert.ok(open>=3,`${map.name} loop ${loop.id+1}: only ${open} usable approach sides with pallets dropped`);
+        worst.minLoopApproaches=Math.min(worst.minLoopApproaches,open);
+      }
       assert.ok(layout.mapMetrics.chaseResourceSectorCoverage>=5,"Resources must cover at least five map sectors");
       const signature=JSON.stringify([layout.generators,layout.hooks,layout.pallets,layout.windows,layout.gates]);
       signatures.add(signature);

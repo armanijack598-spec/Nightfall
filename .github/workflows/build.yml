@@ -30,6 +30,8 @@ jobs:
         run: npm test
       - name: Run essential authored map integrity checks
         run: npm run test:maps
+      - name: Verify authored chase loop balance proxy
+        run: npm run test:loops
       - name: Build production website
         run: npm run build
       - name: Configure GitHub Pages

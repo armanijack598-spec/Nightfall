@@ -296,3 +296,6 @@ console.log(`Validated ${liveLayouts.length} live layouts; maximum resource bypa
 console.log(`Loop Lab tested ${output.length} structures × 4 rotations. ${redraw.length} flagged for review.`);
 console.log(redraw.slice(0,20));
 await vite.close();
+// Preserve the verified balance band as a regression check; a deliberate
+// retune should update the geometry or review the lab assumptions explicitly.
+assert.equal(redraw.length,0,"Loop lab found structures outside the current review band; inspect reports/loop-lab.md");

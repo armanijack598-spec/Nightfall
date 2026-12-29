@@ -96,6 +96,29 @@ const SCALE_X = MAP_W / 112;
 const SCALE_Y = MAP_H / 84;
 const scaleX = value => Math.round(value * SCALE_X);
 const scaleY = value => Math.round(value * SCALE_Y);
+// Chase-lab tested repairs expressed in final arena tiles. Applying after
+// the legacy coordinate refit avoids rounding a one-tile gap into a wall.
+// Each form has a distinct route identity; all retain open approaches.
+const LOOP_REPAIRS={
+ L:[[0,0,1,5],[0,4,5,1],[4,1,1,3]],
+ long_wall:[[0,0,7,1],[2,4,5,1],[6,3,1,2]],
+ long_wall_open:[[0,0,7,1],[1,3,5,1],[5,3,1,2]],
+ T:[[0,0,6,1],[2,1,1,4],[0,4,5,1]],
+ short_wall:[[0,0,6,1],[0,1,1,3],[3,3,3,1]],
+ corner:[[0,0,1,5],[0,4,5,1],[4,2,1,3],[3,0,2,1]],
+ offset_u:[[0,0,1,6],[5,2,1,4],[0,5,2,1],[4,5,2,1]],
+ double_wall:[[0,0,5,1],[0,4,6,1],[2,1,1,2]],
+ jungle_gym:[[0,0,6,1],[0,4,5,1],[0,0,1,2],[4,3,1,2],[2,2,1,1]],
+};
+function reviseLoop(map,loop){
+ const mother=map.id==="nightfall-mothers-dwelling";
+ if(mother&&((loop.type==="double_wall")||(loop.type==="corner"&&loop.id===5)))return loop;
+ if(loop.type==="jungle_gym"&&!(mother&&loop.id===11))return loop;
+ const key=loop.type==="long_wall"&&loop.id%2===0?"long_wall_open":loop.type;
+ const template=LOOP_REPAIRS[key];if(!template)return loop;
+ const wallRects=template.map(([dx,dy,w,h])=>({x1:loop.x+dx,y1:loop.y+dy,x2:loop.x+dx+w-1,y2:loop.y+dy+h-1}));
+ return {...loop,w:Math.max(...template.map(([x,,w])=>x+w)),h:Math.max(...template.map(([,y,,h])=>y+h)),wallRects};
+}
 for (const map of MAPS) {
  const palletTargets = map.palletSpots.map(p => ({...p,x:scaleX(p.x),y:scaleY(p.y)}));
  const windowTargets = map.windowSpots.map(p => ({...p,x:scaleX(p.x),y:scaleY(p.y)}));
@@ -103,11 +126,14 @@ for (const map of MAPS) {
   const x1=scaleX(r.x1), y1=scaleY(r.y1);
   return {x1,y1,x2:Math.max(x1,scaleX(r.x2)),y2:Math.max(y1,scaleY(r.y2))};
  });
+ const originalLoopWallCount=map.loops.reduce((n,p)=>n+p.wallRects.length,0);
  map.loops = map.loops.map(p => {
   const x=scaleX(p.x), y=scaleY(p.y);
   return {...p,x,y,w:Math.max(1,scaleX(p.x+p.w-1)-x+1),h:Math.max(1,scaleY(p.y+p.h-1)-y+1),
    wallRects:p.wallRects.map(r=>({x1:scaleX(r.x1),y1:scaleY(r.y1),x2:scaleX(r.x2),y2:scaleY(r.y2)}))};
  });
+ map.loops=map.loops.map(loop=>reviseLoop(map,loop));
+ map.walls=[...map.loops.flatMap(loop=>loop.wallRects),...map.walls.slice(originalLoopWallCount)];
  map.survivorSpawns = map.survivorSpawns.map(p => ({...p,x:scaleX(p.x),y:scaleY(p.y)}));
  map.killerSpawns = Object.fromEntries(Object.entries(map.killerSpawns).map(([key,p])=>[key,{...p,x:scaleX(p.x),y:scaleY(p.y)}]));
  map.gateSpawnSockets = {

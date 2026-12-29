@@ -171,7 +171,9 @@ try {
     survivorGame.time=100;
     survivorGame.killer.mods=computeModifiers([]);
     const s=survivorGame.playerSurvivor, gen=survivorGame.generators[0];
-    gen.progress=50;
+    // Random opposing loadouts can block this generator at match start.
+    // Exercise the perk math on a legal target, independently of that fixture.
+    Object.assign(gen,{progress:50,blockedUntil:0,corruptBlocked:false,blockedPermanently:false});
     Object.assign(s,{x:gen.x,y:gen.y,repairTargetId:gen.id});
     I.startSkillCheck(survivorGame,s,gen);
     assert.ok(s.skillCheck.bonusZoneWidth>0,"Original Great-check perks must expose a usable Great zone");
