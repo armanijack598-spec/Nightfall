@@ -694,6 +694,22 @@ function executeFlee(game, s, dt, opts) {
     }
   }
 
+  // Optional evaluation-only navigation diagnostics; no gameplay decisions depend on these.
+  if (game.config.fullMatchEvaluation && kk) {
+    const diag = s.ai.palletDiagnostics ||= { checks: 0, blocked: 0, approaches: 0, abandoned: 0 };
+    if (time >= (diag.nextSample || 0)) {
+      diag.nextSample = time + 0.5;
+      const nearby = game.pallets.filter(p => p.state === "up" && dist(s.x,s.y,p.x,p.y) < 125);
+      const reachable = nearby.filter(p => pathClear(game.map,s.x,s.y,p.x,p.y,opts));
+      diag.checks += nearby.length; diag.blocked += nearby.length - reachable.length;
+      const target = reachable.sort((a,b) => dist(s.x,s.y,a.x,a.y)-dist(s.x,s.y,b.x,b.y))[0];
+      if (diag.target && (!target || target.id !== diag.target.id)) {
+        if (diag.target.state === "up" && dist(s.x,s.y,diag.target.x,diag.target.y) > 46) diag.abandoned++;
+      }
+      if (target && target.id !== diag.target?.id) diag.approaches++;
+      diag.target = target || null;
+    }
+  }
   // Use nearby pallets and windows against the killer, including pallet saves while a teammate is carried.
   if (kk) {
     const kd = dist(s.x, s.y, kk.x, kk.y);
