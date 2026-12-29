@@ -289,7 +289,9 @@ assert.match(perks, /buckle_up: \{[^\n]*implemented: true, effects: \{ buckleUp:
 assert.match(perks, /no_mither: \{[^\n]*implemented: true, effects: \{ noMither: true \}/, "No Mither must be implemented");
 assert.match(game, /if \(s\.mods\.noMither\) s\.status = "injured"/, "No Mither must start AI Survivors injured");
 assert.match(game, /!I\.getMods\(this, t\)\.noMither/, "No Mither must prevent altruistic healing");
-assert.match(game, /!mods\.noMither && !this\.hasStatusEffect\(s, "broken"\)/, "No Mither must prevent self-healing");
+assert.match(game, /canSelfHeal\(s\) \{[\s\S]{0,650}return !mods\.noMither &&/, "No Mither must prevent self-healing");
+assert.match(game, /canSelfHeal\(s\) \{[\s\S]{0,180}this\.hasStatusEffect\(s, "broken"\)/, "Broken must prevent self-healing");
+assert.match(game, /return !mods\.noMither && \(\(s\.itemId === "medkit" && \(s\.itemCharges \|\| 0\) > 0\) \|\| perks\.includes\("self_medicate"\)\)/, "Self-healing requires a charged Med-Kit or Self Medicate");
 assert.match(game, /const canNoMither = !!mods\.noMither[\s\S]{0,450}if \(canSelfRecover && s\.recoverProgress >= 1\)/, "No Mither must allow full self-recovery");
 assert.match(game, /if \(mods\.buckleUp\)[\s\S]{0,180}t\.hasteMult = 1\.5/, "Buckle Up must grant 50% Haste after a revive");
 assert.match(render, /const buckleUpReveal = [\s\S]{0,600}buckleUp/, "Buckle Up must reveal the Killer Aura during a revive");
@@ -299,7 +301,9 @@ assert.match(perks, /buckle_up: \{[^\n]*implemented: true, effects: \{ buckleUp:
 assert.match(perks, /no_mither: \{[^\n]*implemented: true, effects: \{ noMither: true \}/, "No Mither must be implemented");
 assert.match(game, /if \(s\.mods\.noMither\) s\.status = "injured"/, "No Mither must start AI Survivors injured");
 assert.match(game, /!I\.getMods\(this, t\)\.noMither/, "No Mither must prevent altruistic healing");
-assert.match(game, /!mods\.noMither && !this\.hasStatusEffect\(s, "broken"\)/, "No Mither must prevent self-healing");
+assert.match(game, /canSelfHeal\(s\) \{[\s\S]{0,650}return !mods\.noMither &&/, "No Mither must prevent self-healing");
+assert.match(game, /canSelfHeal\(s\) \{[\s\S]{0,180}this\.hasStatusEffect\(s, "broken"\)/, "Broken must prevent self-healing");
+assert.match(game, /return !mods\.noMither && \(\(s\.itemId === "medkit" && \(s\.itemCharges \|\| 0\) > 0\) \|\| perks\.includes\("self_medicate"\)\)/, "Self-healing requires a charged Med-Kit or Self Medicate");
 assert.match(game, /const canNoMither = !!mods\.noMither[\s\S]{0,450}if \(canSelfRecover && s\.recoverProgress >= 1\)/, "No Mither must allow full self-recovery");
 assert.match(game, /if \(mods\.buckleUp\)[\s\S]{0,180}t\.hasteMult = 1\.5/, "Buckle Up must grant 50% Haste after a revive");
 assert.match(render, /const buckleUpReveal = [\s\S]{0,600}buckleUp/, "Buckle Up must reveal the Killer Aura during a revive");
@@ -376,7 +380,7 @@ assert.match(perks, /overwhelming: \{ name: "Overwhelming Presence", description
 assert.match(perks, /export const SURVIVOR_ITEMS = \[[\s\S]*id: "medkit"[\s\S]*id: "toolbox"/, "Survivor Med-Kit and Toolbox items must exist");
 assert.match(perks, /streetwise: \{ description:[^\n]*implemented: true, effects: \{ streetwise: true \}/, "Streetwise must be implemented");
 assert.match(perks, /overwhelming: \{ name: "Overwhelming Presence", description:[^\n]*implemented: true, effects: \{ overwhelming: true \}/, "Overwhelming Presence must be implemented");
-assert.match(game, /itemSpeed = itemActive \? 1\.5 : 1/, "Toolboxes must increase Generator repair speed while consuming charges");
+assert.match(game, /itemSpeed = 1 \+ 0\.30 \* Math\.min\(1, sv\.itemCharges \/ Math\.max\(chargeCost, Number\.EPSILON\)\)/, "Toolboxes must increase Generator repair speed while consuming charges");
 assert.match(game, /medkitActive \? 1\.5 : 1/, "Med-Kits must increase healing speed while consuming charges");
 assert.match(game, /streetwiseFactor = ownStreetwise \|\| nearbyStreetwise \? 0\.75 : 1/, "Streetwise must reduce item consumption for nearby Survivors");
 assert.match(game, /overwhelmingFactor = this\.killer\.mods\?\.overwhelming && I\.dist\(this\.killer\.x, this\.killer\.y, sv\.x, sv\.y\) <= 32 \* 28 \? 2 : 1/, "Overwhelming Presence must double item consumption in Terror Radius");
