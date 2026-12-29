@@ -1797,7 +1797,7 @@ export class Game {
           I.startHealingSkillCheck(this, s, healingTarget);
           s.healSkillTimer = (5 + Math.random() * 4) / hyperfocusFrequency;
         }
-      } else if (!healingTarget) s.healSkillTimer = 0;
+      } else if (!healingTarget) s.healSkillTimer = undefined;
       if (s.hasImplant && s.removingImplant) {
         const station = this.removalBoxes.find((b) => I.dist(s.x, s.y, b.x, b.y) < 56);
         if (station && !s.implantSearched.includes(station.id)) {
