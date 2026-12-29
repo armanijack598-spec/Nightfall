@@ -4,14 +4,14 @@ on:
     inputs:
       baseline:
         description: Baseline commit or branch (must include pallet geometry fix)
-        default: '2e2007450d6333fff8f3f1b6e3bdef6e37b4ffb6'
+        default: '40f96cff4c0952e70d268649ad26fbcce4f4d753'
         required: true
       seed:
         description: Starting random seed
         default: '48271'
       matches:
         description: Minimum matches per version
-        default: '60'
+        default: '72'
 permissions:
   contents: read
 jobs:
@@ -94,7 +94,7 @@ jobs:
           complete = [k for k in pairs if a[k]['ended'] and b[k]['ended']]
           lines.insert(2, f'Completed pairs: {len(complete)}/{len(pairs)}; baseline timeouts: {sum(not a[k]["ended"] for k in pairs)}; candidate timeouts: {sum(not b[k]["ended"] for k in pairs)}')
           lines.insert(3, 'Outcome metrics exclude unfinished pairs; duration and activity metrics include them.')
-          for m in ('escapes','kills','simulatedSeconds','survivorVaults','survivorStuns','chaseSeconds','stunSeconds','meanChaseSeconds','meanStunSeconds','measuredVaults','beneficialVaults','meanVaultSeparationGain'):
+          for m in ('escapes','kills','simulatedSeconds','survivorVaults','survivorStuns','chaseSeconds','stunSeconds','meanChaseSeconds','meanStunSeconds','measuredVaults','beneficialVaults','meanVaultSeparationGain','palletApproaches','palletDrops','palletThreatSeconds','meanPalletDropDistance','killerPowerUses','killerHits','killerDowns','killerHooks','killerPalletsBroken','killerTrapsPlaced'):
               valid = [k for k in (complete if m in ('escapes','kills') else pairs) if a[k].get(m) is not None and b[k].get(m) is not None]
               if not valid: continue
               x,y = (sum(d[k][m] for k in valid)/len(valid) for d in (a,b))
@@ -106,6 +106,11 @@ jobs:
                   if not ks: continue
                   vals = [sum(d[k][m] for k in ks)/len(ks) for m in ('kills','survivorVaults') for d in (a,b)]
                   lines.append(f'| {group} | {len(ks)} | ' + ' | '.join(f'{v:.3f}' for v in vals) + ' |')
+          lines.extend(['', '## By map and killer', '| Map | Killer | Pairs | Baseline kills | Candidate kills | Baseline downs | Candidate downs |', '|---|---|---:|---:|---:|---:|---:|'])
+          for map_id, killer in sorted({(k[1], k[3]) for k in complete}):
+              ks = [k for k in complete if k[1] == map_id and k[3] == killer]
+              vals = [sum(d[k][m] for k in ks)/len(ks) for m in ('kills','killerDowns') for d in (a,b)]
+              lines.append(f'| {map_id} | {killer} | {len(ks)} | ' + ' | '.join(f'{v:.3f}' for v in vals) + ' |')
           report = '\n'.join(lines)
           print(report)
           Path('comparison/summary.md').write_text(report)
