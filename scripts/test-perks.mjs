@@ -191,7 +191,10 @@ for (const [section, blockName, endMarker] of [
 }
 assert.equal(sourceCatalogue.KILLER_PERKS.find((perk) => perk.id === "play_food")?.name, "Play With Your Food", "Play With Your Food must retain its correct DBD name");
 assert.match(perks, /windows_opp: \{ description:[^\n]*implemented: true, effects: \{ showPalletAuras: true, showWindowAuras: true,[^\n]*windowVaultCooldown: 30 \} \}/, "Windows of Opportunity must reveal nearby pallets/windows, speed vaults and enforce cooldown");
-assert.match(interactions, /mods\.windowVaultCooldown > 0 && game\.time < \(entity\.windowVaultReadyAt \|\| 0\)/, "Windows of Opportunity must enforce its window-vault cooldown");
+assert.match(interactions, /const windowBonusReady = !isKiller && type === "window" && mods\.windowVaultCooldown > 0 && game\.time >= \(entity\.windowVaultReadyAt \|\| 0\)/, "Windows of Opportunity must cooldown only its speed bonus");
+assert.match(interactions, /const vaultSpeed = \(mods\.vaultSpeed \|\| 1\) \/ \(mods\.windowVaultCooldown > 0 && !windowBonusReady \? 1\.1 : 1\)/);
+assert.match(interactions, /if \(v\.windowBonusReady && mods\.windowVaultCooldown > 0\) entity\.windowVaultReadyAt/);
+assert.match(interactions, /Math\.min\(3, SURVIVOR_BASE\.palletStun \+ \(mods\.palletStunBonus \|\| 0\)\)/);
 assert.match(render, /mods\.windowAuraRange > 0 && ps && dist\(ps\.x, ps\.y, w\.x, w\.y\) > mods\.windowAuraRange/, "Windows of Opportunity auras must respect 24-metre range");
 assert.match(perks, /empathy: \{ description:[^\n]*implemented: true, effects: \{ injuredSurvivorAuraRange: 128 \* 28 \} \}/, "Empathy must reveal injured and dying teammates within 128 metres");
 assert.match(perks, /fixated: \{ description:[^\n]*implemented: true, effects: \{ walkSpeed: 1\.2 \}, implementationNote:/, "Fixated must grant 20% walking speed while clearly noting that personal Scratch Mark visibility is not modeled");
