@@ -828,7 +828,8 @@ export class Game {
         this.time >= (g.blockedUntil || 0) && !g.kickLocked && g.regressionEvents < 8 && g.progress > 0 && g.repairingIds.length === 0;
     }
     if (type === "open_locker") return near(this.lockers.find(l => l.id === data.lockerId),50);
-    if (type === "close_hatch") return near(this.hatch,50) && this.hatch.open;
+    if (type === "close_hatch") return near(this.hatch,50) && this.hatch.open &&
+      pathClear(this.map,k.x,k.y,this.hatch.x,this.hatch.y,{...this.getPathOpts(),radius:1});
     if (type === "place_trap") return k.type === "trapper" && k.trapsLeft > 0 && !this.isSolidFor(k,k.x,k.y) &&
       !this.traps.some(t => I.dist(k.x,k.y,t.x,t.y) < 32);
     return false;
@@ -1544,16 +1545,24 @@ export class Game {
     }
   }
 
+  canUseHatch(s, range = 48) {
+    return !!s && ["healthy","injured","downed"].includes(s.status) &&
+      !s.inLockerId && !s.vault && !this.isPickupLocked(s) && this.time >= (s.pinnedUntil || 0) &&
+      !!this.hatch?.open && this.survivors.every(other => other === s || ["escaped","sacrificed"].includes(other.status)) &&
+      I.dist(s.x,s.y,this.hatch.x,this.hatch.y) < range &&
+      pathClear(this.map,s.x,s.y,this.hatch.x,this.hatch.y,{...this.getPathOpts(),radius:1});
+  }
+
   getSurvivorContext(s) {
     if (s.inLockerId) return { type: "locker_exit", hold: false, label: "Leave locker" };
-    if (s.status === "downed" && this.hatch?.open && this.survivors.filter((sv) => sv.status !== "escaped" && sv.status !== "sacrificed").length === 1 && I.dist(s.x, s.y, this.hatch.x, this.hatch.y) < 48) return { type: "hatch", hold: true, obj: this.hatch, label: "Hold to crawl through the hatch" };
+    if (s.status === "downed" && this.canUseHatch(s)) return { type: "hatch", hold: true, obj: this.hatch, label: "Hold to crawl through the hatch" };
     if (s.status === "downed") return { type: "self_recover", hold: true, label: (this.playerMods.noMither || this.playerMods.unbreakable) ? "Hold to recover yourself" : "Hold to recover (another survivor must revive you)" };
     if (s.hasImplant && s.status !== "hooked" && s.status !== "carried") {
       const box = this.removalBoxes.find((b) => I.dist(s.x, s.y, b.x, b.y) < 56 && !s.implantSearched.includes(b.id));
       if (box) return { type: "remove_implant", hold: true, obj: box, label: `Search station (${(s.implantSearched || []).length + 1}/${this.removalBoxes.length})` };
     }
     if (s.status !== "healthy" && s.status !== "injured") return null;
-    if (this.hatch?.open && this.survivors.filter((sv) => sv.status !== "escaped" && sv.status !== "sacrificed").length === 1 && I.dist(s.x, s.y, this.hatch.x, this.hatch.y) < 48) return { type: "hatch", hold: true, obj: this.hatch, label: "Hold to escape through the hatch" };
+    if (this.canUseHatch(s)) return { type: "hatch", hold: true, obj: this.hatch, label: "Hold to escape through the hatch" };
     const time = this.time;
 
     // hooked ally
@@ -1639,7 +1648,7 @@ export class Game {
           type: "gate",
           hold: true,
           obj: best,
-          label: best.open ? "Walk through the gate to escape" : "Hold to open the exit gate",
+          label: best.open ? "Walk through the gate to escape" : time < (best.blockedUntil || 0) ? `Gate locked for ${Math.ceil(best.blockedUntil-time)}s` : "Hold to open the exit gate",
         };
       }
     }
@@ -1807,7 +1816,7 @@ export class Game {
       const pool = this.removalBoxes.find((box) => box.corrupted && I.dist(k.x, k.y, box.x, box.y) < 52);
       if (pool) return { type: "drink_pool", obj: pool, label: "Consume corrupted spores" };
     }
-    if (!k.carryingId && this.hatch?.open && I.dist(k.x, k.y, this.hatch.x, this.hatch.y) < 50) {
+    if (this.canKillerAction(k,"close_hatch")) {
       return { type: "close_hatch", obj: this.hatch, label: "Close hatch" };
     }
     if (k.carryingId) {
@@ -1911,11 +1920,13 @@ export class Game {
       }
       if (s.status === "escaped" || s.status === "sacrificed" || s.status === "carried" || s.status === "hooked" || s.inLockerId || s.vault) {
         I.clearSurvivorWork(s);
+        s.hatchProgress = 0;
         continue;
       }
       if (s.status === "downed") I.clearSurvivorWork(s, true);
       if (this.isPickupLocked(s) || this.time < (s.pinnedUntil || 0)) {
         I.clearSurvivorWork(s);
+        s.hatchProgress = 0;
         s.vx = 0;
         s.vy = 0;
         continue;
@@ -1992,7 +2003,7 @@ export class Game {
           }
         } else { s.implantSearchProgress = 0; s.removeProgress = 0; }
       } else if (s.hasImplant) { s.implantSearchProgress = 0; s.removeProgress = 0; }
-      if (s.hatchInteracting && remainingSurvivors.length === 1 && this.hatch?.open && I.dist(s.x, s.y, this.hatch.x, this.hatch.y) < 54) {
+      if (s.hatchInteracting && this.canUseHatch(s,54)) {
         s.hatchProgress = (s.hatchProgress || 0) + (actionDt * (this.isRecorderActor(s) ? this.recorderScale(s, "hatch") : 1)) / 2.5;
         if (s.hatchProgress >= 1) {
           I.clearSurvivorWork(s);
@@ -2201,6 +2212,11 @@ export class Game {
             g.progress = 1;
             g.open = true;
             g.visualOpenedAt = this.time;
+            if (this.endgameCollapse && !this.endgameCollapse.firstGateOpened) {
+              this.endgameCollapse.firstGateOpened = true;
+              // One bounded extension only; reopening or the second gate cannot reset the clock.
+              this.endgameCollapse.remaining = Math.max(this.endgameCollapse.remaining, 45);
+            }
             g.opening = false;
             originalEvent(this,this.killer,"gate_open",{gate:g,survivor:s});
             this._opts = null;
@@ -2754,26 +2770,51 @@ export class Game {
     }
   }
 
+  spawnHatch(survivor) {
+    const {width:w,height:h} = this.map;
+    const opts = this.getPathOpts();
+    const occupied = [...this.generators,...this.hooks,...this.pallets,...this.lockers,...this.windows,...this.removalBoxes,...this.gates];
+    const sx = Math.floor(survivor.x/TILE), sy = Math.floor(survivor.y/TILE);
+    const floor = (x,y) => x>0 && y>0 && x<w-1 && y<h-1 && !this.map.isBlockedTile(x,y,opts);
+    // The actor may be in a locker or temporarily positioned on an obstacle.
+    // Seed from the nearest adjacent floor, never from an arbitrary disconnected region.
+    let origin = null;
+    for(let r=0;r<=2 && !origin;r++) {
+      for(let dy=-r;dy<=r;dy++) for(let dx=-r;dx<=r;dx++) {
+        if(!floor(sx+dx,sy+dy)) continue;
+        const point=tileCenter(sx+dx,sy+dy);
+        const d=I.dist(survivor.x,survivor.y,point.x,point.y);
+        if(!origin || d<origin.d) origin={tx:sx+dx,ty:sy+dy,d};
+      }
+    }
+    if(!origin) return false;
+    const distances=new Int16Array(w*h).fill(-1);
+    const queue=[origin.ty*w+origin.tx]; distances[queue[0]]=0;
+    for(let i=0;i<queue.length;i++){
+      const key=queue[i], x=key%w,y=Math.floor(key/w);
+      for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+        const nx=x+dx,ny=y+dy,next=ny*w+nx;
+        if(!floor(nx,ny)||distances[next]>=0)continue;
+        distances[next]=distances[key]+1;queue.push(next);
+      }
+    }
+    const candidates=queue.map(key=>({...tileCenter(key%w,Math.floor(key/w)),walk:distances[key]*TILE}))
+      .filter(p=>occupied.every(o=>I.dist(p.x,p.y,o.x,o.y)>85));
+    // Keep the search meaningful without sending the final survivor across the entire arena.
+    const preferred=candidates.filter(p=>p.walk>=320&&p.walk<=1120&&I.dist(this.killer.x,this.killer.y,p.x,p.y)>160);
+    const pool=preferred.length?preferred:candidates.length?candidates:queue.map(key=>tileCenter(key%w,Math.floor(key/w)));
+    const spot=pool[Math.floor(Math.random()*pool.length)];
+    this.hatch={id:"hatch",x:spot.x,y:spot.y,open:true,progress:0};
+    this.hatchSpawned=true;
+    this.pushMessage("The hatch has appeared. Find it and escape!");
+    return true;
+  }
+
   checkEnd() {
     if (this.ended) return;
-    let alive = this.survivors.filter((s) => s.status !== "escaped" && s.status !== "sacrificed");
-    if (this.endgameCollapse && alive.length > 0 && alive.every((s) => s.status === "hooked")) {
-      for (const survivor of alive) this.sacrificeSurvivor(survivor, this.killer);
-      alive = this.survivors.filter((s) => s.status !== "escaped" && s.status !== "sacrificed");
-    }
-    if (alive.length === 1 && !this.hatchSpawned) {
-      const occupied = [...this.generators, ...this.hooks, ...this.pallets, ...this.lockers, ...this.windows];
-      const candidates = [];
-      for (let ty = 2; ty < this.map.height - 2; ty++) for (let tx = 2; tx < this.map.width - 2; tx++) {
-        if (this.map.tileAt(tx, ty) !== 0) continue;
-        const x = tx * TILE + TILE / 2, y = ty * TILE + TILE / 2;
-        if (occupied.every((o) => I.dist(x, y, o.x, o.y) > 85)) candidates.push({ x, y });
-      }
-      const spot = candidates[Math.floor(Math.random() * candidates.length)] || { x: alive[0].x + 52, y: alive[0].y };
-      this.hatch = { ...spot, open: true, progress: 0 };
-      this.hatchSpawned = true;
-      this.pushMessage("The hatch has appeared. Find it and escape!");
-    }
+    const alive = this.survivors.filter((s) => s.status !== "escaped" && s.status !== "sacrificed");
+    // Preserve the existing hook timers and self-unhook opportunities even in endgame.
+    if (alive.length === 1 && !this.hatchSpawned) this.spawnHatch(alive[0]);
     if (this.config.fullMatchEvaluation) {
       if (alive.length > 0) return;
       const kills = this.survivors.filter((s) => s.status === "sacrificed").length;

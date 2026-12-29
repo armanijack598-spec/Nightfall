@@ -354,6 +354,66 @@ try {
   }
 
   {
+    // Only a connected floor component is eligible for the final-survivor hatch.
+    const g=make("killer"),s=g.survivors[0],k=g.killer;
+    g.map.grid.fill(1);g.pallets=[];g.lockers=[];g._opts=null;
+    for(let y=8;y<18;y++)for(let x=8;x<18;x++)g.map.grid[y*g.map.width+x]=0;
+    for(let y=25;y<40;y++)for(let x=25;x<40;x++)g.map.grid[y*g.map.width+x]=0;
+    at(s,{x:12.5*TILE,y:12.5*TILE});
+    for(const other of g.survivors)if(other!==s)other.status="escaped";
+    g.checkEnd();
+    assert.ok(g.hatch?.open);
+    assert.ok(g.hatch.x>=8*TILE&&g.hatch.x<18*TILE&&g.hatch.y>=8*TILE&&g.hatch.y<18*TILE);
+    assert.equal(g.map.tileAtWorld(g.hatch.x,g.hatch.y),0);
+    const hatch=g.hatch;g.checkEnd();assert.equal(g.hatch,hatch,"Hatch spawns exactly once");
+    // Interaction through a wall is invalid for both roles.
+    g.map.grid.fill(0);g.map.grid[12*g.map.width+13]=1;g._opts=null;
+    at(s,{x:13*TILE-8,y:12.5*TILE});at(k,s);
+    g.hatch={id:"hatch",x:14*TILE+4,y:s.y,open:true};
+    assert.equal(g.canUseHatch(s),false);
+    assert.equal(g.canKillerAction(k,"close_hatch"),false);
+    s.hatchInteracting=true;g.updateSurvivorActions(.5);
+    assert.equal(s.hatchProgress||0,0);
+    at(s,g.hatch);assert.equal(g.canUseHatch(s),true);
+    s.hatchInteracting=true;g.updateSurvivorActions(3);
+    assert.equal(s.status,"escaped");
+    console.log("PASS: connected hatch placement, shared wall-safe interaction, and real hatch escape");
+  }
+  {
+    const g=make("killer"),s=g.survivors[0],k=g.killer,[gate,otherGate]=g.gates;
+    g.powerExitGates();g.endgameCollapse.remaining=5;
+    at(s,gate);gate.progress=.99;s.openingGateId=gate.id;
+    g.updateSurvivorActions(1);
+    assert.equal(gate.open,true);assert.equal(g.endgameCollapse.remaining,45);
+    g.endgameCollapse.remaining=12;
+    at(s,otherGate);otherGate.progress=.99;s.openingGateId=otherGate.id;
+    g.updateSurvivorActions(1);
+    assert.equal(otherGate.open,true);assert.equal(g.endgameCollapse.remaining,12,"Second gate cannot reset endgame");
+    // Last survivor may still have an undiscovered hatch, but should use a known open gate.
+    for(const other of g.survivors)if(other!==s)other.status="escaped";
+    g.hatch={id:"hatch",x:g.worldW/2,y:g.worldH/2,open:true};g.hatchSpawned=true;
+    s.ai.knownHatch=null;s.ai.thinkTimer=0;
+    const nearGate={x:otherGate.side==="left"?85:g.worldW-85,y:otherGate.y};
+    at(s,nearGate);at(k,gate);updateSurvivorAI(g,s,.1);
+    assert.equal(s.ai.action,"escape");assert.equal(s.ai.targetId,otherGate.id);
+    s.status="downed";s.ai.knownHatch=null;s.ai.thinkTimer=0;at(s,nearGate);
+    const distanceBefore=Math.hypot(s.x-otherGate.x,s.y-otherGate.y);
+    updateSurvivorAI(g,s,.1);
+    assert.ok(Math.hypot(s.x-otherGate.x,s.y-otherGate.y)<distanceBefore,"Downed bots crawl toward an open exit");
+    console.log("PASS: bounded first-gate grace period and healthy/downed AI exit priorities");
+  }
+  {
+    const g=make("killer"),s=g.survivors[0];
+    g.powerExitGates();for(const other of g.survivors)if(other!==s)other.status="sacrificed";
+    s.status="hooked";s.hookStage=2;s.hookTimer=10;s.selfUnhookAttempts=0;
+    g.checkEnd();assert.equal(s.status,"hooked");assert.equal(g.ended,false);
+    const random=Math.random;try{Math.random=()=>.5;assert.equal(g.attemptSelfUnhook(s),true);}finally{Math.random=random;}
+    assert.equal(s.selfUnhookAttempts,1);assert.equal(s.hookTimer,8.5);
+    g.updateHooks(10);g.checkEnd();assert.equal(g.ended,true);
+    console.log("PASS: endgame preserves self-unhook opportunity and still finishes at timer expiry");
+  }
+
+  {
     let ends=0;
     const g=make("survivor","stalker",()=>ends++), s=g.playerSurvivor, gate=g.gates[0];
     g.powerExitGates();

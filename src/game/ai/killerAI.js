@@ -609,11 +609,11 @@ function act(game, k, dt, seen) {
   }
 
   // Close an open hatch once no immediate chase or carry takes precedence.
-  if(game.hatch?.open&&ai.knownHatch){const hd=dist(k.x,k.y,ai.knownHatch.x,ai.knownHatch.y);if(hd<48){game.startKillerAction(k,"close_hatch",{hatchId:game.hatch.id});return;}moveToward(game,k,ai.knownHatch.x,ai.knownHatch.y,speed,dt,false);return;}
+  if(game.hatch?.open&&ai.knownHatch){const hd=dist(k.x,k.y,ai.knownHatch.x,ai.knownHatch.y);if(hd<48&&game.startKillerAction(k,"close_hatch",{hatchId:game.hatch.id}))return;moveToward(game,k,ai.knownHatch.x,ai.knownHatch.y,speed,dt,false);return;}
   if(game.hatch?.open&&!ai.knownHatch){
     const point=ai.hatchSearchPoint||(ai.hatchSearchPoint=nextSearchPoint(game,k,ai,"hatch",null,game.getPathOpts()));
     if(dist(k.x,k.y,point.x,point.y)<30){markSearchPoint(ai,"hatch",point);ai.hatchSearchPoint=null;}
-    else moveToward(game,k,point.x,point.y,speed,dt,false);
+    else {moveToward(game,k,point.x,point.y,speed,dt,false);if(k.pathFailed){markSearchPoint(ai,"hatch",point);ai.hatchSearchPoint=null;ai.pathTimer=0;}}
     return;
   }
 

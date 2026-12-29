@@ -143,16 +143,11 @@ function decide(game, s) {
   if (s.metaBuildType === "repair") { p.repairWeight *= 1.5; p.healPriority *= 0.72; }
   if (s.metaBuildType === "rescue") { p.rescuePriority *= 1.6; p.healPriority *= 1.15; p.repairWeight *= 0.8; }
 
+  const alone = game.survivors.every(o=>o===s||["escaped","sacrificed"].includes(o.status));
   if (s.status === "downed") {
-    if (game.hatch?.open && ai.knownHatch && game.survivors.filter((sv) => sv.status !== "escaped" && sv.status !== "sacrificed").length === 1) {
-      ai.action = "escape_hatch";
-      return;
-    }
     ai.action = "recover";
     return;
   }
-  if(game.hatch?.open&&ai.knownHatch&&game.survivors.filter(sv=>sv.status!=="escaped"&&sv.status!=="sacrificed").length===1){ai.action="escape_hatch";ai.target={type:"hatch"};return;}
-  if(game.hatch?.open&&!ai.knownHatch&&game.survivors.filter(sv=>sv.status!=="escaped"&&sv.status!=="sacrificed").length===1){ai.action="search_hatch";return;}
   if (s.status !== "healthy" && s.status !== "injured") {
     ai.action = "idle";
     return;
@@ -189,6 +184,12 @@ function decide(game, s) {
       ai.escapeCommittedAt = time;
       return;
     }
+  }
+  if (alone && game.hatch?.open && (!game.powerOn || ai.knownHatch)) {
+    if (ai.knownHatch && (!game.powerOn || dist(s.x,s.y,ai.knownHatch.x,ai.knownHatch.y)<550)) {
+      ai.action="escape_hatch";ai.target={type:"hatch"};return;
+    }
+    if (!game.powerOn) { ai.action="search_hatch";return; }
   }
   let threatDist = kk ? dist(s.x, s.y, kk.x, kk.y) : Infinity;
   const killer = game.killer;
@@ -455,11 +456,20 @@ function execute(game, s, dt) {
 
   // ---- Downed: self-recovery + crawl away from a nearby killer ----
   if (s.status === "downed") {
-    const onlySurvivor = game.survivors.filter((sv) => sv.status !== "escaped" && sv.status !== "sacrificed").length === 1;
-    if(game.hatch?.open&&onlySurvivor&&ai.knownHatch){
-      if(dist(s.x,s.y,ai.knownHatch.x,ai.knownHatch.y)<46){s.hatchInteracting=true;s.vx=0;s.vy=0;}
-      else navigate(game,s,ai.knownHatch.x,ai.knownHatch.y,SURVIVOR_BASE.crawlSpeed*(s.mods?.crawlSpeed||1),dt,opts);
-      return;
+    if (time < (s.pinnedUntil || 0)) { s.vx=0;s.vy=0;return; }
+    const alone = game.survivors.every(o=>o===s||["escaped","sacrificed"].includes(o.status));
+    const crawlSpeed=SURVIVOR_BASE.crawlSpeed;
+    const openGate=game.powerOn && game.gates.filter(g=>g.open)
+      .sort((a,b)=>dist(s.x,s.y,a.x,a.y)-dist(s.x,s.y,b.x,b.y))[0];
+    const hatch=alone && game.hatch?.open && ai.knownHatch;
+    const canRecover=!!s.mods?.noMither || (!!s.mods?.unbreakable && !s.unbreakableUsed);
+    if (openGate && (!hatch || dist(s.x,s.y,openGate.x,openGate.y)<=dist(s.x,s.y,hatch.x,hatch.y)) &&
+        (!canRecover || dist(s.x,s.y,openGate.x,openGate.y)<160)) {
+      ai.targetId=openGate.id;executeEscape(game,s,dt,opts);return;
+    }
+    if(hatch){executeEscapeHatch(game,s,dt,opts);return;}
+    if(alone && game.hatch?.open && !canRecover){
+      executeHatchSearch(game,s,dt,opts,crawlSpeed);return;
     }
     s.recovering = true;
     const kk = freshKnown(game, s);
@@ -570,12 +580,9 @@ function execute(game, s, dt) {
     case "escape_hatch":
       executeEscapeHatch(game, s, dt, opts);
       break;
-    case "search_hatch": {
-      const point=ai.hatchSearchPoint||nextSearchPoint(game,s,ai,"hatch",null,opts);
-      if(dist(s.x,s.y,point.x,point.y)<30){markSearchPoint(ai,"hatch",point);ai.hatchSearchPoint=null;s.vx=0;s.vy=0;}
-      else {ai.hatchSearchPoint=point;navigate(game,s,point.x,point.y,SURVIVOR_BASE.runSpeed,dt,opts);}
+    case "search_hatch":
+      executeHatchSearch(game,s,dt,opts,SURVIVOR_BASE.runSpeed);
       break;
-    }
     default:
       s.vx = 0;
       s.vy = 0;
@@ -584,8 +591,18 @@ function execute(game, s, dt) {
 
 function executeEscapeHatch(game,s,dt,opts){
   if(!game.hatch?.open||!s.ai.knownHatch)return;
-  if(dist(s.x,s.y,s.ai.knownHatch.x,s.ai.knownHatch.y)<46){s.hatchInteracting=true;s.vx=0;s.vy=0;}
+  if(game.canUseHatch(s)){s.hatchInteracting=true;s.vx=0;s.vy=0;}
   else navigate(game,s,s.ai.knownHatch.x,s.ai.knownHatch.y,SURVIVOR_BASE.runSpeed,dt,opts);
+}
+
+function executeHatchSearch(game,s,dt,opts,speed){
+  const ai=s.ai,point=ai.hatchSearchPoint||nextSearchPoint(game,s,ai,"hatch",null,opts);
+  if(dist(s.x,s.y,point.x,point.y)<30){
+    markSearchPoint(ai,"hatch",point);ai.hatchSearchPoint=null;s.vx=0;s.vy=0;return;
+  }
+  ai.hatchSearchPoint=point;
+  navigate(game,s,point.x,point.y,speed,dt,opts);
+  if(s.pathFailed){markSearchPoint(ai,"hatch",point);ai.hatchSearchPoint=null;ai.pathTimer=0;}
 }
 
 function executeRemoveImplant(game, s, dt, opts) {
