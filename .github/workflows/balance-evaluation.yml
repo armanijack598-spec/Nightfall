@@ -1,14 +1,40 @@
 name: Nightfall Balance Evaluation
 on:
   workflow_dispatch:
+    inputs:
+      baseline:
+        description: Baseline commit or branch
+        default: '62bc0b16199367a2a77fd34cfd6bb88a1311fe59'
+        required: true
+      seed:
+        description: Starting random seed
+        default: '12345'
+      matches:
+        description: Minimum matches per version
+        default: '12'
 permissions:
   contents: read
 jobs:
   evaluate:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [baseline, candidate]
+    env:
+      BALANCE_SEED: ${{ inputs.seed }}
+      BALANCE_MATCHES: ${{ inputs.matches }}
     steps:
       - uses: actions/checkout@v4
+      - name: Preserve common evaluation harness
+        run: cp scripts/test-matches.mjs "$RUNNER_TEMP/test-matches.mjs"
+      - uses: actions/checkout@v4
+        if: matrix.version == 'baseline'
+        with:
+          ref: ${{ inputs.baseline }}
+      - name: Restore common harness
+        run: cp "$RUNNER_TEMP/test-matches.mjs" scripts/test-matches.mjs
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
@@ -16,17 +42,56 @@ jobs:
         run: |
           if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
       - name: Regression tests
+        if: matrix.version == 'candidate'
         run: npm test
       - name: Production build
         if: ${{ !cancelled() }}
         run: npm run build
-      - name: Simulate matches across authored maps
+      - name: Simulate matches
         if: ${{ !cancelled() }}
         run: node scripts/test-matches.mjs
-      - name: Upload match metrics and replays
+      - uses: actions/upload-artifact@v4
         if: always()
-        uses: actions/upload-artifact@v4
         with:
-          name: nightfall-balance-${{ github.run_id }}
+          name: balance-${{ matrix.version }}
           path: reports/
           if-no-files-found: warn
+  compare:
+    needs: evaluate
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: balance-*
+          path: comparison
+      - name: Compare paired matches
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          def load(version):
+              p = Path('comparison/balance-' + version + '/nightfall-match-metrics.json')
+              return json.loads(p.read_text())['results']
+          def key(r):
+              return (r['seed'], r['mapId'], r['mode'], r['killer'])
+          a, b = ({key(r): r for r in load(v)} for v in ('baseline', 'candidate'))
+          pairs = sorted(a.keys() & b.keys())
+          if not pairs:
+              raise SystemExit('No matching scenarios')
+          lines = ['# Paired balance comparison', f'Paired matches: {len(pairs)}; baseline: {len(a)}; candidate: {len(b)}', '', '| Metric | Baseline | Candidate | Delta |', '|---|---:|---:|---:|']
+          for m in ('escapes','kills','simulatedSeconds','survivorVaults','survivorStuns','chaseSeconds','stunSeconds','meanChaseSeconds','meanStunSeconds'):
+              valid = [k for k in pairs if a[k].get(m) is not None and b[k].get(m) is not None]
+              if not valid: continue
+              x,y = (sum(d[k][m] for k in valid)/len(valid) for d in (a,b))
+              lines.append(f'| {m} (n={len(valid)}) | {x:.3f} | {y:.3f} | {y-x:+.3f} |')
+          report = '\n'.join(lines)
+          print(report)
+          Path('comparison/summary.md').write_text(report)
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f: f.write(report)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: balance-comparison
+          path: comparison/
