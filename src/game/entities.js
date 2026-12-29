@@ -127,6 +127,7 @@ export function createKiller(killerDef, spawn, mods, isPlayer) {
       hitDone: false,
     },
     abilityCooldown: 0,
+    rushRecharges: [],
     sporeCharge: killerDef.id === "infector" ? 100 : 0,
     sporeWindup: 0,
     sporeAiFiringUntil: 0,
@@ -169,7 +170,7 @@ export function createKiller(killerDef, spawn, mods, isPlayer) {
       sawLockerTimer: 0,
       checks: 0,
     },
-    stats: { hits: 0, hooks: 0, kicks: 0, palletsBroken: 0, trapsPlaced: 0, trapsTriggered: 0, downs: 0, sacrifices: 0, powerUses: 0 },
+    stats: { hits: 0, hooks: 0, kicks: 0, palletsBroken: 0, trapsPlaced: 0, trapsTriggered: 0, downs: 0, sacrifices: 0, powerUses: 0, rushAttacks: 0, rushMobilityUses: 0, rushHits: 0, rushMisses: 0 },
   };
 }
 

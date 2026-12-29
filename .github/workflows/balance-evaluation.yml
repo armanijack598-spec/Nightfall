@@ -117,6 +117,14 @@ jobs:
               ks = [k for k in complete if k[1] == map_id and k[3] == killer]
               vals = [sum(d[k][m] for k in ks)/len(ks) for m in ('kills','killerDowns') for d in (a,b)]
               lines.append(f'| {map_id} | {killer} | {len(ks)} | ' + ' | '.join(f'{v:.3f}' for v in vals) + ' |')
+          stalker = [r for r in b.values() if r['killer'] == 'stalker']
+          if stalker and any(r.get('rushAttacks', 0) or r.get('rushMobilityUses', 0) for r in stalker):
+              lines.extend(['', '## Candidate Shadow Rush telemetry', '| Metric | Mean per Stalker match |', '|---|---:|'])
+              for m in ('rushAttacks','rushMobilityUses','rushHits','rushMisses'):
+                  lines.append(f'| {m} | {sum(r.get(m,0) for r in stalker)/len(stalker):.3f} |')
+              hits = sum(r.get('rushHits',0) for r in stalker)
+              attacks = sum(r.get('rushAttacks',0) for r in stalker)
+              lines.append(f'| Attack hit rate | {100*hits/max(1,attacks):.2f}% |')
           lines.extend(['', '## Candidate pallet navigation observations', '| Metric | Mean per match |', '|---|---:|'])
           for m in ('palletNavChecks','palletNavBlocked','palletNavApproaches','palletNavAbandoned'):
               vals = [r[m] for r in b.values() if r.get(m) is not None]

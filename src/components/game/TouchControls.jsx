@@ -180,7 +180,7 @@ export default function TouchControls({ input, snapshot }) {
               <ActionButton
                 input={input}
                 action="ability"
-                label={player.killerType === "infector" ? "Spore" : (player.abilityName ? player.abilityName.split(" ")[0] : "Special")}
+                label={player.killerType === "stalker" ? "Rush" : player.killerType === "infector" ? "Spore" : (player.abilityName ? player.abilityName.split(" ")[0] : "Special")}
                 icon={Zap}
                 size="lg"
                 accent="red"
@@ -188,6 +188,7 @@ export default function TouchControls({ input, snapshot }) {
                 aimable={player.killerType === "infector"}
                 disabled={player.abilityCooldown > 0 || (player.killerType === "infector" && player.sporeCharge <= 0)}
               />
+              {player.killerType === "stalker" && <ActionButton input={input} action="mobility" label="Dash" icon={Footprints} accent="blue" disabled={player.rushCharges <= 0 || player.carrying} />}
               <ActionButton input={input} action="autoHit" label="Auto Hit" icon={Crosshair} accent="blue" toggle defaultActive={!!player.autoHit} />
             </div>
             {player.carrying && <ActionButton input={input} action="drop" label="Drop" icon={Hand} accent="amber" />}

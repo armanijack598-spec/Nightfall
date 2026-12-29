@@ -385,27 +385,27 @@ for (const addon of ADDON_CATALOGUE) addon.implemented = !addon.description.incl
 export const KILLER_ADDONS = [
   { id: "stalker_01", killer: "stalker", name: "Echo Fang", rarity: "UNCOMMON", description: "Lunge distance +15%; basic attack recovery +5%.", effects: {"abilityRangeMult": 1.15, "attackCooldown": 1.05} },
   { id: "stalker_02", killer: "stalker", name: "Black Ichor", rarity: "ASHEN", description: "Ability cooldown -15%; movement speed -3%.", effects: {"abilityCooldownMult": 0.85, "moveSpeedMult": 0.97} },
-  { id: "stalker_03", killer: "stalker", name: "Honed Claw", rarity: "ASHEN", description: "Attack recovery -10%; lunge duration -8%.", effects: {"attackCooldown": 0.9, "abilityDurationMult": 0.92} },
-  { id: "stalker_04", killer: "stalker", name: "Dull Mirror", rarity: "ASHEN", description: "Aura reveal range +18%; lunge speed -4%.", effects: {"auraRangeBonus": 90, "abilitySpeedMult": 0.96} },
-  { id: "stalker_05", killer: "stalker", name: "Frayed Tendon", rarity: "ASHEN", description: "Lunge speed +7%; lunge duration -10%.", effects: {"abilitySpeedMult": 1.07, "abilityDurationMult": 0.9} },
+  { id: "stalker_03", killer: "stalker", name: "Honed Claw", rarity: "ASHEN", description: "Attack recovery -10%; rush duration -8%.", effects: {"attackCooldown": 0.9, "abilityDurationMult": 0.92} },
+  { id: "stalker_04", killer: "stalker", name: "Dull Mirror", rarity: "ASHEN", description: "Aura reveal range +18%; rush speed -4%.", effects: {"auraRangeBonus": 90, "abilitySpeedMult": 0.96} },
+  { id: "stalker_05", killer: "stalker", name: "Frayed Tendon", rarity: "ASHEN", description: "rush speed +7%; rush duration -10%.", effects: {"abilitySpeedMult": 1.07, "abilityDurationMult": 0.9} },
   { id: "stalker_06", killer: "stalker", name: "Sooted Lens", rarity: "ASHEN", description: "Sound detection +12%; attack windup +4%.", effects: {"clueRangeMult": 1.12, "attackWindupMult": 1.04} },
-  { id: "stalker_07", killer: "stalker", name: "Hollow Bell", rarity: "UNCOMMON", description: "Lunge cooldown -8%; aura range -8%.", effects: {"abilityCooldownMult": 0.92, "auraRangeMult": 0.92} },
+  { id: "stalker_07", killer: "stalker", name: "Hollow Bell", rarity: "UNCOMMON", description: "rush recharge -8%; aura range -8%.", effects: {"abilityCooldownMult": 0.92, "auraRangeMult": 0.92} },
   { id: "stalker_08", killer: "stalker", name: "Razor Thread", rarity: "UNCOMMON", description: "Attack recovery -6%; pallet break time +6%.", effects: {"attackCooldown": 0.94, "palletBreakSpeed": 0.94} },
   { id: "stalker_09", killer: "stalker", name: "Night Resin", rarity: "UNCOMMON", description: "Lunge hit reach +10%; movement speed -2%.", effects: {"abilityRangeMult": 1.1, "moveSpeedMult": 0.98} },
   { id: "stalker_10", killer: "stalker", name: "Vein Compass", rarity: "UNCOMMON", description: "Aura range +12%; clue radius -5%.", effects: {"auraRangeBonus": 55, "clueRangeMult": 0.95} },
   { id: "stalker_11", killer: "stalker", name: "Blackened Nail", rarity: "VERY RARE", description: "Attack recovery -12%; attack windup +7%.", effects: {"attackCooldown": 0.88, "attackWindupMult": 1.07} },
-  { id: "stalker_12", killer: "stalker", name: "Wicked Filament", rarity: "RARE", description: "Lunge speed +12%; cooldown +8%.", effects: {"abilitySpeedMult": 1.12, "abilityCooldownMult": 1.08} },
-  { id: "stalker_13", killer: "stalker", name: "Glass Fang", rarity: "RARE", description: "Lunge reach +20%; lunge speed -6%.", effects: {"abilityRangeMult": 1.2, "abilitySpeedMult": 0.94} },
+  { id: "stalker_12", killer: "stalker", name: "Wicked Filament", rarity: "RARE", description: "rush speed +12%; cooldown +8%.", effects: {"abilitySpeedMult": 1.12, "abilityCooldownMult": 1.08} },
+  { id: "stalker_13", killer: "stalker", name: "Glass Fang", rarity: "RARE", description: "rush reach +20%; rush speed -6%.", effects: {"abilityRangeMult": 1.2, "abilitySpeedMult": 0.94} },
   { id: "stalker_14", killer: "stalker", name: "Mute Chime", rarity: "RARE", description: "Sound clue radius +25%; aura range -10%.", effects: {"clueRangeMult": 1.25, "auraRangeMult": 0.9} },
   { id: "stalker_15", killer: "stalker", name: "Sable Heart", rarity: "RARE", description: "Move +4% while chasing; carry speed -5%.", effects: {"chaseSpeed": 1.04, "carrySpeedMult": 0.95} },
-  { id: "stalker_16", killer: "stalker", name: "Cinder Crown", rarity: "RARE", description: "Lunge duration +18%; cooldown +12%.", effects: {"abilityDurationMult": 1.18, "abilityCooldownMult": 1.12} },
+  { id: "stalker_16", killer: "stalker", name: "Cinder Crown", rarity: "RARE", description: "rush duration +18%; cooldown +12%.", effects: {"abilityDurationMult": 1.18, "abilityCooldownMult": 1.12} },
   { id: "stalker_17", killer: "stalker", name: "Widow Glass", rarity: "VERY RARE", description: "Aura range +25%; attack recovery +8%.", effects: {"auraRangeBonus": 120, "attackCooldown": 1.08} },
-  { id: "stalker_18", killer: "stalker", name: "Rift Talon", rarity: "VERY RARE", description: "Lunge reach +25%; lunge speed +5%.", effects: {"abilityRangeMult": 1.25, "abilitySpeedMult": 1.05} },
+  { id: "stalker_18", killer: "stalker", name: "Rift Talon", rarity: "VERY RARE", description: "rush reach +25%; rush speed +5%.", effects: {"abilityRangeMult": 1.25, "abilitySpeedMult": 1.05} },
   { id: "stalker_19", killer: "stalker", name: "Blood Dial", rarity: "VERY RARE", description: "Cooldown -20%; windup +10%.", effects: {"abilityCooldownMult": 0.8, "attackWindupMult": 1.1} },
   { id: "stalker_20", killer: "stalker", name: "Ashen Veil", rarity: "VERY RARE", description: "Chase speed +7%; clue radius -12%.", effects: {"chaseSpeed": 1.07, "clueRangeMult": 0.88} },
-  { id: "stalker_21", killer: "stalker", name: "Obsidian Eye", rarity: "IRIDESCENT", description: "Aura reveal +35%; lunge duration -12%.", effects: {"auraRangeBonus": 170, "abilityDurationMult": 0.88} },
-  { id: "stalker_22", killer: "stalker", name: "Mourning Star", rarity: "IRIDESCENT", description: "Lunge reach +35%; attack recovery +12%.", effects: {"abilityRangeMult": 1.35, "attackCooldown": 1.12} },
-  { id: "stalker_23", killer: "stalker", name: "Eclipse Shard", rarity: "IRIDESCENT", description: "Lunge speed +18%; cooldown +15%.", effects: {"abilitySpeedMult": 1.18, "abilityCooldownMult": 1.15} },
+  { id: "stalker_21", killer: "stalker", name: "Obsidian Eye", rarity: "IRIDESCENT", description: "Aura reveal +35%; rush duration -12%.", effects: {"auraRangeBonus": 170, "abilityDurationMult": 0.88} },
+  { id: "stalker_22", killer: "stalker", name: "Mourning Star", rarity: "IRIDESCENT", description: "rush reach +35%; attack recovery +12%.", effects: {"abilityRangeMult": 1.35, "attackCooldown": 1.12} },
+  { id: "stalker_23", killer: "stalker", name: "Eclipse Shard", rarity: "IRIDESCENT", description: "rush speed +18%; cooldown +15%.", effects: {"abilitySpeedMult": 1.18, "abilityCooldownMult": 1.15} },
   { id: "stalker_24", killer: "stalker", name: "Heart of Static", rarity: "IRIDESCENT", description: "Chase speed +10%; sound detection -15%.", effects: {"chaseSpeed": 1.1, "clueRangeMult": 0.85} },
   { id: "stalker_25", killer: "stalker", name: "Last Reflection", rarity: "IRIDESCENT", description: "Aura range +50%; movement speed -6%.", effects: {"auraRangeBonus": 240, "moveSpeedMult": 0.94} },
   { id: "trapper_01", killer: "trapper", name: "Serrated Jaw", rarity: "UNCOMMON", description: "Trap pin +0.6s; attack recovery +4%.", effects: {"trapPinBonus": 0.6, "attackCooldown": 1.04} },
@@ -478,8 +478,8 @@ function describeKillerAddon(addon) {
   const duration = (v, subject) => lines.push(`${subject} is ${v <= 1 ? "reduced" : "increased"} by ${amount(v)}.`);
   const range = (v, subject) => lines.push(`${subject} is ${v >= 1 ? "increased" : "reduced"} by ${amount(v)}.`);
   if (e.abilityRangeMult !== undefined) range(e.abilityRangeMult, "Lunge range");
-  if (e.abilitySpeedMult !== undefined) speed(e.abilitySpeedMult, addon.killer === "infector" ? "Spore projectile speed" : "Lunge speed");
-  if (e.abilityDurationMult !== undefined) duration(e.abilityDurationMult, addon.killer === "infector" ? "Spore cloud duration" : "Lunge duration");
+  if (e.abilitySpeedMult !== undefined) speed(e.abilitySpeedMult, addon.killer === "infector" ? "Spore projectile speed" : "rush speed");
+  if (e.abilityDurationMult !== undefined) duration(e.abilityDurationMult, addon.killer === "infector" ? "Spore cloud duration" : "rush duration");
   if (e.abilityCooldownMult !== undefined) duration(e.abilityCooldownMult, "Power cooldown");
   if (e.attackCooldown !== undefined) duration(e.attackCooldown, "Basic Attack recovery time");
   if (e.attackWindupMult !== undefined) duration(e.attackWindupMult, "Basic Attack wind-up time");

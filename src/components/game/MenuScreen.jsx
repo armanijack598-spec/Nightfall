@@ -398,7 +398,7 @@ export default function MenuScreen({ config, setConfig, onStart, onTutorial, onS
         <footer className="mt-3 flex flex-wrap items-center justify-between gap-3">
           <div className="hidden max-w-md text-[10px] leading-relaxed text-slate-500 sm:block">
             <span className="font-semibold text-slate-400">Desktop:</span> WASD/Arrows move · Shift run · Space primary ·
-            E interact · Q ability. <span className="font-semibold text-slate-400">Touch:</span> joystick + tap Run to toggle sprint; action buttons appear when available.
+            E interact · Q ability · C Stalker mobility dash. <span className="font-semibold text-slate-400">Touch:</span> joystick + tap Run to toggle sprint; action buttons appear when available.
           </div>
           <button
             onClick={() => onStart({ ...config })}

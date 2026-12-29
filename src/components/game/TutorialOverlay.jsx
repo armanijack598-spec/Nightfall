@@ -66,8 +66,7 @@ export default function TutorialOverlay({ onClose }) {
               E or the Interact button (pick up, hook, break pallets, damage generators, open lockers).
             </p>
             <p>
-              <strong className="text-slate-100">Ability:</strong> Q or the blue button. The Stalker lunges forward with
-              a burst of speed. The Trapper places bear traps near generators, pallets and windows — triggered traps
+              <strong className="text-slate-100">Ability:</strong> Q or the blue button. The Stalker has two independently recharging Shadow Rush charges. Q rushes toward a target; C or the Dash button uses a charge for non-attacking mobility. Steer slightly with movement controls. The Trapper places bear traps near generators, pallets and windows — triggered traps
               injure and pin survivors. The Infector fires slow spore shots that fill an infection meter; infection fades after a long break from further hits. At 100%, the Survivor becomes implanted and must search a Removal Station. Hooks remain a separate objective.
             </p>
             <p>

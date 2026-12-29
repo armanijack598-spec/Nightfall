@@ -475,16 +475,19 @@ function act(game, k, dt, seen) {
     }
 
     // Abilities in chase
-    if (k.type === "stalker" && k.abilityCooldown <= 0 && !k.abilityState && visible &&
-        d > Math.max(68, def.attackRange + 10) &&
-        d < (def.ability.hitRange * 3.8 * (k.mods?.abilityRangeMult || 1)) &&
-        hasLOS(game.map, k.x, k.y, target.x, target.y)) {
-      const lead = Math.min(0.28, d / Math.max(1, k.speed) * 0.35);
+    if (k.type === "stalker" && game.rushCharges(k) > 0 && k.attack.phase === "ready" && visible && d > Math.max(68, def.attackRange + 10)) {
+      const travel = k.speed * def.ability.speedMult * (mods.abilitySpeedMult || 1) * def.ability.duration * (mods.abilityDurationMult || 1);
+      const reach = travel + (def.ability.hitRange + 8) * (mods.abilityRangeMult || 1) + target.radius;
+      const lead = def.ability.windup + def.ability.duration * 0.5;
       const aimX = target.x + (target.vx || 0) * lead;
       const aimY = target.y + (target.vy || 0) * lead;
-      k.facing = Math.atan2(aimY - k.y, aimX - k.x);
-      game.startLunge(k);
-      return;
+      if (dist(k.x,k.y,aimX,aimY) <= reach && pathClear(game.map,k.x,k.y,aimX,aimY,game.getPathOpts())) {
+        k.facing = Math.atan2(aimY-k.y,aimX-k.x);
+        if (game.startLunge(k, { targetId: target.id })) return;
+      } else if (game.rushCharges(k) > 1 && d > reach && d < reach + travel && pathClear(game.map,k.x,k.y,target.x,target.y,game.getPathOpts())) {
+        k.facing = Math.atan2(target.y-k.y,target.x-k.x);
+        if (game.startLunge(k, { mobilityOnly: true, targetId: target.id })) return;
+      }
     }
     if (k.type === "infector" && k.abilityCooldown <= 0 && visible && d > 76 &&
         d < ((def.ability.streamRange || 190) * (k.mods?.sporeRangeMult || 1) + 24) &&

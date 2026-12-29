@@ -91,6 +91,47 @@ try {
     assert.equal(game.endgameCollapse.remaining, 42, "Shared activation must not reset an existing collapse");
   } finally { game.destroy(); }
   console.log("PASS: shared hook release, Dead Hard and idempotent gate transition");
+  const rushGame = new Game({
+    canvas: null, config: { mode: "killer", killerType: "stalker", perks: [], addons: [], killerAddons: [] },
+    input: { autoHit: false, getMove: () => ({x: 1, y: 0}) },
+    audio: new Proxy({}, { get: () => () => {} }),
+    settings: { sound: false, debug: false }, onSnapshot: () => {}, onEnd: () => {},
+  });
+  try {
+    const k = rushGame.killer;
+    assert.equal(rushGame.rushCharges(k), 2);
+    assert.equal(rushGame.startLunge(k, { mobilityOnly: true }), true);
+    assert.equal(k.abilityState.phase, "windup");
+    assert.equal(k.abilityState.mobilityOnly, true);
+    assert.equal(rushGame.rushCharges(k), 1);
+    assert.equal(rushGame.startLunge(k), false, "Active Rush must prevent additional activation");
+    const x = k.x, y = k.y;
+    rushGame.updateKiller(0.01);
+    assert.equal(k.x, x, "Rush warning must not move the killer");
+    assert.equal(k.y, y);
+    // Advance to dash without modifying the recharge schedule.
+    k.abilityState.phase = "dash";
+    k.abilityState.timer = 0.001;
+    const hits = k.stats.hits;
+    rushGame.updateKiller(0.01);
+    assert.equal(k.stats.hits, hits, "Mobility Rush cannot register an attack");
+    assert.equal(k.attack.recoveryKind, "mobility");
+    k.attack.phase = "ready"; k.attack.timer = 0; k.attack.cooldown = 0;
+    rushGame.updateRushRecharge(k, 3 - 0.02);
+    assert.equal(rushGame.startLunge(k), true);
+    assert.equal(rushGame.rushCharges(k), 0);
+    assert.ok(k.abilityCooldown > 0);
+    k.abilityState = null;
+    assert.equal(rushGame.startLunge(k), false);
+    rushGame.updateRushRecharge(k, rushGame.killerDef.ability.cooldown - 3 + 0.01);
+    assert.equal(rushGame.rushCharges(k), 1, "Only the first spent charge should return");
+    assert.equal(k.abilityCooldown, 0, "One available charge must permit power use");
+    rushGame.updateRushRecharge(k, 3);
+    assert.equal(rushGame.rushCharges(k), 2);
+    assert.equal(k.stats.rushMobilityUses, 1);
+    assert.equal(k.stats.rushAttacks, 1);
+  } finally { rushGame.destroy(); }
+  console.log("PASS: Shadow Rush independent recharge and mobility mode");
   console.log("Nightfall command showcase regression tests passed: all 13 commands activate; 12 toggles reset; instant_gens completes and powers all seven generators.");
 } finally {
   await vite.close();

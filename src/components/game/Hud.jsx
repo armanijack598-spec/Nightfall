@@ -214,17 +214,18 @@ export default function Hud({ snapshot, settings, onPause, onLoadout, onToggleDe
                 <Zap className="h-3 w-3" /> {player.killerType === "infector" ? "Spore Stream" : player.abilityName}
               </span>
               <span className="font-mono text-[10px] text-slate-300">
-                {player.killerType === "infector" ? (player.sporeRecharging ? `${player.abilityCooldown.toFixed(1)}s` : `${Math.ceil(player.sporeCharge)}%`) : (player.abilityCooldown > 0 ? `${player.abilityCooldown.toFixed(1)}s` : "READY")}
+                {player.killerType === "stalker" ? `${player.rushCharges}/${player.rushMaxCharges}` : player.killerType === "infector" ? (player.sporeRecharging ? `${player.abilityCooldown.toFixed(1)}s` : `${Math.ceil(player.sporeCharge)}%`) : (player.abilityCooldown > 0 ? `${player.abilityCooldown.toFixed(1)}s` : "READY")}
               </span>
             </div>
             <div className="mt-1 h-1 overflow-hidden rounded-full bg-slate-800">
               <div
                 className="h-full bg-gradient-to-r from-red-500 to-amber-400"
                 style={{
-                  width: `${player.killerType === "infector" ? Math.max(0, Math.min(100, player.sporeCharge || 0)) : Math.max(0, Math.min(1, 1 - player.abilityCooldown / (player.abilityMax || 1))) * 100}%`,
+                  width: `${player.killerType === "stalker" ? (player.rushRecharge > 0 ? Math.max(0, Math.min(1, 1 - player.rushRecharge / (player.abilityMax || 1))) * 100 : 100) : player.killerType === "infector" ? Math.max(0, Math.min(100, player.sporeCharge || 0)) : Math.max(0, Math.min(1, 1 - player.abilityCooldown / (player.abilityMax || 1))) * 100}%`,
                 }}
               />
             </div>
+            {player.killerType === "stalker" && <div className="mt-1 text-[9px] text-slate-400">{player.rushRecharge > 0 ? `Next charge: ${player.rushRecharge.toFixed(1)}s` : "Both charges ready"} · Q Rush / C Dash</div>}
             {player.maxTraps > 0 && (
               <div className="mt-1 flex items-center justify-between text-[9px] text-slate-400">
                 <span>Traps ready</span>

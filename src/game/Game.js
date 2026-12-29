@@ -581,7 +581,7 @@ export class Game {
       this.gensDone = this.generators.length;
       this.powerExitGates();
     }
-    if (name === "noCooldowns" && value) { this.killer.abilityCooldown = 0; this.killer.attack.cooldown = 0; }
+    if (name === "noCooldowns" && value) { this.killer.abilityCooldown = 0; this.killer.attack.cooldown = 0; this.killer.rushRecharges = []; }
     this.emitSnapshot(true);
   }
 
@@ -610,22 +610,37 @@ export class Game {
     this.audio.attackWhoosh();
   }
 
-  startLunge(k) {
-    if (k.abilityState || k.abilityCooldown > 0 || k.carryingId) return;
-    if (k.status !== "idle" || k.vault || k.action || k.attack.phase !== "ready") return;
+  rushCharges(k = this.killer) {
+    return Math.max(0, (this.killerDef.ability.maxCharges || 2) - (k.rushRecharges || []).length);
+  }
+
+  updateRushRecharge(k, dt) {
+    k.rushRecharges = this.cheats.noCooldowns ? [] : (k.rushRecharges || []).map(t => t - dt).filter(t => t > 0);
+    k.abilityCooldown = this.rushCharges(k) > 0 ? 0 : Math.min(...k.rushRecharges);
+  }
+
+  startLunge(k, { mobilityOnly = false, targetId = null } = {}) {
+    if (k.type !== "stalker" || k.abilityState || this.rushCharges(k) <= 0 || k.carryingId) return false;
+    if (k.status !== "idle" || k.vault || k.action || k.attack.phase !== "ready") return false;
     const ab = this.killerDef.ability;
-    if (k.mods?.playWithFood && (k.playWithFoodTokens || 0) > 0) k.playWithFoodTokens--;
+    if (!mobilityOnly) {
+      if (k.mods?.playWithFood && (k.playWithFoodTokens || 0) > 0) k.playWithFoodTokens--;
+    }
+    k.rushRecharges ||= [];
+    k.rushRecharges.push(ab.cooldown * (k.mods?.abilityCooldownMult || 1));
+    this.updateRushRecharge(k, 0);
     k.abilityState = {
-      type: "lunge",
+      type: "lunge", phase: "windup", windup: ab.windup * (k.mods?.attackWindupMult || 1),
       timer: ab.duration * (k.mods?.abilityDurationMult || 1),
-      dirX: Math.cos(k.facing),
-      dirY: Math.sin(k.facing),
-      hitSet: new Set(),
-      recoveryApplied: false,
+      startAngle: k.facing, dirX: Math.cos(k.facing), dirY: Math.sin(k.facing),
+      mobilityOnly, targetId, hitSet: new Set(),
     };
-    k.abilityCooldown = ab.cooldown * (k.mods?.abilityCooldownMult || 1);
+    k.vx = 0; k.vy = 0;
     k.stats.powerUses = (k.stats.powerUses || 0) + 1;
-    this.audio.attackWhoosh();
+    if (mobilityOnly) k.stats.rushMobilityUses = (k.stats.rushMobilityUses || 0) + 1;
+    else k.stats.rushAttacks = (k.stats.rushAttacks || 0) + 1;
+    this.audio?.attackWhoosh();
+    return true;
   }
 
   useKillerAbility(k) {
@@ -1551,6 +1566,7 @@ export class Game {
     const interactPressed = input.consumePressed("secondary");
     const abilityPressed = input.consumePressed("ability");
     const dropPressed = input.consumePressed("drop");
+    const mobilityPressed = k.type === "stalker" && input.consumePressed("mobility");
     if (k.mods?.playWithFood && !this.config.simulationAI) {
       const obsession = this.survivors.find((survivor) => survivor.id === this.obsessionId);
       const visible = obsession && ["healthy", "injured"].includes(obsession.status) &&
@@ -1597,16 +1613,18 @@ export class Game {
       if ((s.status !== "healthy" && s.status !== "injured") || s.inLockerId) return false;
       return I.dist(k.x, k.y, s.x, s.y) <= this.killerDef.attackRange + s.radius + (this.cheats.longReach ? 28 : 16);
     });
-    if ((attackPressed || hasAutoHitTarget) && k.attack.phase === "ready" && k.attack.cooldown <= 0 && !k.carryingId && !busy && k.status === "idle") {
-      this.startKillerAttack(k);
-    }
-    if (abilityPressed && !busy && k.status === "idle" && k.abilityCooldown <= 0 && !k.carryingId) {
-      this.useKillerAbility(k);
+    const wantsRush = k.type === "stalker" && (mobilityPressed || abilityPressed);
+    if (wantsRush && !busy && k.status === "idle") {
+      if (mobilityPressed) this.startLunge(k, { mobilityOnly: true });
+      else this.useKillerAbility(k);
+    } else {
+      if ((attackPressed || hasAutoHitTarget) && k.attack.phase === "ready" && k.attack.cooldown <= 0 && !k.carryingId && !busy && k.status === "idle") this.startKillerAttack(k);
+      if (abilityPressed && !busy && k.status === "idle" && k.abilityCooldown <= 0 && !k.carryingId) this.useKillerAbility(k);
     }
 
     const ctx = this.getKillerContext(k);
     this.playerContext = ctx;
-    if (interactPressed && ctx && !busy && (k.status === "idle" || k.status === "carrying")) {
+    if (interactPressed && ctx && !busy && !k.abilityState && (k.status === "idle" || k.status === "carrying")) {
       switch (ctx.type) {
         case "hook":
           this.startKillerAction(k, "hook", { hookId: ctx.obj.id, survivorId: k.carryingId });
@@ -2263,7 +2281,8 @@ export class Game {
 
     if (atk.cooldown > 0) atk.cooldown = this.cheats.noCooldowns ? 0 : Math.max(0, atk.cooldown - dt * this.recorderScale(k, "cooldown"));
 
-    if (k.abilityCooldown > 0) k.abilityCooldown = this.cheats.noCooldowns ? 0 : Math.max(0, k.abilityCooldown - dt * this.recorderScale(k, "cooldown") * this.recorderScale(k, "recharge"));
+    if (k.type === "stalker") this.updateRushRecharge(k, dt * this.recorderScale(k, "cooldown") * this.recorderScale(k, "recharge"));
+    else if (k.abilityCooldown > 0) k.abilityCooldown = this.cheats.noCooldowns ? 0 : Math.max(0, k.abilityCooldown - dt * this.recorderScale(k, "cooldown") * this.recorderScale(k, "recharge"));
 
     // attack windup / recover
     if (atk.phase === "windup") {
@@ -2317,11 +2336,34 @@ export class Game {
     if (k.abilityState && k.abilityState.type === "lunge") {
       const ab = this.killerDef.ability;
       const st = k.abilityState;
+      if (st.phase === "windup") {
+        st.windup -= dt;
+        k.vx = 0; k.vy = 0;
+        if (st.windup <= 0) st.phase = "dash";
+        return;
+      }
+      const angle = Math.atan2(st.dirY, st.dirX);
+      let desired = angle;
+      if (k.isPlayer && !this.config.simulationAI) {
+        const move = this.input.getMove?.();
+        if (move && Math.hypot(move.x, move.y) > 0.2) desired = Math.atan2(move.y, move.x);
+      } else if (st.targetId) {
+        const target = this.survivors.find(s => s.id === st.targetId && ["healthy", "injured"].includes(s.status) && !s.inLockerId);
+        if (target && hasLOS(this.map, k.x, k.y, target.x, target.y)) desired = Math.atan2(target.y - k.y, target.x - k.x);
+      }
+      const wrap = v => Math.atan2(Math.sin(v), Math.cos(v));
+      const limit = (v, cap) => Math.max(-cap, Math.min(cap, v));
+      const next = st.startAngle + limit(wrap(angle + limit(wrap(desired - angle), ab.turnRate * dt) - st.startAngle), ab.maxTurn);
+      st.dirX = Math.cos(next); st.dirY = Math.sin(next);
+      k.facing = next;
       st.timer -= dt;
-      k.facing = Math.atan2(st.dirY, st.dirX);
-      this.moveEntity(k, st.dirX * k.speed * ab.speedMult * (mods.abilitySpeedMult || 1), st.dirY * k.speed * ab.speedMult * (mods.abilitySpeedMult || 1), dt);
-      for (const s of this.survivors) {
+      const oldX = k.x, oldY = k.y;
+      const speed = k.speed * ab.speedMult * (mods.abilitySpeedMult || 1);
+      this.moveEntity(k, st.dirX * speed, st.dirY * speed, dt);
+      if ((k.x - oldX) * st.dirX + (k.y - oldY) * st.dirY < speed * dt * 0.35) st.timer = 0;
+      if (!st.mobilityOnly) for (const s of [...this.survivors].sort((a,b) => I.dist(k.x,k.y,a.x,a.y) - I.dist(k.x,k.y,b.x,b.y))) {
         if (st.hitSet.has(s.id)) continue;
+        if ((s.x - k.x) * st.dirX + (s.y - k.y) * st.dirY < -s.radius) continue;
         if (s.status !== "healthy" && s.status !== "injured") continue;
         if (s.inLockerId) continue;
         if (I.dist(k.x, k.y, s.x, s.y) < (ab.hitRange + 8) * (mods.abilityRangeMult || 1) + s.radius && hasLOS(this.map, k.x, k.y, s.x, s.y)) {
@@ -2342,9 +2384,14 @@ export class Game {
         k.vx = 0;
         k.vy = 0;
         k.attack.phase = "recover";
-        k.attack.recoveryKind = st.didHit ? "hit" : "miss";
-        k.attack.recoveryDuration = this.cheats.noCooldowns ? 0.08 : (st.didHit ? 2.7 : 1.5) * (mods.attackCooldown || 1);
+        if (!st.mobilityOnly) {
+          if (st.didHit) k.stats.rushHits = (k.stats.rushHits || 0) + 1;
+          else k.stats.rushMisses = (k.stats.rushMisses || 0) + 1;
+        }
+        k.attack.recoveryKind = st.mobilityOnly ? "mobility" : st.didHit ? "hit" : "miss";
+        k.attack.recoveryDuration = this.cheats.noCooldowns ? 0.08 : st.mobilityOnly ? ab.mobilityRecovery : (st.didHit ? 2.7 : 1.5) * (mods.attackCooldown || 1);
         k.attack.recoveryMinSpeed = st.didHit ? 0.125 : 0.25;
+        if (st.mobilityOnly) k.attack.recoveryMinSpeed = 0.65;
         k.attack.timer = k.attack.recoveryDuration;
         k.attack.cooldown = k.attack.timer;
       }
@@ -2694,7 +2741,10 @@ export class Game {
               dormantTimer: k.dormantTimer || 0,
               abilityName: this.killerDef.ability.name,
               abilityCooldown: k.abilityCooldown,
-              abilityMax: this.killerDef.ability.cooldown,
+              abilityMax: this.killerType === "stalker" ? this.killerDef.ability.cooldown * (k.mods?.abilityCooldownMult || 1) : this.killerDef.ability.cooldown,
+              rushCharges: k.type === "stalker" ? this.rushCharges(k) : 0,
+              rushMaxCharges: this.killerDef.ability.maxCharges || 0,
+              rushRecharge: k.rushRecharges?.length ? Math.min(...k.rushRecharges) : 0,
               sporeCharge: k.sporeCharge ?? 100,
               sporeRecharging: !!k.sporeRecharging,
               corruptPurgeRemaining: Math.max(0, (k.corruptPurgeUntil || 0) - this.time),

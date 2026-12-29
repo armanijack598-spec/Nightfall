@@ -3,11 +3,11 @@ export class Input {
   constructor() {
     this.joy = { x: 0, y: 0 };
     this.keys = new Set();
-    this.held = { primary: false, secondary: false, ability: false, run: false, drop: false };
+    this.held = { primary: false, secondary: false, ability: false, mobility: false, run: false, drop: false };
     this.runToggled = false;
     this.autoHit = false;
     this.aimDirection = null;
-    this.pressed = { primary: false, secondary: false, ability: false, run: false, drop: false };
+    this.pressed = { primary: false, secondary: false, ability: false, mobility: false, run: false, drop: false };
     this.attached = false;
     this._onKeyDown = (e) => this.handleKeyDown(e);
     this._onKeyUp = (e) => this.handleKeyUp(e);
@@ -38,6 +38,7 @@ export class Input {
     this.held.primary = false;
     this.held.secondary = false;
     this.held.ability = false;
+    this.held.mobility = false;
     this.held.run = false;
     this.held.drop = false;
     this.runToggled = false;
@@ -45,6 +46,7 @@ export class Input {
     this.pressed.primary = false;
     this.pressed.secondary = false;
     this.pressed.ability = false;
+    this.pressed.mobility = false;
     this.pressed.run = false;
     this.pressed.drop = false;
   }
@@ -61,6 +63,7 @@ export class Input {
     if (k === " " || k === "spacebar" || k === "j") this.press("primary");
     else if (k === "e" || k === "k") this.press("secondary");
     else if (k === "q" || k === "f") this.press("ability");
+    else if (k === "c") this.press("mobility");
     else if (k === "r") this.press("drop");
     else if (k === "shift") {
       this.held.run = true;
@@ -75,6 +78,7 @@ export class Input {
     if (k === " " || k === "spacebar" || k === "j") this.release("primary");
     if (k === "e" || k === "k") this.release("secondary");
     if (k === "r") this.release("drop");
+    if (k === "c") this.release("mobility");
     if (k === "q" || k === "f") this.release("ability");
   }
 
@@ -117,6 +121,7 @@ export class Input {
     this.pressed.primary = false;
     this.pressed.secondary = false;
     this.pressed.ability = false;
+    this.pressed.mobility = false;
     this.pressed.run = false;
     this.pressed.drop = false;
   }

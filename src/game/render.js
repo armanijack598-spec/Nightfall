@@ -1507,7 +1507,16 @@ export class Renderer {
     const px = -fy;
     const py = fx;
     ctx.save();
-    if (k.abilityState?.type === "lunge") {
+    if (k.abilityState?.type === "lunge" && k.abilityState.phase === "windup") {
+      const st = k.abilityState;
+      ctx.save(); ctx.translate(x,y); ctx.rotate(Math.atan2(st.dirY,st.dirX));
+      ctx.strokeStyle = st.mobilityOnly ? "rgba(125,211,252,0.9)" : "rgba(251,146,60,0.95)";
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0,0,24 + Math.sin(time * 30) * 3,-0.65,0.65); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(18,-8); ctx.lineTo(42,0); ctx.lineTo(18,8); ctx.stroke();
+      ctx.restore();
+    }
+    if (k.abilityState?.type === "lunge" && k.abilityState.phase === "dash") {
       const dashAngle = Math.atan2(k.abilityState.dirY, k.abilityState.dirX);
       const lean = Math.atan2(Math.sin(dashAngle - (k.facing || 0)), Math.cos(dashAngle - (k.facing || 0)));
       ctx.translate(x, y);
@@ -1555,8 +1564,8 @@ export class Renderer {
     if (k.abilityState && k.abilityState.type === "veil") { ctx.globalAlpha = 0.32; }
 
     // lunge trail
-    if (k.abilityState && k.abilityState.type === "lunge") {
-      ctx.fillStyle = "rgba(229,72,77,0.28)";
+    if (k.abilityState && k.abilityState.type === "lunge" && k.abilityState.phase === "dash") {
+      ctx.fillStyle = k.abilityState.mobilityOnly ? "rgba(125,211,252,0.28)" : "rgba(229,72,77,0.28)";
       for (let i = 1; i <= 3; i++) {
         ctx.beginPath();
         ctx.arc(x - k.abilityState.dirX * i * 10, y - k.abilityState.dirY * i * 10, 12 - i * 2.5, 0, Math.PI * 2);
