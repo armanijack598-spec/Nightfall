@@ -101,6 +101,8 @@ for (let i = 0; i < MATCHES; i++) {
   let chaseSeconds = 0, stunSeconds = 0, chaseEpisodes = 0, stunEpisodes = 0;
   let wasChasing = false, wasStunned = false;
   let steps = 0;
+  const pendingVaults = new Map();
+  let measuredVaults = 0, vaultSeparationTotal = 0, beneficialVaults = 0;
   let nextCapture = 0;
   const frames = [];
   const events = [];
@@ -108,6 +110,20 @@ for (let i = 0; i < MATCHES; i++) {
   const maxSteps = Math.ceil(MAX_SECONDS / STEP);
   while (!game.ended && steps < maxSteps) {
     game.update(STEP);
+    for (const s of game.survivors) {
+      const separation = Math.hypot(s.x - game.killer.x, s.y - game.killer.y);
+      if (s.vault && !pendingVaults.has(s.id)) pendingVaults.set(s.id, { separation, due: null });
+      const sample = pendingVaults.get(s.id);
+      if (!sample) continue;
+      if (!s.vault && sample.due === null) sample.due = game.time + 1;
+      if (sample.due !== null && game.time >= sample.due) {
+        if (s.status === "healthy" || s.status === "injured") {
+          const gain = separation - sample.separation;
+          measuredVaults++; vaultSeparationTotal += gain; if (gain > 0) beneficialVaults++;
+        }
+        pendingVaults.delete(s.id);
+      }
+    }
     const chasing = game.killer.ai?.state === "chase";
     const stunned = game.killer.status === "stunned";
     if (chasing) { chaseSeconds += STEP; if (!wasChasing) chaseEpisodes++; }
@@ -154,6 +170,8 @@ for (let i = 0; i < MATCHES; i++) {
     match: i + 1,
     seed, mapId: game.layout.mapId,
     chaseSeconds, stunSeconds, chaseEpisodes, stunEpisodes,
+    measuredVaults, beneficialVaults, vaultSeparationTotal,
+    meanVaultSeparationGain: measuredVaults ? vaultSeparationTotal / measuredVaults : null,
     meanChaseSeconds: chaseEpisodes ? chaseSeconds / chaseEpisodes : null,
     meanStunSeconds: stunEpisodes ? stunSeconds / stunEpisodes : null,
     mode,
