@@ -1,6 +1,6 @@
 export const SURVIVOR_ITEMS = [
   { id: "medkit", name: "Med-Kit", charges: 24, description: "Use while healing yourself or another Survivor. Increases healing speed by 50% and consumes charges while healing." },
-  { id: "toolbox", name: "Toolbox", charges: 20, description: "Use while repairing a Generator. Increases repair speed by 50% and consumes charges while repairing." },
+  { id: "toolbox", name: "Toolbox", charges: 20, description: "Use while repairing a Generator. Increases repair speed by 30% and consumes charges while repairing." },
 ];
 
 // Extensible perk system: definitions + modifier aggregation
