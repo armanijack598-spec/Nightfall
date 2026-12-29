@@ -780,10 +780,7 @@ function checkWindowVault(game, k, target, dt) {
     if (dist(target.x, target.y, w.x, w.y) > 175) continue;
     const d = dist(k.x, k.y, w.x, w.y);
     if (d > 210) continue;
-    if (d <= 44) {
-      if (startVault(game, k, "window", w)) return true;
-      continue;
-    }
+    if (d <= 48 && startVault(game, k, "window", w)) return true;
     const approach = { x: w.x, y: w.y };
     if (axis === "y") approach.y += Math.sign(killerSide || 1) * 28;
     else approach.x += Math.sign(killerSide || 1) * 28;

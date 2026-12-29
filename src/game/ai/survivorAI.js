@@ -8,6 +8,7 @@ import {
   dist,
   dropPallet,
   startVault,
+  getVaultLanding,
   enterLocker,
   exitLocker,
   survivorSeesKiller,
@@ -767,7 +768,7 @@ function executeFlee(game, s, dt, opts) {
     // vault a downed pallet or window when the killer is on the same side
     const palletDown = game.pallets.find((pl) => {
       if (pl.state !== "down" || time < pl.cooldownUntil) return false;
-      if (dist(s.x, s.y, pl.x, pl.y) > 50) return false;
+      if (!getVaultLanding(game,s,"pallet",pl)) return false;
       const sameSide = pl.dir === "h"
         ? (s.y - pl.y) * (kk.y - pl.y) > 0
         : (s.x - pl.x) * (kk.x - pl.x) > 0;
@@ -777,7 +778,7 @@ function executeFlee(game, s, dt, opts) {
       if (startVault(game, s, "pallet", palletDown)) return;
     }
     const win = game.windows.find((w) => {
-      if (dist(s.x, s.y, w.x, w.y) > 48) return false;
+      if (!getVaultLanding(game,s,"window",w)) return false;
       const sameSide = w.axis === "v"
         ? (s.y - w.y) * (kk.y - w.y) > 0
         : (s.x - w.x) * (kk.x - w.x) > 0;

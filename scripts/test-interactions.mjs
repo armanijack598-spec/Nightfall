@@ -221,7 +221,7 @@ try {
     const g=make("killer"), k=g.killer, [s,t]=g.survivors, p=g.pallets[0], w=g.windows[0], locker=g.lockers[0];
     at(s,p,100);
     assert.equal(g.dropPallet(s,p),false);
-    at(s,p,0,-22); at(k,p);
+    at(s,p,p.dir==="h"?0:-28,p.dir==="h"?-28:0); at(k,p);
     assert.equal(g.dropPallet(s,p),true);
     assert.equal(p.state,"down");
     assert.equal(k.status,"stunned");
@@ -232,9 +232,13 @@ try {
     assert.equal(s.vault,null);
     at(s,w,150);
     assert.equal(I.startVault(g,s,"window",w),false);
+    at(s,w,w.axis==="v"?28:0,w.axis==="v"?0:28);
+    assert.equal(I.startVault(g,s,"window",w),false,"Vaulting through a supporting wall is not possible");
+    assert.notEqual(g.getSurvivorContext(s)?.type,"vault_window");
     at(s,w,w.axis==="v"?0:-28,w.axis==="v"?-28:0);
     assert.equal(I.startVault(g,s,"window",w),true);
     const endpoint={x:s.vault.toX,y:s.vault.toY};
+    assert.equal(g.map.isSolidAt(endpoint.x,endpoint.y,g.getPathOpts()),false,"Vault lands on legal floor");
     I.updateVault(g,s,s.vault.duration);
     assert.deepEqual({x:s.x,y:s.y},endpoint);
     at(t,locker,100); assert.equal(I.enterLocker(g,t,locker),false);

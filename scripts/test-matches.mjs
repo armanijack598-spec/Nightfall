@@ -3,7 +3,7 @@ import { createServer } from "vite";
 
 globalThis.navigator ||= { userAgent: "Nightfall CI simulation" };
 const vite = await createServer({ configFile: "./vite.config.js", server: { middlewareMode: true }, appType: "custom" });
-const [{ Game }, { Input }, { ALL_PERKS, ADDON_CATALOGUE, KILLER_ADDONS }, { getSpawnReachableTiles, getAuthoredMapCatalog }] = await Promise.all([
+const [{ Game }, { Input }, { ALL_PERKS, ADDON_CATALOGUE, KILLER_ADDONS }, { getSpawnReachableTiles, getAuthoredMapCatalog, AUTHORED_HOOK_COUNT }] = await Promise.all([
   vite.ssrLoadModule("/src/game/Game.js"),
   vite.ssrLoadModule("/src/game/input.js"),
   vite.ssrLoadModule("/src/game/perks.js"),
@@ -71,7 +71,7 @@ for (let i = 0; i < MATCHES; i++) {
   assert.equal(game.layout.generators.length, 7, "Every base map must receive seven randomized generators");
   // The shared comparison harness must still be able to run the nine-hook baseline.
   const coveredHooks = Number.isFinite(game.layout.mapMetrics?.hookP95WalkTiles);
-  assert.equal(game.layout.hooks.length, coveredHooks ? 14 : 9, "Authored hook count must match the layout revision");
+  assert.equal(game.layout.hooks.length, coveredHooks ? (AUTHORED_HOOK_COUNT ?? 14) : 9, "Authored hook count must match the layout revision");
   if (coveredHooks) {
     assert.ok(game.layout.mapMetrics.hookP95WalkTiles <= 24, "95% of reachable floor must have a hook within 24 walking tiles");
     assert.ok(game.layout.mapMetrics.hookMaxWalkTiles <= 36, "No reachable floor should have a hook more than 36 walking tiles away");

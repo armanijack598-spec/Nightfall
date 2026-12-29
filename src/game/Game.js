@@ -127,7 +127,7 @@ export class Game {
   }
 
   _randomizeLayout() {
-    return createArenaLayout(this.config.mapId || null);
+    return createArenaLayout(this.config.mapId || null, this.config.mapSeed ?? null);
   }
 
   _setupEntities() {
@@ -1625,7 +1625,7 @@ export class Game {
     best = null;
     bd = 56;
     for (const p of this.pallets) {
-      if (p.state !== "down" || time < p.cooldownUntil) continue;
+      if (p.state !== "down" || time < p.cooldownUntil || !I.getVaultLanding(this,s,"pallet",p)) continue;
       const d = I.dist(s.x, s.y, p.x, p.y);
       if (d < bd) {
         bd = d;
@@ -1638,6 +1638,7 @@ export class Game {
     best = null;
     bd = 50;
     for (const w of this.windows) {
+      if(!I.getVaultLanding(this,s,"window",w)) continue;
       const d = I.dist(s.x, s.y, w.x, w.y);
       if (d < bd) {
         bd = d;
@@ -1814,6 +1815,7 @@ export class Game {
     best = null;
     bd = 48;
     for (const w of this.windows) {
+      if(!I.getVaultLanding(this,k,"window",w)) continue;
       const d = I.dist(k.x, k.y, w.x, w.y);
       if (d < bd) {
         bd = d;

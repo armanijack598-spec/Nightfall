@@ -4,12 +4,13 @@ import { createServer } from "vite";
 
 globalThis.navigator ||= { userAgent: "Nightfall loop laboratory" };
 const vite = await createServer({ configFile: "./vite.config.js", server: { middlewareMode: true }, appType: "custom" });
-const [{ getLoopTestCatalog }, config] = await Promise.all([
+const [{ getLoopTestCatalog, getAuthoredMapCatalog, createArenaLayout, measureResourceBypass, CHASE_BYPASS_LIMIT }, config] = await Promise.all([
   vite.ssrLoadModule("/src/game/authoredMaps.js"),
   vite.ssrLoadModule("/src/game/config.js"),
 ]);
 const catalog = getLoopTestCatalog();
 const { TILE, SURVIVOR_BASE, KILLERS } = config;
+const {buildMap}=await vite.ssrLoadModule("/src/game/navigation.js");
 const STANDARD_KILLER_SPEED = (KILLERS.stalker.speed + KILLERS.trapper.speed + KILLERS.infector.speed) / 3;
 const STANDARD_ATTACK_RANGE = Object.values(KILLERS).reduce((sum,k)=>sum+k.attackRange,0)/Object.keys(KILLERS).length;
 const STANDARD_ATTACK_ARC = Object.values(KILLERS).reduce((sum,k)=>sum+k.attackArc,0)/Object.keys(KILLERS).length;
@@ -58,14 +59,30 @@ function neighbors(grid,x,y){
  }
  return out;
 }
+// Cache one reverse search per goal tile rather than doing a fresh BFS on
+// every pursuit tick. The isolated arena is static for each orientation.
 function shortest(grid,start,goal,withPath=false){
- const q=[start],seen=new Map([[key(start.x,start.y),null]]);let found=false;
- for(let i=0;i<q.length;i++){const p=q[i];if(p.x===goal.x&&p.y===goal.y){found=true;break;}
-  for(const n of neighbors(grid,p.x,p.y)){const k=key(n.x,n.y);if(seen.has(k))continue;seen.set(k,key(p.x,p.y));q.push(n);}
+ const w=grid.w,n=w*grid.h,from=start.y*w+start.x,to=goal.y*w+goal.x;
+ if(!grid.routeCache)grid.routeCache=new Map();
+ let field=grid.routeCache.get(to);
+ if(!field){
+  const next=new Int16Array(n).fill(-1),distance=new Int16Array(n).fill(-1),q=[to];
+  next[to]=to;distance[to]=0;
+  for(let i=0;i<q.length;i++){
+   const k=q[i],x=k%w,y=Math.floor(k/w);
+   for(const p of neighbors(grid,x,y)){
+    const j=p.y*w+p.x;if(distance[j]>=0)continue;
+    next[j]=k;distance[j]=distance[k]+1;q.push(j);
+   }
+  }
+  field={next,distance};grid.routeCache.set(to,field);
  }
- const end=key(goal.x,goal.y);if(!found&&!seen.has(end))return {distance:Infinity,path:[]};
- const path=[];let cur=end;while(cur){const [x,y]=cur.split(",").map(Number);path.push({x,y});cur=seen.get(cur);}path.reverse();
- return {distance:path.length-1,path:withPath?path:[]};
+ if(field.distance[from]<0)return {distance:Infinity,path:[]};
+ const path=[];
+ if(withPath)for(let k=from;;k=field.next[k]){
+  path.push({x:k%w,y:Math.floor(k/w)});if(k===to)break;
+ }
+ return {distance:field.distance[from],path};
 }
 function shortestPathCount(grid,start,goal){
  const q=[start],dist=new Map([[key(start.x,start.y),0]]),ways=new Map([[key(start.x,start.y),1]]);
@@ -100,18 +117,21 @@ function hasLineOfSight(grid,a,b){
  }
  return true;
 }
-function simulateOneChase(grid,route,startIndex,direction,killerOffset){
+function simulateOneChase(grid,route,startIndex,direction,killerOffset,lengths){
  if(route.length<12)return 0;
  let survivorDistance=0;
  const survivorStart=route[startIndex%route.length];
  const killerStart=route[(startIndex+killerOffset)%route.length];
  let killer={x:(killerStart.x+.5)*TILE,y:(killerStart.y+.5)*TILE},survivor={x:(survivorStart.x+.5)*TILE,y:(survivorStart.y+.5)*TILE},elapsed=0,attackProgress=0,attackFacing=0,recoveryRemaining=0,pathRefresh=0,currentPath=[],pathIndex=0;
- const routeLength=route.length*TILE;
+ const routeLength=lengths.at(-1);
  while(elapsed<MAX_CHASE_SECONDS){
   survivorDistance=(survivorDistance+SURVIVOR_BASE.runSpeed*DT)%routeLength;
-  const signed=direction===1?survivorDistance/TILE:-survivorDistance/TILE;
-  const step=((startIndex+signed)%route.length+route.length)%route.length,index=Math.floor(step),fraction=step-index;
-  const a=route[index],b=route[(index+(direction===1?1:-1)+route.length)%route.length];
+  // Arc-length interpolation: both directions follow the same continuous
+  // segments, and diagonal legs take the correct time to traverse.
+  const step=((lengths[startIndex]+direction*survivorDistance)%routeLength+routeLength)%routeLength;
+  let index=0;while(index+1<route.length&&lengths[index+1]<=step)index++;
+  const fraction=(step-lengths[index])/(lengths[index+1]-lengths[index]);
+  const a=route[index],b=route[(index+1)%route.length];
   survivor={x:(a.x+(b.x-a.x)*fraction+.5)*TILE,y:(a.y+(b.y-a.y)*fraction+.5)*TILE};
   const kt={x:Math.max(1,Math.min(grid.w-2,Math.floor(killer.x/TILE))),y:Math.max(1,Math.min(grid.h-2,Math.floor(killer.y/TILE)))};
   const st={x:Math.max(1,Math.min(grid.w-2,Math.floor(survivor.x/TILE))),y:Math.max(1,Math.min(grid.h-2,Math.floor(survivor.y/TILE)))};
@@ -154,17 +174,28 @@ function simulateOneChase(grid,route,startIndex,direction,killerOffset){
 function simulatePerfectChase(grid,route){
  if(route.length<12)return {average:0,min:0,max:0,samples:[]};
  const offsets=[Math.max(2,Math.floor(route.length*.12)),Math.max(2,Math.floor(route.length*.25)),Math.max(2,Math.floor(route.length*.38)),Math.max(2,Math.floor(route.length*.5))];
- const samples=[];
+ const samples=[],lengths=[0];
+ for(let i=0;i<route.length;i++){
+  const a=route[i],b=route[(i+1)%route.length];
+  lengths.push(lengths.at(-1)+Math.hypot(a.x-b.x,a.y-b.y)*TILE);
+ }
  for(let start=0;start<route.length;start+=Math.max(1,Math.floor(route.length/8))){
   for(const direction of [1,-1])for(const offset of offsets){
-   samples.push(simulateOneChase(grid,route,start,direction,offset));
+   samples.push(simulateOneChase(grid,route,start,direction,offset,lengths));
   }
  }
  const sorted=[...samples].sort((a,b)=>a-b);
  return {average:samples.reduce((a,b)=>a+b,0)/samples.length,min:sorted[0],max:sorted.at(-1),samples:samples.length};
 }
-function resourceTouchesRoute(resource,route){
+function resourceTouchesRoute(resource,route,grid){
  if(!resource||!route.length)return false;
+ const {x,y}=resource,vertical=resource.dir==="h"||resource.axis==="v";
+ // A nearby socket from the full map is not necessarily part of the isolated
+ // structure. Do not award resource value unless the tested walls support it.
+ const dx=vertical?0:1,dy=vertical?1:0;
+ if(!grid.wall.has(key(x+dy,y+dx))||!grid.wall.has(key(x-dy,y-dx))||
+    grid.wall.has(key(x+dx,y+dy))||grid.wall.has(key(x-dx,y-dy))||
+    grid.wall.has(key(x,y))!==Boolean(resource.axis))return false;
  return route.some(p=>Math.abs(p.x-resource.x)+Math.abs(p.y-resource.y)<=2);
 }
 function orientationMetrics(loop,turns){
@@ -176,7 +207,7 @@ function orientationMetrics(loop,turns){
  }
  const connected=pairs.every(p=>p.connected),multiRoute=pairs.every(p=>p.shortestRoutes>=2);
  const route=routeCycle(grid,shape.points),chase=simulatePerfectChase(grid,route),rawLifetime=chase.average;
- const palletInRoute=resourceTouchesRoute(shape.pallet,route),windowInRoute=resourceTouchesRoute(shape.window,route);
+ const palletInRoute=resourceTouchesRoute(shape.pallet,route,grid),windowInRoute=resourceTouchesRoute(shape.window,route,grid);
  // Resource value is counted only when the simulated survivor circuit can
  // actually reach the authored resource; one pallet and one window maximum.
  const palletExtension=palletInRoute?SURVIVOR_BASE.palletStun+Math.max(...Object.values(KILLERS).map(k=>k.palletBreakTime)):0;
@@ -201,6 +232,16 @@ function svgFor(loop,results){
  }).join("");
  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="100%" height="100%" fill="#0b1220"/><text x="24" y="24" fill="#fff" font-size="17">${loop.id} · ${loop.type}</text>${panels}</svg>`;
 }
+// The isolated pursuit proxy is diagnostic. The actual randomized layouts
+// are the authoritative source for resource connectivity and detour bounds.
+const liveLayouts=[];
+for(const map of getAuthoredMapCatalog())for(let seed=1;seed<=8;seed++){
+ const layout=createArenaLayout(map.id,seed*2654435761>>>0),grid=buildMap(layout);
+ const blocked=new Set(layout.lockers.map(p=>`${p.x},${p.y}`));
+ const resources=[...layout.pallets.map(p=>({...p,kind:"pallet"})),...layout.windows.map(p=>({...p,kind:"window"}))].map(p=>({...p,bypassTiles:measureResourceBypass(grid,p,blocked)}));
+ for(const p of resources)assert.ok(p.bypassTiles<=CHASE_BYPASS_LIMIT,`${map.name} seed ${layout.mapSeed}: ${p.kind} bypass ${p.bypassTiles}`);
+ liveLayouts.push({mapId:map.id,seed:layout.mapSeed,resources,maxBypassTiles:Math.max(...resources.map(p=>p.bypassTiles)),sectorCoverage:layout.mapMetrics.chaseResourceSectorCoverage});
+}
 const output=[],redraw=[];
 for(const loop of catalog){
  assert.ok(loop.wallRects.length>0,`Loop ${loop.id} must retain its authored geometry`);
@@ -212,7 +253,7 @@ for(const loop of catalog){
 }
 await mkdir("reports/loop-lab",{recursive:true});
 for(const loop of output)await writeFile(`reports/loop-lab/${loop.id}.svg`,svgFor(loop,loop.rotations));
-await writeFile("reports/loop-lab.json",JSON.stringify({standardKiller:{speed:STANDARD_KILLER_SPEED,attackRange:STANDARD_ATTACK_RANGE,attackReach:STANDARD_ATTACK_REACH,attackArc:STANDARD_ATTACK_ARC,attackWindup:STANDARD_ATTACK_WINDUP,perks:[],addons:[]},calibration:{referenceLeadTiles:8,referenceOpenChaseSeconds:Number(REFERENCE_OPEN_CHASE_SECONDS.toFixed(2)),ratingThresholdsSeconds:RATING_THRESHOLDS.map(v=>Number(v.toFixed(2)))},survivor:{runSpeed:SURVIVOR_BASE.runSpeed,perks:[],addons:[]},loopCount:output.length,redrawCount:redraw.length,loops:output,redrawQueue:redraw},null,2));
+await writeFile("reports/loop-lab.json",JSON.stringify({liveLayouts,standardKiller:{speed:STANDARD_KILLER_SPEED,attackRange:STANDARD_ATTACK_RANGE,attackReach:STANDARD_ATTACK_REACH,attackArc:STANDARD_ATTACK_ARC,attackWindup:STANDARD_ATTACK_WINDUP,perks:[],addons:[]},calibration:{referenceLeadTiles:8,referenceOpenChaseSeconds:Number(REFERENCE_OPEN_CHASE_SECONDS.toFixed(2)),ratingThresholdsSeconds:RATING_THRESHOLDS.map(v=>Number(v.toFixed(2)))},survivor:{runSpeed:SURVIVOR_BASE.runSpeed,perks:[],addons:[]},loopCount:output.length,redrawCount:redraw.length,loops:output,redrawQueue:redraw},null,2));
 const rows=output.map(l=>{
  const values=l.rotations.map(r=>r.perfectChase.estimatedLifetimeSeconds);
  const scores=l.rotations.map(r=>r.survivorRating).join("/");
@@ -226,14 +267,15 @@ const individualReviews=output.map(l=>{
 });
 const markdown=`# Nightfall Loop Testing Lab
 
+- Actual seeded layouts: **${liveLayouts.length}**; all live resource bypasses are at most **${CHASE_BYPASS_LIMIT} walking tiles**, with an alternate route.
 - Isolated handcrafted structures: **${output.length}**
 - Standard Killer: **${STANDARD_KILLER_SPEED.toFixed(1)} world units/s**, effective attack reach ${STANDARD_ATTACK_REACH.toFixed(1)} (configured range + survivor radius + in-game reach allowance), ${STANDARD_ATTACK_WINDUP.toFixed(2)}s windup and ${STANDARD_ATTACK_ARC.toFixed(2)} rad attack arc; no perks or add-ons.
 - Rating calibration: an **8-tile open-ground lead** is the reference chase, taking ${REFERENCE_OPEN_CHASE_SECONDS.toFixed(1)}s to close after effective attack reach. Ratings use 20%, 33%, 52% and 70% of that reference as their boundaries (${RATING_THRESHOLDS.map(v=>v.toFixed(1)).join("s, ")}s).
 - Survivor: **${SURVIVOR_BASE.runSpeed} world units/s**, no perks or add-ons.
 - Every structure is tested at 0°, 90°, 180° and 270°.
 - Entrances/exits: north, east, south and west test points; all 6 pairwise routes are checked.
-- Survivor route is built from reachable floor paths connecting the north/east/south/west approaches around the authored walls; it is not a bounding-box perimeter. Pallet/window value is counted only if the route passes within two tiles of that resource.
-- Perfect-play lifetime averages multiple start positions, both survivor route directions and four killer approach offsets. It models the game's 82% movement during attack windup, recovery movement after a missed attack, attack arc, effective reach, and line of sight. This remains a deterministic grid-pursuit estimate using the game's movement/attack constants, not a substitute for human playtests.
+- Survivor route is built from reachable floor paths connecting the north/east/south/west approaches around the authored walls; it is not a bounding-box perimeter. Pallet/window value is counted only when the actual isolated geometry supports it and the route passes within two tiles of that resource.
+- The grid-pursuit lifetime proxy averages multiple start positions, both survivor route directions and four killer approach offsets. It models the game's 82% movement during attack windup, recovery movement after a missed attack, attack arc, effective reach, and line of sight. This remains a deterministic grid-pursuit estimate using the game's movement/attack constants, not a substitute for human playtests.
 - Rating scale: 1 = weak for that side, 5 = strong for that side. Scores are derived from estimated chase lifetime; 2–4 is the desired balance band.
 - Redraw queue: **${redraw.length}** structures.
 
@@ -250,6 +292,7 @@ ${redraw.length?redraw.map(x=>`- **${x.id}** (${x.type}): ${x.reason.join(", ")}
 Each SVG in reports/loop-lab/ shows all four rotations with marked entry/exit test points. Full connectivity, route counts, scenario ranges, resource contacts, and per-orientation scores are in reports/loop-lab.json. Flags are review recommendations only; no authored walls or loop geometry are changed automatically.
 `;
 await writeFile("reports/loop-lab.md",markdown);
+console.log(`Validated ${liveLayouts.length} live layouts; maximum resource bypass ${Math.max(...liveLayouts.map(l=>l.maxBypassTiles))} tiles.`);
 console.log(`Loop Lab tested ${output.length} structures × 4 rotations. ${redraw.length} flagged for review.`);
 console.log(redraw.slice(0,20));
 await vite.close();

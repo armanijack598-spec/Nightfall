@@ -1,5 +1,5 @@
 // Shared gameplay interaction helpers (used by Game, player input, and AI)
-import { SURVIVOR_BASE } from "./config";
+import { SURVIVOR_BASE, TILE } from "./config";
 import { hasLOS } from "./navigation";
 import { originalEvent, originalFactor, originalFlag, originalHasGreat, originalKillerAura, originalSurvivorAura } from "./originalPerks.js";
 
@@ -306,42 +306,31 @@ export function dropPallet(game, s, pallet) {
   return true;
 }
 
+// Use the same approach geometry for prompts, AI and execution. Enter
+// through an open side, not diagonally through the wall supporting a resource.
+export function getVaultLanding(game,entity,type,obj){
+  if(!obj||(type!=="window"&&type!=="pallet"))return null;
+  const vertical=type==="window"?obj.axis==="v":obj.dir==="h";
+  const along=vertical?entity.y-obj.y:entity.x-obj.x;
+  const lateral=vertical?entity.x-obj.x:entity.y-obj.y;
+  if(Math.abs(along)<TILE*.5||Math.abs(lateral)>TILE*.55||
+     Math.hypot(along,lateral)>(type==="window"?48:50))return null;
+  const side=Math.sign(along),step=TILE;
+  const fromX=obj.x+(vertical?0:side*step),fromY=obj.y+(vertical?side*step:0);
+  const x=obj.x-(vertical?0:side*step),y=obj.y-(vertical?side*step:0);
+  const opts=game.getPathOpts();
+  if(game.map.isSolidAt(entity.x,entity.y,opts)||game.map.isSolidAt(fromX,fromY,opts)||game.map.isSolidAt(x,y,opts))return null;
+  return {x,y};
+}
 export function startVault(game, entity, type, obj) {
   if (!obj || entity.vault || (type !== "window" && type !== "pallet")) return false;
-  if (dist(entity.x,entity.y,obj.x,obj.y) > (type==="window"?48:50)) return false;
   if (type==="pallet" && (obj.state!=="down" || game.time < (obj.cooldownUntil||0))) return false;
   if (entity.kind === "survivor" && !canWork(game,entity)) return false;
   if (entity.kind === "killer" && (entity.carryingId || entity.action || entity.abilityState || entity.attack.phase!=="ready" || type!=="window")) return false;
   if (entity.status === "stunned" || entity.status === "hooked" || entity.status === "downed" || entity.status === "carried") return false;
-  let toX = entity.x;
-  let toY = entity.y;
-  const step = 32 * 0.95;
-  if (type === "window") {
-    // Follow the wall's actual opening axis: h crosses left/right, v crosses up/down.
-    if (obj.axis === "v") {
-      const dir = entity.y < obj.y ? 1 : -1;
-      toY = obj.y + dir * step;
-      toX = obj.x + (entity.x < obj.x ? -6 : 6);
-      if (Math.abs(entity.x - obj.x) < 22) toX = obj.x;
-    } else {
-      const dir = entity.x < obj.x ? 1 : -1;
-      toX = obj.x + dir * step;
-      toY = obj.y + (entity.y < obj.y ? -6 : 6);
-      if (Math.abs(entity.y - obj.y) < 22) toY = obj.y;
-    }
-  } else if (type === "pallet") {
-    if (obj.dir === "h") {
-      // horizontal pallet: cross to the opposite side in y
-      const dir = entity.y < obj.y ? 1 : -1;
-      toY = obj.y + dir * step;
-      toX = obj.x + (entity.x < obj.x ? -6 : 6);
-      if (Math.abs(entity.x - obj.x) < 22) toX = obj.x;
-    } else {
-      const dir = entity.x < obj.x ? 1 : -1;
-      toX = obj.x + dir * step;
-      toY = obj.y + (entity.y < obj.y ? -6 : 6);
-    }
-  }
+  const landing=getVaultLanding(game,entity,type,obj);
+  if(!landing)return false;
+  const {x:toX,y:toY}=landing;
   const isKiller = entity.kind === "killer";
   const mods = getMods(game, entity);
   const windowBonusReady = !isKiller && type === "window" && mods.windowVaultCooldown > 0 && game.time >= (entity.windowVaultReadyAt || 0);

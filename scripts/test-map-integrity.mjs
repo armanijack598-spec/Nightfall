@@ -9,7 +9,7 @@ const vite = await createServer({
 });
 
 try {
-  const [{ Game }, { Input }, { getSpawnReachableTiles, getAuthoredMapCatalog, createArenaLayout, measureHookCoverage, AUTHORED_HOOK_COUNT }] = await Promise.all([
+  const [{ Game }, { Input }, { getSpawnReachableTiles, getAuthoredMapCatalog, createArenaLayout, measureHookCoverage, measureResourceBypass, CHASE_BYPASS_LIMIT, AUTHORED_HOOK_COUNT }] = await Promise.all([
     vite.ssrLoadModule("/src/game/Game.js"),
     vite.ssrLoadModule("/src/game/input.js"),
     vite.ssrLoadModule("/src/game/authoredMaps.js"),
@@ -18,18 +18,47 @@ try {
   const maps = getAuthoredMapCatalog();
   assert.ok(maps.length > 0, "At least one authored map must be registered");
 
-  const random = Math.random;
-  try {
-    for (const map of maps) for (let i=1;i<=16;i++) {
-      Math.random=()=>((i*2654435761>>>0)/4294967296);
-      const layout=createArenaLayout(map.id),grid=buildMap(layout);
-      const coverage=measureHookCoverage(grid,layout.hooks,new Set(layout.lockers.map(p=>`${p.x},${p.y}`)));
+  const worst={p95:0,max:0,unavailableMax:0,bypass:0};
+  for (const map of maps) {
+    const signatures=new Set();
+    for (let i=1;i<=16;i++) {
+      const seed=i*2654435761>>>0;
+      const layout=createArenaLayout(map.id,seed),grid=buildMap(layout);
+      const blocked=new Set(layout.lockers.map(p=>`${p.x},${p.y}`));
+      const coverage=measureHookCoverage(grid,layout.hooks,blocked);
       assert.equal(layout.hooks.length,AUTHORED_HOOK_COUNT);
-      assert.ok(coverage.p95<=24 && coverage.max<=36, `${map.name}: hook walk coverage (p95=${coverage.p95}, max=${coverage.max})`);
+      assert.ok(coverage.p95<=18 && coverage.max<=28, `${map.name}: hook walk coverage (p95=${coverage.p95}, max=${coverage.max})`);
       assert.ok(coverage.reachable>=4500, "Hook network must cover the connected floor");
+      const reachable=getSpawnReachableTiles(grid,layout);
+      assert.ok([...reachable].every(k=>blocked.has(k)||coverage.distances[Number(k.split(",")[1])*grid.width+Number(k.split(",")[0])]>=0),"All spawn-connected non-locker floor must have a hook route");
+      worst.p95=Math.max(worst.p95,coverage.p95);worst.max=Math.max(worst.max,coverage.max);
+      // Removing any single hook models an occupied or unavailable hook.
+      for(let j=0;j<layout.hooks.length;j++){
+        const fallback=measureHookCoverage(grid,layout.hooks.filter((_,k)=>k!==j),blocked);
+        assert.equal(fallback.reachable,coverage.reachable,"One unavailable hook must not strand any floor");
+        assert.ok(fallback.max<=40,`${map.name}: occupied-hook fallback ${fallback.max} tiles`);
+        worst.unavailableMax=Math.max(worst.unavailableMax,fallback.max);
+      }
+      for(const p of [...layout.pallets,...layout.windows]){
+        const bypass=measureResourceBypass(grid,p,blocked);
+        assert.ok(bypass>=4&&bypass<=CHASE_BYPASS_LIMIT,`${map.name} seed ${seed}: invalid resource bypass ${bypass}`);
+        worst.bypass=Math.max(worst.bypass,bypass);
+      }
+      // Check coverage even with every pallet dropped, using the same blockers
+      // that live navigation uses.
+      const dropped=new Set([...blocked,...layout.pallets.map(p=>`${p.x},${p.y}`)]);
+      const underPressure=measureHookCoverage(grid,layout.hooks,dropped);
+      assert.ok(underPressure.reachable>=coverage.reachable-layout.pallets.length,"Dropped pallets must not isolate floor from hooks");
+      assert.ok(underPressure.p95<=19&&underPressure.max<=30,`${map.name}: dropped-pallet hook coverage ${underPressure.p95}/${underPressure.max}`);
+      assert.ok(layout.mapMetrics.chaseResourceSectorCoverage>=5,"Resources must cover at least five map sectors");
+      const signature=JSON.stringify([layout.generators,layout.hooks,layout.pallets,layout.windows,layout.gates]);
+      signatures.add(signature);
+      if(i===1)assert.deepEqual(createArenaLayout(map.id,seed),layout,"An explicit map seed must reproduce placements exactly");
     }
-  } finally {Math.random=random;}
-  console.log("PASS: 64 seeded layouts satisfy walking-distance hook coverage");
+    assert.equal(signatures.size,16,"Different match seeds must vary placements");
+    console.log(`PASS: ${map.name} — 16 seeded resource, hook and blocked-route layouts`);
+  }
+  console.log("PASS: 64 seeded layouts, route maxima:",worst);
   const input = new Input();
   const audio = new Proxy({}, {
     get: (_target, key) => key === "ctx" || key === "ambientNodes" ? null : () => {},
