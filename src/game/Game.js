@@ -874,6 +874,8 @@ export class Game {
     const mods = s.mods || (s.isPlayer ? this.playerMods : this.emptyMods);
     let speed = baseOverride ?? (running ? SURVIVOR_BASE.runSpeed : SURVIVOR_BASE.walkSpeed);
     if (s.status === "downed") return SURVIVOR_BASE.crawlSpeed * (mods.crawlSpeed || 1);
+    if (I.dist(s.x, s.y, this.killer.x, this.killer.y) > 300) speed *= mods.outsideTerrorSpeed || 1;
+    if (this.powerOn) speed *= mods.endgameRunSpeed || 1;
     if (running) speed *= mods.runSpeed || 1;
     else speed *= mods.walkSpeed || 1;
     if (running && s.status === "injured") speed *= mods.injuredHaste || 1;
@@ -1285,11 +1287,7 @@ export class Game {
       let speed;
       if (s.status === "downed") speed = SURVIVOR_BASE.crawlSpeed * this.playerMods.crawlSpeed;
       else {
-        const killerDistance = I.dist(s.x, s.y, this.killer.x, this.killer.y);
-        const outsideBonus = killerDistance > 300 ? this.playerMods.outsideTerrorSpeed : 1;
-        const endgameBonus = this.powerOn ? this.playerMods.endgameRunSpeed : 1;
-        speed = (running ? SURVIVOR_BASE.runSpeed : SURVIVOR_BASE.walkSpeed) * outsideBonus * endgameBonus;
-        speed = this.getSurvivorMovementSpeed(s, running, speed);
+        speed = this.getSurvivorMovementSpeed(s, running);
         if (s.skillCheck) speed = 0;
       }
       if (s.status === "downed") speed = this.getSurvivorMovementSpeed(s, false);
