@@ -278,6 +278,8 @@ export function updateSkillChecks(game, dt) {
 export function dropPallet(game, s, pallet) {
   if (!pallet || pallet.state !== "up" || game.time < pallet.cooldownUntil || !canWork(game,s) || dist(s.x,s.y,pallet.x,pallet.y) >= 50) return false;
   pallet.state = "down";
+  pallet.animState = {type:"drop",startedAt:game.time,duration:.28};
+  s.visualAction = {type:"pallet_drop",startedAt:game.time,duration:.28,targetId:pallet.id};
   pallet.dropFromSide = pallet.dir === "h"
     ? (s.y >= pallet.y ? "south" : "north")
     : (s.x >= pallet.x ? "east" : "west");
@@ -415,6 +417,7 @@ export function updateVault(game, entity, dt) {
 export function breakPalletInstant(game, k, pallet) {
   if (!pallet || pallet.state !== "down") return;
   pallet.state = "broken";
+  pallet.animState = {type:"break",startedAt:game.time,duration:.36};
   k.stats.palletsBroken++;
   originalEvent(game,k,"pallet_break",{pallet});
   game.audio.palletBreak();
@@ -431,7 +434,7 @@ export function enterLocker(game, s, locker) {
   s.inLockerId = locker.id;
   s.inLockerSince = game.time;
   locker.occupantId = s.id;
-  locker.animState = { startedAt: game.time, duration: 0.42 };
+  locker.animState = { type:"enter", startedAt: game.time, duration: 0.42 };
   s.visualAction = { type: "locker_enter", startedAt: game.time, duration: 0.42, fromX: enterFrom.x, fromY: enterFrom.y, toX: locker.x, toY: locker.y };
   s.x = locker.x;
   s.y = locker.y;
@@ -453,7 +456,7 @@ export function exitLocker(game, s, silent) {
   s.inLockerSince = 0;
   if (locker) {
     const exitFrom = { x: locker.x, y: locker.y };
-    locker.animState = { startedAt: game.time, duration: 0.42 };
+    locker.animState = { type:"exit", startedAt: game.time, duration: 0.42 };
     s.visualAction = { type: "locker_exit", startedAt: game.time, duration: 0.42, fromX: exitFrom.x, fromY: exitFrom.y, toX: locker.x, toY: locker.y };
     // place next to locker on a free side
     const offsets = [
@@ -493,6 +496,7 @@ export function exitLocker(game, s, silent) {
 export function startCarry(game, k, s) {
   if (!s || k.carryingId || game.isSurvivorInvincible?.(s) || s.status !== "downed") return;
   clearSurvivorWork(s);
+  s.visualAction={type:"pickup",startedAt:game.time,duration:.24,fromX:s.x,fromY:s.y};
   s.status = "carried";
   s.carriedBy = k.id;
   s.carryingId = null;
@@ -518,12 +522,14 @@ export function dropCarried(game, k, reason) {
   k.status = "idle";
   if (!s) return;
   s.carriedBy = null;
+  const fromX=s.x,fromY=s.y;
   if (s.status === "carried") s.status = "downed";
   s.x = k.x + Math.cos(k.facing) * 22;
   s.y = k.y + Math.sin(k.facing) * 22;
   const fixed = game.resolveEntityPos(s, s.x, s.y);
   s.x = fixed.x;
   s.y = fixed.y;
+  s.visualAction={type:"knockdown",startedAt:game.time,duration:.30,fromX,fromY};
   s.wiggle = 0;
   if (s.adrenalinePending) game.activateAdrenaline?.(s);
   if (reason === "wiggle") {
@@ -600,6 +606,7 @@ export function rescueSurvivor(game, s, target) {
   if (!target || target.status !== "hooked") return;
   const hook = game.hooks.find((h) => h.id === target.hookId);
   if (hook) {
+    const fromX=target.x,fromY=target.y;
     hook.lastUnhookedAt = game.time;
     hook.lastUnhookedSurvivorId = target.id;
     if (game.killer?.ai) game.killer.ai.lastUnhooked = { x: hook.x, y: hook.y, t: game.time, survivorId: target.id };
@@ -608,6 +615,7 @@ export function rescueSurvivor(game, s, target) {
     const dir = target.x > hook.x ? 1 : -1;
     target.x = hook.x + dir * 26;
     target.y = hook.y + 14;
+    target.visualAction={type:"unhook",startedAt:game.time,duration:.38,fromX,fromY,toX:target.x,toY:target.y};
   }
   if (game.killer?.mods?.devourHope && game.isHexActive?.("devour") && hook && dist(game.killer.x, game.killer.y, hook.x, hook.y) >= 24 * 28) {
     game.killer.devourTokens = Math.min(5, (game.killer.devourTokens || 0) + 1);
@@ -788,6 +796,7 @@ export function applyHit(game, k, s, isBasicAttack = false) {
     s.vault = null;
   }
   if(s.status!==originalPreviousStatus) {
+    s.visualAction={type:s.status==="downed"?"knockdown":"flinch",startedAt:game.time,duration:s.status==="downed"?.30:.18,fromX:s.x,fromY:s.y};
     const context={target:s,previous:originalPreviousStatus,isBasicAttack};
     originalEvent(game,k,"hit",context);
     originalEvent(game,s,"hit",context);

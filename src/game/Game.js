@@ -857,6 +857,7 @@ export class Game {
     k.trapsLeft--;
     const trap = createTrap(k.x, k.y, k.id);
     trap.armTimer = ab.armTime / (k.mods?.trapArmSpeed || 1);
+    trap.armDuration = trap.armTimer;
     trap.radius = (trap.radius || 18) * (k.mods?.trapRadiusMult || 1);
     if ((!k.isPlayer || this.config.simulationAI) && k.ai && k.ai.trapSpots) {
       let best = null;
@@ -2161,6 +2162,7 @@ export class Game {
           if (g.progress >= 1) {
             g.progress = 1;
             g.open = true;
+            g.visualOpenedAt = this.time;
             g.opening = false;
             originalEvent(this,this.killer,"gate_open",{gate:g,survivor:s});
             this._opts = null;
@@ -2598,6 +2600,7 @@ export class Game {
           }
         } else if (a.type === "open_locker") {
           const l = this.lockers.find((lk) => lk.id === a.lockerId);
+          if (l) l.animState={type:"searched",startedAt:this.time,duration:.24};
           if (l && l.occupantId) {
             const s = this.survivors.find((sv) => sv.id === l.occupantId);
             if (s && !this.isSurvivorInvincible(s) && s.inLockerId === l.id && ["healthy","injured"].includes(s.status)) {
@@ -2651,6 +2654,7 @@ export class Game {
           if (s.inLockerId || s.vault || this.time < (s.pinnedUntil || 0)) continue;
           if (I.dist(s.x, s.y, t.x, t.y) < ab.triggerRadius * (t.radius ? t.radius / 18 : 1)) {
             t.triggered = true;
+            t.triggeredAt = this.time;
             t.triggeredBy = s.id;
             t.pinTimer = Math.max(0.5, ab.pinTime + (this.killer.mods?.trapPinBonus || 0));
             if (s.status === "healthy") s.status = "injured";

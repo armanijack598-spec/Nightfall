@@ -3,15 +3,9 @@ import { TILE, MAP_W, MAP_H, WORLD_W, WORLD_H, COLORS, SURVIVOR_BASE } from "./c
 import { T_FLOOR, T_WALL, T_WINDOW, T_CRATE, T_GATE, hasLOS } from "./navigation";
 import { dist, killerSight } from "./interactions";
 import { originalKillerAura, originalSurvivorAura } from "./originalPerks.js";
+import { sampleSurvivorPose, sampleKillerPose, drawSurvivorBody, drawKillerBody, eventProgress, smooth } from "./characterArt.js";
 
-// Original tile materials are generated once into the existing static map cache.
-const ARENA_MATERIALS = {
-  "nightfall-overgrowth": { floor:["#23332c","#1c2b26","#23372c","#26392d"], wall:["#596557","#394b42","#293930"], cap:"#71816c", detail:"#82966a", type:"moss" },
-  "nightfall-broken-circuit": { floor:["#323a42","#292f37","#303941","#252d35"], wall:["#647582","#3a4c58","#2c3946"], cap:"#768995", detail:"#a8b0aa", type:"metal" },
-  "nightfall-hollow-grounds": { floor:["#303238","#292b31","#272d30","#36383d"], wall:["#6b7078","#444b54","#34383f"], cap:"#7c8085", detail:"#969a9c", type:"stone" },
-  "nightfall-mothers-dwelling": { floor:["#392f28","#342a24","#3d322b","#302a24"], wall:["#79695a","#504437","#383029"], cap:"#8c7761", detail:"#ab987a", type:"wood" },
-};
-const materialHash = (x,y,n=0) => ((Math.imul(x+17,73856093)^Math.imul(y+31,19349663)^Math.imul(n+3,83492791))>>>0);
+import { ARENA_MATERIALS, materialHash, buildMaterialAtlas } from "./arenaArt.js";
 
 export class Renderer {
   constructor(canvas, game) {
@@ -80,6 +74,9 @@ export class Renderer {
     cv.height = WORLD_H;
     const g = cv.getContext("2d");
     const material = ARENA_MATERIALS[game.layout.mapId] || ARENA_MATERIALS["nightfall-broken-circuit"];
+    const atlas=buildMaterialAtlas((width,height)=>{
+      const tile=document.createElement("canvas");tile.width=width;tile.height=height;return tile;
+    },material);
 
     // base fill
     g.fillStyle = "#070b14";
@@ -92,43 +89,22 @@ export class Renderer {
         const px = tx * TILE;
         const py = ty * TILE;
         if (t === T_FLOOR || t === T_GATE) {
-          const hash = (tx * 7 + ty * 13 + ((tx * ty) % 5)) % 4;
-          g.fillStyle = material.floor[hash];
-          g.fillRect(px, py, TILE, TILE);
-          g.strokeStyle = "rgba(148,163,184,0.045)";
-          g.lineWidth = 1;
-          g.strokeRect(px + 0.5, py + 0.5, TILE - 1, TILE - 1);
-          // Procedural grit, hairline seams and worn floor scuffs.
-          g.fillStyle = "rgba(148,163,184,0.10)";
-          for (let n = 0; n < 4; n++) {
-            const sx = px + 4 + ((tx * 17 + ty * 11 + n * 13) % 25);
-            const sy = py + 4 + ((ty * 19 + tx * 7 + n * 9) % 25);
-            g.fillRect(sx, sy, 2 + (n % 2) * 2, 1);
-          }
-          g.strokeStyle = "rgba(0,0,0,0.16)";
-          g.beginPath();
-          g.moveTo(px + 5, py + 26 + hash); g.lineTo(px + 11, py + 24 + hash);
-          g.moveTo(px + 19, py + 7,); g.lineTo(px + 25, py + 9);
-          g.stroke();
-          // Distinct ground material without adding visual noise to interactable silhouettes.
-          g.save();
-          g.globalAlpha = material.type === "moss" ? 0.22 : 0.17;
-          g.fillStyle = material.detail;
-          for (let n=0;n<5;n++) {
-            const h=materialHash(tx,ty,n),sx=px+2+h%27,sy=py+2+(h>>>8)%27;
-            if (material.type === "moss") { g.beginPath(); g.ellipse(sx,sy,2+(h%3),1+(h%2),h%6,0,Math.PI*2); g.fill(); }
-            else if (material.type === "metal") { g.fillRect(sx,sy,4+(h%4),1); }
-            else if (material.type === "stone") { g.fillRect(sx,sy,1+(h%3),1+(h%2)); }
-            else { g.fillRect(sx,sy,5+(h%5),1); }
-          }
-          g.restore();
-          if (hash === 3) {
-            g.fillStyle = "rgba(0,0,0,0.22)";
-            g.fillRect(px + 8, py + 10, 14, 2);
-            g.fillRect(px + 12, py + 20, 10, 1);
-          }
+          g.drawImage(atlas.floor[materialHash(tx,ty)%atlas.floor.length],px,py);
+
         }
       }
+    }
+
+    // Broad, low-contrast wear and damp patches cross tile seams. Baked
+    // before obstacles so these never conceal or change the collision layout.
+    for(let ty=2;ty<MAP_H-2;ty+=3)for(let tx=2;tx<MAP_W-2;tx+=3){
+      const h=materialHash(tx,ty,40);
+      if(h%3!==0 || map.tileAt(tx,ty)!==T_FLOOR)continue;
+      const x=(tx+.5)*TILE,y=(ty+.5)*TILE,radius=25+(h>>>9)%45;
+      const patch=g.createRadialGradient(x,y,0,x,y,radius);
+      const tint=material.type==="moss"?"93,117,71":material.type==="metal"?"146,85,53":material.type==="stone"?"106,114,110":"153,108,68";
+      patch.addColorStop(0,`rgba(${tint},.12)`);patch.addColorStop(1,`rgba(${tint},0)`);
+      g.fillStyle=patch;g.fillRect(x-radius,y-radius,radius*2,radius*2);
     }
 
     // Authored, non-colliding scenery is baked into the static map canvas.
@@ -141,12 +117,25 @@ export class Renderer {
       if (item.type === "tree") {
         g.fillStyle = "#352f27"; g.fillRect(-3, -2, 6, 17);
         g.fillStyle = "#183a31"; g.beginPath(); g.ellipse(0, -7, 17, 13, -0.2, 0, Math.PI * 2); g.fill();
-        g.fillStyle = "rgba(115,145,91,0.22)"; g.beginPath(); g.ellipse(-5, -11, 8, 5, -0.3, 0, Math.PI * 2); g.fill();
+        const crown = ["#243f32","#34513b","#466248","#62805a"];
+        for(let n=0;n<12;n++){
+          const a=materialHash(item.x,item.y,n), ang=(a%360)*Math.PI/180;
+          const rr=3+(a>>>8)%11;
+          g.fillStyle=crown[n%4];g.beginPath();g.ellipse(Math.cos(ang)*rr,-7+Math.sin(ang)*rr*.75,4+(a%5),3+(a%3),ang,0,Math.PI*2);g.fill();
+        }
+        g.strokeStyle="rgba(181,204,150,.22)";g.lineWidth=1;g.beginPath();g.arc(-2,-8,12,Math.PI*1.05,Math.PI*1.72);g.stroke();
       } else if (item.type === "grave") {
-        g.fillStyle = "#374151"; g.fillRect(-8, -9, 16, 18); g.fillStyle = "#64748b"; g.fillRect(-7, -8, 14, 3);
-        g.fillStyle = "#1f2937"; g.fillRect(-1, -5, 2, 9); g.fillRect(-4, -2, 8, 2);
+        g.fillStyle="#252e36";g.fillRect(-10,4,20,8);
+        g.fillStyle="#525d65";g.beginPath();g.moveTo(-8,8);g.lineTo(-8,-7);g.quadraticCurveTo(0,-19,8,-7);g.lineTo(8,8);g.closePath();g.fill();
+        g.strokeStyle="#7d8989";g.lineWidth=1.5;g.stroke();
+        g.fillStyle="#25343b";g.fillRect(-1,-7,2,10);g.fillRect(-4,-4,8,2);
+        g.fillStyle="rgba(162,167,161,.22)";g.fillRect(-5,4,10,1);
       } else if (item.type === "barrel") {
-        g.fillStyle = "#374151"; g.fillRect(-7, -10, 14, 19); g.fillStyle = "#64748b"; g.fillRect(-7, -8, 14, 3); g.fillRect(-7, 4, 14, 3);
+        const barrel=g.createLinearGradient(-9,0,9,0);barrel.addColorStop(0,"#25323a");barrel.addColorStop(.4,"#73848a");barrel.addColorStop(1,"#25323a");
+        g.fillStyle=barrel;g.fillRect(-8,-9,16,18);
+        g.fillStyle="#546268";g.beginPath();g.ellipse(0,-9,8,4,0,0,Math.PI*2);g.fill();
+        g.strokeStyle="#28363d";g.lineWidth=2;for(const yy of [-4,5]){g.beginPath();g.ellipse(0,yy,8,2,0,0,Math.PI);g.stroke();}
+        g.fillStyle="#a68b63";g.fillRect(-3,-10,4,2);
       } else if (item.type === "cable") {
         g.strokeStyle = "#111827"; g.lineWidth = 3; g.beginPath(); g.moveTo(-16, -3); g.bezierCurveTo(-7, -13, 7, 12, 16, 1); g.stroke();
         g.strokeStyle = "rgba(148,163,184,0.25)"; g.lineWidth = 1; g.stroke();
@@ -194,45 +183,15 @@ export class Renderer {
         const px = tx * TILE;
         const py = ty * TILE;
         if (t === T_WALL) {
-          const above = map.tileAt(tx, ty - 1);
-          g.fillStyle = material.wall[2];
-          g.fillRect(px, py, TILE, TILE);
-          const stone = g.createLinearGradient(px, py, px + TILE, py + TILE);
-          stone.addColorStop(0, material.wall[0]); stone.addColorStop(0.48, material.wall[1]); stone.addColorStop(1, material.wall[2]);
-          g.fillStyle = stone;
-          g.fillRect(px + 2, py + 2, TILE - 4, TILE - 4);
-          g.fillStyle = "rgba(226,232,240,0.09)";
-          g.fillRect(px + 4, py + 4, TILE - 8, 2);
-          g.fillStyle = "rgba(2,6,23,0.22)";
-          g.fillRect(px + 4, py + TILE - 6, TILE - 8, 2);
-          g.strokeStyle = "rgba(5,10,20,0.35)"; g.lineWidth = 1;
-          g.beginPath();
-          g.moveTo(px + 8, py + 10); g.lineTo(px + 12, py + 15); g.lineTo(px + 10, py + 20);
-          g.moveTo(px + 23, py + 5); g.lineTo(px + 20, py + 10);
-          g.stroke();
-          // Surface detail: boards, bolted panels, or staggered masonry.
-          g.save(); g.strokeStyle = "rgba(2,6,14,0.36)"; g.lineWidth=1;
-          if (material.type === "wood") {
-            for (const yy of [8,16,24]) { g.beginPath(); g.moveTo(px+2,py+yy); g.lineTo(px+TILE-2,py+yy); g.stroke(); }
-            g.strokeStyle="rgba(226,209,185,0.12)"; g.beginPath(); g.moveTo(px+4,py+13); g.lineTo(px+23,py+13); g.stroke();
-          } else if (material.type === "metal") {
-            g.strokeRect(px+5,py+5,TILE-10,TILE-10); g.fillStyle=material.cap;
-            for(const xx of [5,TILE-6])for(const yy of [5,TILE-6])g.fillRect(px+xx,py+yy,2,2);
-          } else {
-            for(const yy of [11,21]) {g.beginPath();g.moveTo(px+2,py+yy);g.lineTo(px+TILE-2,py+yy);g.stroke();}
-            for(const [xx,yy] of [[12,3],[20,11],[10,21]]){g.beginPath();g.moveTo(px+xx,py+yy);g.lineTo(px+xx,py+Math.min(TILE-2,yy+9));g.stroke();}
-            if(material.type==="moss" && materialHash(tx,ty)%3===0){g.fillStyle="rgba(119,147,79,0.30)";g.fillRect(px+4,py+TILE-8,15,4);}
+          g.drawImage(atlas.wall[materialHash(tx,ty)%atlas.wall.length],px,py);
+          // Visible structural edging follows actual map geometry.
+          if(map.tileAt(tx,ty-1)!==T_WALL){
+            g.fillStyle=material.cap;g.fillRect(px,py,TILE,3);
+            g.fillStyle="rgba(255,255,255,.12)";g.fillRect(px,py,TILE,1);
           }
-          g.restore();
-          if (above !== T_WALL) {
-            g.fillStyle = material.cap;
-            g.fillRect(px, py, TILE, 9);
-            g.fillStyle = "rgba(255,255,255,0.09)";
-            g.fillRect(px, py, TILE, 2);
-          }
-          g.strokeStyle = "rgba(8,12,22,0.55)";
-          g.lineWidth = 1;
-          g.strokeRect(px + 0.5, py + 0.5, TILE - 1, TILE - 1);
+          if(map.tileAt(tx-1,ty)!==T_WALL){g.fillStyle="rgba(235,238,226,.14)";g.fillRect(px,py,2,TILE);}
+          if(map.tileAt(tx,ty+1)!==T_WALL){g.fillStyle="rgba(4,11,17,.37)";g.fillRect(px,py+TILE-3,TILE,3);}
+          if(map.tileAt(tx+1,ty)!==T_WALL){g.fillStyle="rgba(4,11,17,.32)";g.fillRect(px+TILE-2,py,2,TILE);}
         } else if (t === T_WINDOW) {
           g.fillStyle = material.wall[2];
           g.fillRect(px, py, TILE, TILE);
@@ -257,23 +216,7 @@ export class Renderer {
             g.fillStyle = "#334155"; g.fillRect(px + 10, py + TILE / 2 - 1, 12, 2);
           }
         } else if (t === T_CRATE) {
-          g.fillStyle = "#0e1728";
-          g.fillRect(px, py, TILE, TILE);
-          g.fillStyle = "rgba(0,0,0,0.4)";
-          g.fillRect(px + 3, py + TILE - 4, TILE - 6, 6);
-          g.fillStyle = "#4a3826";
-          g.fillRect(px + 3, py + 4, TILE - 6, TILE - 8);
-          g.fillStyle = "#6b5136";
-          g.fillRect(px + 3, py + 4, TILE - 6, 8);
-          g.strokeStyle = "#2a1f14";
-          g.lineWidth = 2;
-          g.strokeRect(px + 3, py + 4, TILE - 6, TILE - 8);
-          g.beginPath();
-          g.moveTo(px + 4, py + 12);
-          g.lineTo(px + TILE - 4, py + TILE - 5);
-          g.moveTo(px + TILE - 4, py + 12);
-          g.lineTo(px + 4, py + TILE - 5);
-          g.stroke();
+          g.drawImage(atlas.crate[materialHash(tx,ty)%atlas.crate.length],px,py);
         } else if (t === T_GATE) {
           g.fillStyle = "#0a1220";
           g.fillRect(px, py, TILE, TILE);
@@ -307,8 +250,6 @@ export class Renderer {
     }
     const viewHeight = game.mode === "survivor" ? 440 : 500;
     const scale = Math.max(0.8, Math.min(1.55, h / viewHeight)) / (game.mode === "survivor" ? (game.playerMods?.visionRangeMult || 1) : 1);
-    const viewW = w / scale;
-    const viewH = h / scale;
     const camTX = focus.x;
     const camTY = focus.y;
 
@@ -330,13 +271,16 @@ export class Renderer {
           ctx.scale(cam.scale, cam.scale);
           ctx.translate(-cam.x, -cam.y);
       
-          // static map
-          ctx.drawImage(this.bg, 0, 0);
+          // Sample the cached world only where the current camera can see it.
+          const actualW = w/cam.scale, actualH = h/cam.scale;
+          const viewLeft = cam.x - actualW/2 - 40;
+          const viewRight = cam.x + actualW/2 + 40;
+          const viewTop = cam.y - actualH/2 - 40;
+          const viewBottom = cam.y + actualH/2 + 40;
+          const bx=Math.max(0,Math.floor(viewLeft)),by=Math.max(0,Math.floor(viewTop));
+          const bw=Math.min(this.bg.width,Math.ceil(viewRight))-bx,bh=Math.min(this.bg.height,Math.ceil(viewBottom))-by;
+          if(bw>0&&bh>0)ctx.drawImage(this.bg,bx,by,bw,bh,bx,by,bw,bh);
       
-          const viewLeft = cam.x - viewW / 2 - 40;
-          const viewRight = cam.x + viewW / 2 + 40;
-          const viewTop = cam.y - viewH / 2 - 40;
-          const viewBottom = cam.y + viewH / 2 + 40;
           const inView = (x, y, m) => {
             const pad = m || 40;
             return x >= viewLeft - pad && x <= viewRight + pad && y >= viewTop - pad && y <= viewBottom + pad;
@@ -357,6 +301,7 @@ export class Renderer {
           this._drawAlerts(ctx, game);
           this._drawSurvivors(ctx, game, inView);
           this._drawKiller(ctx, game);
+          this._drawSurvivors(ctx, game, inView, true); // carried actor reads above the carrier sprite
           this._drawParticles(ctx, game);
       
           ctx.restore();
@@ -570,18 +515,21 @@ export class Renderer {
     ctx.beginPath(); ctx.ellipse(x, y, 22, 15, 0, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = closed ? `rgba(251,113,133,${pulse})` : `rgba(134,239,172,${pulse})`; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.ellipse(x, y, 22, 15, 0, 0, Math.PI * 2); ctx.stroke();
-    ctx.strokeStyle = "#bbf7d0"; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(x - 13, y); ctx.lineTo(x + 13, y); ctx.moveTo(x, y - 8); ctx.lineTo(x, y + 8); ctx.stroke();
-    if (closeAction) {
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(-closeProgress * Math.PI * 0.48);
-      ctx.fillStyle = "rgba(15,23,42,0.92)";
-      ctx.fillRect(-20, -13, 40, 26);
-      ctx.strokeStyle = "#fda4af"; ctx.lineWidth = 2; ctx.strokeRect(-20, -13, 40, 26);
-      ctx.restore();
-      ctx.fillStyle = "#fecdd3"; ctx.font = "bold 8px ui-monospace, monospace"; ctx.textAlign = "center";
-      ctx.fillText("CLOSING", x, y + 31);
+    ctx.shadowBlur=0;
+    const lidProgress=closed?1:smooth(closeProgress), lidDepth=4+23*lidProgress;
+    ctx.fillStyle="#263440";ctx.fillRect(x-21,y-14,42,lidDepth);
+    ctx.strokeStyle=closed?"#c87c85":"#7c9f93";ctx.lineWidth=1.5;ctx.strokeRect(x-21,y-14,42,lidDepth);
+    ctx.fillStyle="#738c8e";ctx.fillRect(x-19,y-13,38,1.5);
+    if(lidDepth>10){
+      ctx.strokeStyle="rgba(8,19,26,.64)";ctx.lineWidth=2;
+      for(let n=1;n<5;n++){ctx.beginPath();ctx.moveTo(x-18,y-14+lidDepth*n/5);ctx.lineTo(x+18,y-14+lidDepth*n/5);ctx.stroke();}
+      ctx.fillStyle="#b1b9af";ctx.fillRect(x-3,y-16+lidDepth,6,2);
+    }
+    if(!closed){
+      ctx.save();ctx.beginPath();ctx.rect(x-21,y-14+lidDepth,42,Math.max(0,27-lidDepth));ctx.clip();
+      const glow=ctx.createRadialGradient(x,y+7,1,x,y+7,18);
+      glow.addColorStop(0,"rgba(153,231,192,.43)");glow.addColorStop(1,"rgba(153,231,192,0)");
+      ctx.fillStyle=glow;ctx.beginPath();ctx.ellipse(x,y+7,19,7,0,0,Math.PI*2);ctx.fill();ctx.restore();
     }
     ctx.shadowBlur = 0; ctx.fillStyle = "#dcfce7"; ctx.font = "bold 9px ui-monospace, monospace"; ctx.textAlign = "center";
     ctx.fillText(closed ? "SEALED" : "HATCH", x, y - 25);
@@ -594,13 +542,20 @@ export class Renderer {
       const x = box.x, y = box.y;
       const corrupted = !!box.corrupted;
       ctx.save();
-      ctx.fillStyle = "rgba(0,0,0,0.45)"; ctx.fillRect(x - 13, y - 13, 26, 26);
-      ctx.fillStyle = corrupted ? "#3b1d2b" : "#263d2b"; ctx.fillRect(x - 11, y - 15, 22, 27);
-      ctx.fillStyle = corrupted ? "#fb7185" : "#84cc16"; ctx.fillRect(x - 8, y - 12, 16, 5);
-      ctx.strokeStyle = corrupted ? "#fda4af" : "#bef264"; ctx.lineWidth = 1.5; ctx.strokeRect(x - 11, y - 15, 22, 27);
-      ctx.fillStyle = corrupted ? "#fecdd3" : "#d9f99d"; ctx.fillRect(x - 4, y - 4, 8, 8);
-      ctx.fillStyle = corrupted ? "#fb7185" : "#a3e635"; ctx.font = "7px ui-monospace, monospace"; ctx.textAlign = "center";
-      ctx.fillText(corrupted ? "CORRUPT" : "CURE", x, y + 21);
+      const active=game.survivors.some(s=>s.removingImplant && Math.hypot(s.x-x,s.y-y)<56);
+      const light=corrupted?"#fda4af":"#b9ee85", shell=ctx.createLinearGradient(x-13,y-16,x+13,y+14);
+      shell.addColorStop(0,"#879e91");shell.addColorStop(.48,corrupted?"#5b3243":"#426452");shell.addColorStop(1,"#172c2a");
+      ctx.fillStyle="rgba(0,0,0,.45)";ctx.beginPath();ctx.ellipse(x,y+9,14,7,0,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle=shell;ctx.fillRect(x-12,y-16,24,30);
+      ctx.strokeStyle="#acd1b6";ctx.lineWidth=1;ctx.strokeRect(x-12,y-16,24,30);
+      ctx.fillStyle="#162d29";ctx.fillRect(x-8,y-11,16,10);
+      ctx.fillStyle=light;ctx.globalAlpha=.75+.25*Math.sin(game.time*(active?13:4)+x);
+      ctx.fillRect(x-6,y-9,12,1.5);ctx.fillRect(x-6,y-6,active?4+6*(.5+.5*Math.sin(game.time*12)):7,2);ctx.globalAlpha=1;
+      ctx.fillStyle="#192c2c";ctx.fillRect(x-7,y+3,14,7);
+      for(let n=0;n<4;n++){ctx.fillStyle=n%2?"#647b72":"#90a89b";ctx.fillRect(x-5+n*3,y+4,2,5);}
+      ctx.fillStyle=light;ctx.beginPath();ctx.arc(x+8,y-13,2,0,Math.PI*2);ctx.fill();
+      ctx.font="bold 7px ui-monospace, monospace";ctx.textAlign="center";
+      ctx.fillText(corrupted?"CORRUPT":"CURE",x,y+23);
       ctx.restore();
     }
   }
@@ -651,33 +606,36 @@ export class Renderer {
         ctx.setLineDash([]);
         ctx.restore();
       }
-      ctx.fillRect(px, py, gw, gh);
-      if (g.open) {
-        ctx.fillStyle = "rgba(34,197,94,0.28)";
-        ctx.fillRect(px + 3, py + 3, gw - 6, gh - 6);
-        ctx.fillStyle = "#22c55e";
-        const out = g.side === "left" ? -1 : 1;
-        const ax = g.side === "left" ? 66 : WORLD_W - 66;
-        const ay = g.y;
-        ctx.beginPath();
-        ctx.moveTo(ax + out * 13, ay);
-        ctx.lineTo(ax - out * 9, ay - 12);
-        ctx.lineTo(ax - out * 9, ay + 12);
-        ctx.closePath();
-        ctx.fill();
-      } else {
-        ctx.fillStyle = g.powered ? "#22c55e" : COLORS.gate;
-        for (let i = 0; i < 3; i++) {
-          const bx = g.side === "left" ? px + 8 + i * 7 : px + 4 + i * 7;
-          ctx.globalAlpha = g.powered ? 0.85 : 0.6;
-          ctx.fillRect(bx, py + 3, 3, gh - 6);
-        }
-        ctx.globalAlpha = 1;
-        if (g.powered) {
-          ctx.strokeStyle = "rgba(34,197,94,0.6)";
-          ctx.lineWidth = 2;
-          ctx.strokeRect(px + 1, py + 1, gw - 2, gh - 2);
-        }
+      ctx.fillRect(px,py,gw,gh);
+      const opened=g.open?(g.visualOpenedAt==null?1:smooth((game.time-g.visualOpenedAt)/.45)):0;
+      const blocked=game.time<(g.blockedUntil||0);
+      const light=blocked?"#fb7185":g.powered?"#86efac":"#d49c66";
+      const innerX=px+3, innerY=py+3, innerW=gw-6, innerH=gh-6;
+      ctx.save();ctx.beginPath();ctx.rect(innerX,innerY,innerW,innerH);ctx.clip();
+      ctx.fillStyle=g.open?"rgba(56,120,91,.43)":"#15242d";ctx.fillRect(innerX,innerY,innerW,innerH);
+      const panelH=innerH/2, shift=panelH*opened;
+      const metal=ctx.createLinearGradient(innerX,0,innerX+innerW,0);
+      metal.addColorStop(0,"#273640");metal.addColorStop(.5,"#627680");metal.addColorStop(1,"#25323c");
+      for(const side of [-1,1]){
+        const top=side<0?innerY-shift:innerY+panelH+shift;
+        ctx.fillStyle=metal;ctx.fillRect(innerX,top,innerW,panelH);
+        ctx.fillStyle="#233541";
+        for(let n=1;n<4;n++)ctx.fillRect(innerX,top+n*panelH/4,innerW,2);
+        ctx.fillStyle="#859698";ctx.fillRect(innerX,top,innerW,1.5);
+        ctx.fillStyle="#c4a064";ctx.fillRect(innerX,side<0?top+panelH-3:top,innerW,3);
+      }
+      ctx.restore();
+      ctx.strokeStyle="#9ba5a8";ctx.lineWidth=2;ctx.strokeRect(px+1,py+1,gw-2,gh-2);
+      ctx.fillStyle="#253441";ctx.fillRect(px,py,gw,3);ctx.fillRect(px,py+gh-3,gw,3);
+      const inward=g.side==="left"?1:-1, switchX=g.x+inward*23;
+      ctx.fillStyle="#192830";ctx.fillRect(switchX-5,g.y-10,10,20);
+      ctx.strokeStyle="#7a9198";ctx.lineWidth=1;ctx.strokeRect(switchX-5,g.y-10,10,20);
+      ctx.fillStyle=light;ctx.fillRect(switchX-3,g.y-7,6,3);
+      ctx.fillStyle="#adbcc1";ctx.fillRect(switchX-1,g.y+1+(g.opening?Math.sin(game.time*14)*1.6:0),2,5);
+      if(g.open){
+        // Walk-through marker remains legible even during the short door motion.
+        const out=-inward, ax=g.side==="left"?66:WORLD_W-66;
+        ctx.fillStyle="#86efac";ctx.beginPath();ctx.moveTo(ax+out*13,g.y);ctx.lineTo(ax-out*9,g.y-9);ctx.lineTo(ax-out*9,g.y+9);ctx.closePath();ctx.fill();
       }
       // progress bar
       if (g.progress > 0 && !g.open) {
@@ -786,6 +744,11 @@ export class Renderer {
       ctx.fillStyle = gen.repaired ? "#bbf7d0" : gen.regressing ? "#f87171" : "#fde68a";
       ctx.shadowColor = gen.repaired ? "#4ade80" : "#facc15"; ctx.shadowBlur = 7;
       ctx.beginPath(); ctx.arc(x, y, 3.5, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+      const activeSpin=gen.repaired?5:gen.repairingIds.length>0?12:gen.regressing?-4:0;
+      ctx.save();ctx.translate(x,y);ctx.rotate(game.time*activeSpin);
+      ctx.strokeStyle="rgba(30,39,44,.75)";ctx.lineWidth=1;
+      for(let n=0;n<3;n++){const a=n*Math.PI*2/3;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(Math.cos(a)*3.2,Math.sin(a)*3.2);ctx.stroke();}
+      ctx.restore();
       ctx.fillStyle = "#cbd5e1";
       for (const bx of [-12, 12]) for (const by of [-8, 8]) {
         ctx.beginPath(); ctx.arc(x + bx, y + by, 1.25, 0, Math.PI * 2); ctx.fill();
@@ -843,40 +806,32 @@ export class Renderer {
         ctx.strokeStyle = game.killerType === "infector" ? "rgba(163,230,53,0.8)" : "rgba(248,113,113,0.78)"; ctx.lineWidth = 2; ctx.setLineDash([4, 3]);
         ctx.beginPath(); ctx.arc(x, y, 22, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
       }
-      if (game.killerType === "infector") {
-        ctx.fillStyle = "rgba(0,0,0,0.45)"; ctx.beginPath(); ctx.ellipse(x, y + 9, 13, 5, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "#263d16"; ctx.fillRect(x - 10, y - 18, 20, 28);
-        ctx.fillStyle = "#65a30d"; ctx.fillRect(x - 7, y - 15, 14, 22);
-        ctx.fillStyle = "#d9f99d"; ctx.fillRect(x - 4, y - 11, 8, 4);
-        ctx.strokeStyle = "#a3e635"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y - 18); ctx.lineTo(x, y - 27); ctx.stroke();
-        ctx.fillStyle = "#bef264"; ctx.beginPath(); ctx.arc(x, y - 29, 3, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "#d9f99d"; ctx.font = "7px ui-monospace, monospace"; ctx.textAlign = "center"; ctx.fillText("HOOK", x, y + 20);
-        ctx.restore();
-        continue;
+      const disabled=game.time<(hook.sabotagedUntil||0);
+      if (disabled) {ctx.strokeStyle="#fbbf24";ctx.lineWidth=2;ctx.setLineDash([3,3]);ctx.beginPath();ctx.arc(x,y,18,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);}
+      if (hook.sabotageProgress>0 && !disabled) {ctx.strokeStyle="#facc15";ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(x,y,20,-Math.PI/2,-Math.PI/2+Math.PI*2*hook.sabotageProgress);ctx.stroke();}
+      const infector=game.killerType==="infector";
+      const metal=ctx.createLinearGradient(x-9,y-20,x+10,y+10);
+      metal.addColorStop(0,infector?"#819a62":"#9a9ca4");metal.addColorStop(.5,infector?"#405c3b":"#515966");metal.addColorStop(1,"#1a252d");
+      const indicator=disabled?"#fbbf24":infector?"#b6f58b":occupied?"#ffb0b3":"#ef646c";
+      ctx.fillStyle="rgba(0,0,0,.50)";ctx.beginPath();ctx.ellipse(x,y+10,15,7,0,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle="#18232c";ctx.fillRect(x-11,y+3,22,9);
+      ctx.fillStyle=metal;ctx.fillRect(x-9,y+3,18,6);
+      ctx.fillStyle="#b0b9b9";ctx.fillRect(x-8,y+4,16,1);
+      ctx.fillStyle=metal;ctx.fillRect(x-5,y-23,10,31);
+      ctx.strokeStyle="#121e25";ctx.lineWidth=1.5;ctx.strokeRect(x-5,y-23,10,31);
+      ctx.fillStyle="rgba(223,232,220,.24)";ctx.fillRect(x-3,y-21,1.5,23);
+      for(let n=0;n<3;n++){ctx.fillStyle=n%2?"#313a43":"#82908c";ctx.fillRect(x-5,y-13+n*7,10,2);}
+      if(infector){
+        for(const side of [-1,1]){
+          ctx.fillStyle="#263934";ctx.fillRect(x+side*8-3,y-15,6,19);ctx.fillStyle=indicator;ctx.globalAlpha=.68+.18*Math.sin(game.time*4+side);ctx.fillRect(x+side*8-1.5,y-11,3,10);ctx.globalAlpha=1;
+        }
       }
-      // base
-      ctx.fillStyle = "rgba(0,0,0,0.45)";
-      ctx.beginPath();
-      ctx.ellipse(x, y + 8, 11, 5, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = occupied ? "#f87171" : "#7f1d1d";
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(x, y + 8);
-      ctx.lineTo(x, y - 20);
-      ctx.quadraticCurveTo(x + 1, y - 30, x + 11, y - 26);
-      ctx.stroke();
-      ctx.fillStyle = occupied ? "#f87171" : "#ef4444";
-      ctx.beginPath();
-      ctx.arc(x + 11, y - 25, 3, 0, Math.PI * 2);
-      ctx.fill();
-      if (!occupied) {
-        ctx.strokeStyle = "rgba(239,68,68,0.45)";
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(x + 10, y - 20, 5, -0.4, Math.PI * 1.1);
-        ctx.stroke();
-      }
+      ctx.strokeStyle=metal;ctx.lineWidth=6;ctx.lineCap="round";
+      ctx.beginPath();ctx.moveTo(x,y-22);ctx.quadraticCurveTo(x+5,y-30,x+13,y-24);ctx.stroke();
+      ctx.strokeStyle=disabled?"#77684e":indicator;ctx.lineWidth=1.4;
+      ctx.beginPath();ctx.moveTo(x,y-23);ctx.quadraticCurveTo(x+5,y-29,x+12,y-24);ctx.stroke();
+      ctx.fillStyle="#26313b";ctx.fillRect(x+9,y-24,8,6);ctx.fillStyle=indicator;ctx.fillRect(x+11,y-23,4,3);
+      ctx.fillStyle=indicator;ctx.globalAlpha=occupied?.8+.2*Math.sin(game.time*8):.85;ctx.beginPath();ctx.arc(x,y-26,2.8,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
       ctx.restore();
     }
   }
@@ -910,19 +865,15 @@ export class Renderer {
       if (totem.cleansed || !inView(totem.x, totem.y, 30)) continue;
       const pulse = 0.72 + Math.sin(game.time * 4 + totem.x) * 0.16;
       ctx.save();
-      ctx.shadowColor = totem.hex ? "#fb7185" : "#fbbf24";
-      ctx.shadowBlur = totem.hex ? 18 : 10;
-      ctx.fillStyle = totem.hex ? "rgba(127,29,29,0.95)" : "rgba(120,82,30,0.9)";
-      ctx.beginPath();
-      ctx.moveTo(totem.x, totem.y + 10);
-      ctx.lineTo(totem.x - 9, totem.y - 6);
-      ctx.lineTo(totem.x, totem.y - 17);
-      ctx.lineTo(totem.x + 9, totem.y - 6);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = totem.hex ? `rgba(251,113,133,${pulse})` : `rgba(253,230,138,${pulse})`;
-      ctx.lineWidth = 2;
-      ctx.stroke();
+      const x=totem.x,y=totem.y,light=totem.hex?"#fb7185":"#f7d78b";
+      ctx.fillStyle="rgba(0,0,0,.43)";ctx.beginPath();ctx.ellipse(x,y+7,12,5,0,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle="#263138";ctx.beginPath();ctx.ellipse(x,y+7,11,7,0,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle="#677477";ctx.lineWidth=1.2;ctx.stroke();
+      for(let n=0;n<3;n++){ctx.fillStyle=n%2?"#838b82":"#596665";ctx.fillRect(x-8+n*2,y+2-n*5,16-n*4,5);}
+      ctx.fillStyle="#293139";ctx.fillRect(x-4,y-12,8,9);
+      ctx.shadowColor=light;ctx.shadowBlur=totem.hex?14:8;
+      ctx.globalAlpha=pulse;ctx.fillStyle=light;ctx.beginPath();ctx.ellipse(x,y-13,3.2,5.5+Math.sin(game.time*6+x)*.7,0,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;ctx.shadowBlur=0;
+      if(totem.cleanseProgress>0){ctx.strokeStyle="#c4e9b9";ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(x,y,15,-Math.PI/2,-Math.PI/2+Math.PI*2*totem.cleanseProgress);ctx.stroke();}
       ctx.restore();
     }
   }
@@ -937,31 +888,33 @@ export class Renderer {
       ctx.beginPath();
       ctx.ellipse(x, y + 12, 12, 5, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "#172554";
-      ctx.fillRect(x - 11, y - 14, 22, 27);
-      const lockerPaint = ctx.createLinearGradient(x - 10, y - 13, x + 10, y + 12);
-      lockerPaint.addColorStop(0, l.occupantId ? "#60a5fa" : "#3b82f6");
-      lockerPaint.addColorStop(0.5, l.occupantId ? "#1d4ed8" : "#1e40af");
-      lockerPaint.addColorStop(1, "#0f172a");
-      ctx.fillStyle = lockerPaint; ctx.fillRect(x - 9, y - 12, 18, 23);
-      ctx.fillStyle = "rgba(219,234,254,0.25)"; ctx.fillRect(x - 7, y - 10, 2, 18);
-      ctx.fillStyle = "rgba(2,6,23,0.28)"; ctx.fillRect(x + 5, y - 10, 2, 18);
-      ctx.strokeStyle = "#0b1220";
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(x, y - 12);
-      ctx.lineTo(x, y + 11);
-      ctx.stroke();
-      ctx.strokeStyle = "rgba(191,219,254,0.65)"; ctx.lineWidth = 1;
-      ctx.strokeRect(x - 11, y - 14, 22, 27);
-      ctx.fillStyle = "#bfdbfe";
-      ctx.fillRect(x - 5, y - 1, 2, 4);
-      ctx.fillRect(x + 3, y - 1, 2, 4);
-      if (l.occupantId) {
-        ctx.strokeStyle = "rgba(191,219,254,0.55)";
-        ctx.lineWidth = 1;
-        ctx.strokeRect(x - 12, y - 15, 24, 29);
+      const searched = game.killer.action?.type === "open_locker" && game.killer.action.lockerId === l.id;
+      const event = l.animState, ep = eventProgress(event,game.time);
+      const canSeeDoor = game.mode === "survivor" || searched ||
+        (dist(game.killer.x,game.killer.y,l.x,l.y)<135 && hasLOS(game.map,game.killer.x,game.killer.y,l.x,l.y));
+      const opened = searched ? smooth(game.killer.action.timer/game.killer.action.duration)
+        : canSeeDoor && ep<1 ? (event.type==="searched" ? 1-smooth(ep) : Math.sin(ep*Math.PI)) : 0;
+      const ownLocker=game.mode==="survivor" && l.occupantId===game.playerSurvivor?.id;
+      ctx.fillStyle="#101c29";ctx.fillRect(x-12,y-15,24,29);
+      ctx.fillStyle="#263b4b";ctx.fillRect(x-10,y-13,20,25);
+      ctx.fillStyle="#07101c";ctx.fillRect(x-8,y-11,16,23);
+      const lockerPaint=ctx.createLinearGradient(x-10,y-13,x+10,y+12);
+      lockerPaint.addColorStop(0,"#7499b5");lockerPaint.addColorStop(.45,"#365b78");lockerPaint.addColorStop(1,"#16293a");
+      const doorWidth=9*(1-opened*.72);
+      for(const side of [-1,1]){
+        const hinge=x+side*9;
+        const left=side===-1?hinge:hinge-doorWidth;
+        ctx.fillStyle=lockerPaint;ctx.fillRect(left,y-12,doorWidth,23);
+        ctx.strokeStyle="rgba(191,219,254,.48)";ctx.lineWidth=1;ctx.strokeRect(left+.5,y-11.5,Math.max(1,doorWidth-1),22);
+        if(doorWidth>3){
+          ctx.fillStyle="#1b3445";
+          for(let n=0;n<3;n++)ctx.fillRect(left+1,y-9+n*2.7,Math.max(1,doorWidth-2),1);
+          ctx.fillStyle="#bdc9cd";ctx.fillRect(side===-1?left+doorWidth-2:left+1,y+1,1.7,4);
+        }
       }
+      ctx.fillStyle="#95b7c9";ctx.fillRect(x-12,y-15,24,2);
+      ctx.fillStyle="#182935";ctx.fillRect(x-12,y+12,24,2);
+      if(ownLocker){ctx.strokeStyle="rgba(165,217,239,.80)";ctx.lineWidth=1.6;ctx.strokeRect(x-13,y-16,26,31);}
       ctx.restore();
     }
   }
@@ -991,10 +944,16 @@ export class Renderer {
         ctx.fillText("PALLET", x, y - 29);
       }
       if (p.state === "broken") {
-        ctx.fillStyle = "rgba(120,83,40,0.6)";
-        ctx.fillRect(x - 12, y - 3, 8, 3);
-        ctx.fillRect(x + 2, y + 4, 9, 3);
-        ctx.fillRect(x - 3, y + 8, 5, 2);
+        const pTime=eventProgress(p.animState,game.time);
+        const scatter=p.animState?.type==="break"?smooth(pTime):1;
+        for(let n=0;n<5;n++){
+          const side=n%2?1:-1;
+          ctx.save();ctx.translate(x+side*(5+n*2)*scatter,y+((n%3)-1)*7*scatter);
+          ctx.rotate((p.dir==="h"?0:Math.PI/2)+side*(.25+n*.22)*scatter);
+          ctx.fillStyle=n%2?"#825a36":"#ae8050";ctx.fillRect(-5,-1.5,10,3);
+          ctx.fillStyle="rgba(222,181,124,.46)";ctx.fillRect(-4,-1.5,6,.7);
+          ctx.restore();
+        }
         ctx.restore();
         continue;
       }
@@ -1012,7 +971,13 @@ export class Renderer {
         else ctx.strokeRect(x - 3, y - 15, 6, 30);
         ctx.globalAlpha = 1;
       } else {
-        // dropped pallet blocks the tile
+        // Only the presentation rotates; collision changes immediately with the state.
+        const fall=p.animState?.type==="drop"?smooth(eventProgress(p.animState,game.time)):1;
+        const width=.34+.66*fall;
+        const shake=p.breakProgress>0?Math.sin(game.time*27)*Math.sin(p.breakProgress*Math.PI)*1.8:0;
+        ctx.save();ctx.translate(x,y);
+        if(p.dir==="h")ctx.scale(1,width);else ctx.scale(width,1);
+        ctx.translate(-x+shake,-y);
         ctx.fillStyle = "rgba(0,0,0,0.5)";
         ctx.beginPath();
         ctx.ellipse(x, y + 8, 18, 7, 0, 0, Math.PI * 2);
@@ -1053,6 +1018,7 @@ export class Renderer {
         if (p.dir === "h") ctx.strokeRect(x - 16, y - 9, 32, 18);
         else ctx.strokeRect(x - 9, y - 16, 18, 32);
         ctx.globalAlpha = 1;
+        ctx.restore();
       }
       if (p.breakProgress > 0 && p.breakProgress < 1) {
         ctx.fillStyle = "rgba(2,6,14,0.85)";
@@ -1076,39 +1042,22 @@ export class Renderer {
       const x = t.x;
       const y = t.y;
       ctx.save();
-      if (t.triggered) {
-        ctx.strokeStyle = "#fbbf24";
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(x, y, 13, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.fillStyle = "#fde68a";
-        for (let i = 0; i < 6; i++) {
-          const a = (i / 6) * Math.PI * 2;
-          ctx.beginPath();
-          ctx.moveTo(x + Math.cos(a) * 8, y + Math.sin(a) * 8);
-          ctx.lineTo(x + Math.cos(a) * 16, y + Math.sin(a) * 16);
-          ctx.lineTo(x + Math.cos(a + 0.4) * 9, y + Math.sin(a + 0.4) * 9);
-          ctx.closePath();
-          ctx.fill();
-        }
-      } else {
-        const armed = t.armTimer <= 0;
-        ctx.globalAlpha = armed ? 0.95 : 0.5;
-        ctx.strokeStyle = armed ? "#f59e0b" : "#78716c";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(x, y, 9, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.fillStyle = armed ? "#fbbf24" : "#a8a29e";
-        for (let i = 0; i < 6; i++) {
-          const a = (i / 6) * Math.PI * 2 + 0.3;
-          ctx.beginPath();
-          ctx.arc(x + Math.cos(a) * 9, y + Math.sin(a) * 9, 1.8, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.globalAlpha = 1;
+      const armed=t.armTimer<=0;
+      const prep=armed?1:Math.max(0,1-t.armTimer/Math.max(.001,t.armDuration||1));
+      const snap=t.triggered?(t.triggeredAt==null?1:smooth((game.time-t.triggeredAt)/.13)):0;
+      const spread=t.triggered?1-snap*.44:.63+prep*.37;
+      ctx.fillStyle="rgba(0,0,0,.45)";ctx.beginPath();ctx.ellipse(x,y+3,14,10,0,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle=t.triggered?"#eabc73":armed?"#92938a":"#676b66";ctx.lineWidth=3;
+      ctx.beginPath();ctx.ellipse(x,y,12,9,0,0,Math.PI*2);ctx.stroke();
+      ctx.fillStyle="#3f4848";ctx.fillRect(x-6,y-4,12,8);
+      ctx.fillStyle=armed?"#e9bc61":"#89958d";ctx.fillRect(x-3,y-2,6,4);
+      for(const side of [-1,1]){
+        ctx.save();ctx.translate(x,y);ctx.scale(1,spread);ctx.strokeStyle=t.triggered?"#f2bd65":"#b8b9aa";ctx.lineWidth=2.2;
+        ctx.beginPath();ctx.ellipse(0,0,10.8,9,0,side<0?Math.PI:0,side<0?Math.PI*2:Math.PI);ctx.stroke();
+        ctx.restore();
       }
+      if(t.triggered){ctx.strokeStyle="rgba(251,191,36,.65)";ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,16+snap*2,0,Math.PI*2);ctx.stroke();}
+      else if(!armed){ctx.strokeStyle="#eabf75";ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,15,-Math.PI/2,-Math.PI/2+prep*Math.PI*2);ctx.stroke();}
       ctx.restore();
     }
   }
@@ -1223,7 +1172,7 @@ export class Renderer {
     }
   }
 
-  _drawSurvivors(ctx, game, inView) {
+  _drawSurvivors(ctx, game, inView, carriedPass = false) {
     const isKillerView = game.mode === "killer";
     const killer = game.killer;
     const mods = killer.mods || game.emptyMods;
@@ -1231,15 +1180,19 @@ export class Renderer {
     const time = game.time;
 
     for (const s of game.survivors) {
-      if (s.status === "escaped" || s.status === "sacrificed") continue;
-      if (s.inLockerId) continue;
-      if (!inView(s.x, s.y, 60)) continue;
-
+      if ((s.status === "carried") !== carriedPass) continue;
+      const pose = sampleSurvivorPose(game,s);
+      if (pose.kind === "hidden" || !inView(pose.x,pose.y,60)) continue;
+      // Locker entry is visible only when the actor was actually seen; the
+      // renderer must not expose an occupied hiding place to the opponent.
+      if (isKillerView && pose.kind === "locker_enter" &&
+          !(time-(s._lastSeenByKiller||-99)<.5 && hasLOS(game.map,killer.x,killer.y,pose.x,pose.y))) continue;
       let visible = true;
       if (isKillerView) {
+        const seenNow = killerSight(game,killer,s);
         visible =
-          game.cheats?.revealSurvivors ||
-          killerSight(game, killer, s) ||
+          game.cheats?.revealSurvivors || originalKillerAura(game,killer,s) ||
+          seenNow ||
           s.status === "hooked" ||
           s.status === "downed" ||
           s.status === "carried" ||
@@ -1247,13 +1200,14 @@ export class Renderer {
           (mods.auraRange > 0 && dist(killer.x, killer.y, s.x, s.y) < mods.auraRange) ||
           (s.hasImplant && mods.implantAuraRangeBonus > 0 && dist(killer.x, killer.y, s.x, s.y) < mods.implantAuraRangeBonus) ||
           (mods.healingAuraRange > 0 && dist(killer.x, killer.y, s.x, s.y) < mods.healingAuraRange && (s.selfHealing || s.healingTargetId || s.healProgress > 0)) ||
-          time - (s._lastSeenByKiller || -99) < 1.6;
-        if (visible) s._lastSeenByKiller = time;
+          time - (s._lastSeenByKiller ?? -99) < 1.6;
+        // Only actual sightings refresh the visual memory, not the memory itself.
+        if (seenNow) s._lastSeenByKiller = time;
       }
       if (!visible) continue;
 
-      const x = s.x;
-      const y = s.y;
+      const x = pose.x;
+      const y = pose.y;
       if (!isKillerView && ps && s.id !== ps.id) {
         const playerMods = game.playerMods || {};
         const empathyAura = playerMods.injuredSurvivorAuraRange > 0 &&
@@ -1275,7 +1229,7 @@ export class Renderer {
           ctx.restore();
         }
       }
-      const auraOnly = isKillerView && (!killerSight(game, killer, s) || (originalKillerAura(game,killer,s) && !hasLOS(game.map,killer.x,killer.y,s.x,s.y))) && s.status !== "downed" && s.status !== "carried" && time >= (s.pinnedUntil || 0);
+      const auraOnly = isKillerView && (!killerSight(game, killer, s) || (originalKillerAura(game,killer,s) && !hasLOS(game.map,killer.x,killer.y,s.x,s.y))) && s.status !== "downed" && s.status !== "carried" && pose.kind!=="locker_enter" && time >= (s.pinnedUntil || 0);
 
       ctx.save();
       if (auraOnly) {
@@ -1302,31 +1256,18 @@ export class Renderer {
         continue;
       }
 
-      // shadow
-      ctx.fillStyle = "rgba(0,0,0,0.45)";
-      ctx.beginPath();
-      ctx.ellipse(x, y + 7, 10, 4.5, 0, 0, Math.PI * 2);
-      ctx.fill();
+      // Character shadow stays on the ground during the vault/shoulder lift.
+      if (pose.kind !== "carried") {
+        ctx.fillStyle = "rgba(0,0,0,0.42)";
+        ctx.beginPath();
+        ctx.ellipse(x, y + 6, pose.kind === "crawl" ? 15 : 12, 5, pose.angle, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       if (s.status === "hooked") {
-        // hanging body
-        const hookProgress = s.hookAnimationUntil > time ? 1 - (s.hookAnimationUntil - time) / 0.85 : 1;
-        const hookBounce = s.hookAnimationUntil > time ? Math.sin(hookProgress * Math.PI) * 7 : 0;
-        const sway = Math.sin(time * 3 + x) * 2;
+        // Suspended pose, stage timer, and a brief placement bounce.
         ctx.save();
-        if (s.hookAnimationUntil > time) {
-          ctx.globalAlpha = 0.7 + hookProgress * 0.3;
-          ctx.strokeStyle = "#fda4af"; ctx.lineWidth = 2;
-          ctx.beginPath(); ctx.arc(x + 4, y + 2 - hookBounce, 17 + hookProgress * 4, 0, Math.PI * 2); ctx.stroke();
-        }
-        ctx.fillStyle = "#0b1220";
-        ctx.beginPath();
-        ctx.arc(x + 4 + sway, y + 2 - hookBounce, 9, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = s.color;
-        ctx.beginPath();
-        ctx.arc(x + 4 + sway, y + 2 - hookBounce, 7.5, 0, Math.PI * 2);
-        ctx.fill();
+        drawSurvivorBody(ctx,s,pose);
         // red hook ring + timer
         ctx.strokeStyle = "#ef4444";
         ctx.lineWidth = 2;
@@ -1360,14 +1301,7 @@ export class Renderer {
       }
 
       if (s.status === "downed") {
-        ctx.fillStyle = "#0b1220";
-        ctx.beginPath();
-        ctx.ellipse(x, y, 12, 8, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = s.color;
-        ctx.beginPath();
-        ctx.ellipse(x, y, 10, 6.5, 0, 0, Math.PI * 2);
-        ctx.fill();
+        drawSurvivorBody(ctx,s,pose);
         // red pulse
         ctx.strokeStyle = `rgba(239,68,68,${0.55 + 0.35 * Math.sin(time * 6)})`;
         ctx.lineWidth = 2;
@@ -1392,77 +1326,18 @@ export class Renderer {
         continue;
       }
 
-      // healthy / injured / carried / vaulting
+      // Distinct, articulated animation for locomotion and every hold/timed interaction.
       const r = s.radius;
-      const moving = Math.hypot(s.vx || 0, s.vy || 0) > 8;
-      const gait = moving ? Math.sin(time * 15 + (s.x + s.y) * 0.02) : Math.sin(time * 2) * 0.08;
-      const target = s.repairTargetId ? game.generators.find(g=>g.id===s.repairTargetId)
-        : s.healingTargetId || s.reviveTargetId || s.rescueTargetId ? game.survivors.find(v=>v.id===(s.healingTargetId || s.reviveTargetId || s.rescueTargetId))
-        : s.openingGateId ? game.gates.find(g=>g.id===s.openingGateId)
-        : s.totemTargetId ? game.totems.find(g=>g.id===s.totemTargetId)
-        : s.sabotageTargetId ? game.hooks.find(g=>g.id===s.sabotageTargetId) : null;
+      const target = pose.target;
       const working = !!(target || s.selfHealing || s.recovering);
-      const workPulse = Math.sin(time * (s.repairTargetId ? 17 : 9));
-      const armReach = working ? 0.8 + workPulse*0.24 : 0.45;
-      const visualFacing = target ? Math.atan2(target.y-y,target.x-x) : s.facing || 0;
-      const fx = Math.cos(visualFacing);
-      const fy = Math.sin(visualFacing);
-      const sideX = -fy;
-      const sideY = fx;
-      ctx.lineCap = "round";
-      ctx.strokeStyle = "rgba(8,15,28,0.95)";
-      ctx.lineWidth = 3.5;
-      for (const side of [-1, 1]) {
-        const swing = moving && !working ? gait * 5 * side : 0;
-        ctx.beginPath();
-        ctx.moveTo(x + sideX * 4, y + sideY * 4);
-        ctx.lineTo(x - fx * 3 + sideX * (8 + swing), y - fy * 3 + sideY * (8 + swing));
-        ctx.stroke();
-        ctx.strokeStyle = s.color;
-        ctx.lineWidth = 2.3;
-        ctx.beginPath();
-        ctx.moveTo(x + fx * 3 + sideX * side * 5, y + fy * 3 + sideY * side * 5);
-        const workReach = working ? workPulse * side * 2 : 0;
-        ctx.lineTo(x + fx * (7 + armReach * 5 + workReach) + sideX * side * (9 + gait * 2), y + fy * (7 + armReach * 5 + workReach) + sideY * side * (9 + gait * 2));
-        ctx.stroke();
-        ctx.strokeStyle = "rgba(8,15,28,0.95)";
-        ctx.lineWidth = 3.5;
-      }
+      const workPulse = pose.workPulse;
+      const fx = Math.cos(pose.angle), fy = Math.sin(pose.angle);
       if (s.isPlayer && ps === s) {
         ctx.strokeStyle = "rgba(248,250,252,0.85)";
         ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(x, y, r + 4, 0, Math.PI * 2);
-        ctx.stroke();
+        ctx.beginPath();ctx.arc(x,y,r+6,0,Math.PI*2);ctx.stroke();
       }
-      ctx.fillStyle = "#0b1220";
-      ctx.beginPath();
-      ctx.arc(x, y, r + 1.5, 0, Math.PI * 2);
-      ctx.fill();
-      const outfit = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, 1, x, y, r * 1.25);
-      outfit.addColorStop(0, s.color || "#94a3b8");
-      outfit.addColorStop(0.72, s.color || "#64748b");
-      outfit.addColorStop(1, "#1e293b");
-      ctx.fillStyle = outfit;
-      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-      // jacket seam, shoulder panels and a small head/hood highlight give each pawn depth.
-      ctx.save(); ctx.beginPath(); ctx.arc(x, y, r - 0.5, 0, Math.PI * 2); ctx.clip();
-      ctx.strokeStyle = "rgba(241,245,249,0.34)"; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(x - fx * r * 0.55 - fy * 2, y - fy * r * 0.55 + fx * 2);
-      ctx.lineTo(x + fx * r * 0.55 - fy * 2, y + fy * r * 0.55 + fx * 2); ctx.stroke();
-      ctx.fillStyle = "rgba(15,23,42,0.32)";
-      ctx.beginPath(); ctx.ellipse(x - fx * 3, y - fy * 3, 3, 5, s.facing || 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "rgba(255,255,255,0.28)";
-      ctx.beginPath(); ctx.ellipse(x - fx * 3 - fy * 2, y - fy * 3 + fx * 2, 2, 3, s.facing || 0, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-      // facing nose (direction vectors were also used for the limb animation above)
-      ctx.fillStyle = "#0b1220";
-      ctx.beginPath();
-      ctx.moveTo(x + fx * (r + 4), y + fy * (r + 4));
-      ctx.lineTo(x + fx * (r - 2) - fy * 4, y + fy * (r - 2) + fx * 4);
-      ctx.lineTo(x + fx * (r - 2) + fy * 4, y + fy * (r - 2) - fx * 4);
-      ctx.closePath();
-      ctx.fill();
+      drawSurvivorBody(ctx,s,pose);
       if (s.hasImplant) {
         ctx.strokeStyle = "rgba(163,230,53,0.98)"; ctx.lineWidth = 2.5;
         ctx.beginPath(); ctx.arc(x, y, r + 5, 0, Math.PI * 2); ctx.stroke();
@@ -1504,18 +1379,10 @@ export class Renderer {
         ctx.strokeStyle = "rgba(110,231,183,0.65)"; ctx.lineWidth=1.5;
         ctx.beginPath(); ctx.arc(x+fx*11,y+fy*11,5+Math.max(0,workPulse)*4,0,Math.PI*2); ctx.stroke();
       }
-      if (s.repairTargetId) {
-        const gen = game.generators.find((g) => g.id === s.repairTargetId);
-        if (gen) {
-          ctx.strokeStyle = "rgba(234,179,8,0.55)";
-          ctx.lineWidth = 1.5;
-          ctx.setLineDash([3, 4]);
-          ctx.beginPath();
-          ctx.moveTo(x, y);
-          ctx.lineTo(gen.x, gen.y);
-          ctx.stroke();
-          ctx.setLineDash([]);
-        }
+      if (pose.kind === "repair" && target && workPulse > 1.4) {
+        const reach = Math.min(21,Math.hypot(target.x-x,target.y-y));
+        ctx.fillStyle = "rgba(253,230,138,0.9)";
+        ctx.fillRect(x+fx*reach-1,y+fy*reach-1,2,2);
       }
       if (s.isPlayer && ps === s) {
         ctx.fillStyle = "rgba(248,250,252,0.95)";
@@ -1551,10 +1418,7 @@ export class Renderer {
     const auraReveal = game.mode === "survivor" && ps && !ps.statusEffects?.oblivious && !ps.statusEffects?.blindness && !game.cheats?.revealAll && (originalSurvivorAura(game,ps) || buckleUpReveal || wiretapReveal || (killerDistance < (game.playerMods?.survivorAuraRange || 0) && !hasLOS(game.map, ps.x, ps.y, x, y)));
     const def = game.killerDef;
     const time = game.time;
-    const fx = Math.cos(k.facing);
-    const fy = Math.sin(k.facing);
-    const px = -fy;
-    const py = fx;
+    const pose = sampleKillerPose(game,k);
     ctx.save();
     if (k.abilityState?.type === "lunge" && k.abilityState.phase === "windup") {
       const st = k.abilityState;
@@ -1564,13 +1428,6 @@ export class Renderer {
       ctx.beginPath(); ctx.arc(0,0,24 + Math.sin(time * 30) * 3,-0.65,0.65); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(18,-8); ctx.lineTo(42,0); ctx.lineTo(18,8); ctx.stroke();
       ctx.restore();
-    }
-    if (k.abilityState?.type === "lunge" && k.abilityState.phase === "dash") {
-      const dashAngle = Math.atan2(k.abilityState.dirY, k.abilityState.dirX);
-      const lean = Math.atan2(Math.sin(dashAngle - (k.facing || 0)), Math.cos(dashAngle - (k.facing || 0)));
-      ctx.translate(x, y);
-      ctx.rotate(Math.max(-0.28, Math.min(0.28, lean + 0.18)));
-      ctx.translate(-x, -y);
     }
     if (auraReveal) {
       const auraPulse = 0.75 + Math.sin(time * 6) * 0.2;
@@ -1622,54 +1479,15 @@ export class Renderer {
       }
     }
 
-    // body
+    // Each killer's original silhouette and all poses share the same animation clock.
     const r = k.radius;
-    const attackWindup = k.attack.phase === "windup";
-    const attackPulse = attackWindup ? Math.sin(time * 34) : Math.sin(time * 3) * 0.08;
-    // Layered dark silhouette with a directional mantle and luminous core.
-    ctx.fillStyle = "#02040a";
-    ctx.beginPath(); ctx.arc(x, y, r + 4, 0, Math.PI * 2); ctx.fill();
-    const killerSkin = ctx.createRadialGradient(x - 5, y - 6, 2, x, y, r + 2);
-    killerSkin.addColorStop(0, "#64748b"); killerSkin.addColorStop(0.28, k.color || def.color || "#7f1d1d");
-    killerSkin.addColorStop(1, "#090d17");
-    ctx.fillStyle = killerSkin; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = "rgba(248,113,113,0.55)"; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.arc(x, y, r - 2, Math.PI * 0.12, Math.PI * 0.88); ctx.stroke();
-    // Ragged shoulder/mantle points make the killer read as a distinct, heavier silhouette.
-    ctx.fillStyle = "#111827";
-    ctx.beginPath();
-    ctx.moveTo(x - fx * 5 + px * 5, y - fy * 5 + py * 5);
-    ctx.lineTo(x - fx * 15 + px * 13, y - fy * 15 + py * 13);
-    ctx.lineTo(x - fx * 11, y - fy * 11);
-    ctx.lineTo(x - fx * 15 - px * 13, y - fy * 15 - py * 13);
-    ctx.lineTo(x - fx * 5 - px * 5, y - fy * 5 - py * 5);
-    ctx.closePath(); ctx.fill();
-    ctx.fillStyle = attackWindup ? "#fecaca" : "#fca5a5";
-    ctx.shadowColor = "#ef4444"; ctx.shadowBlur = attackWindup ? 12 : 5;
-    ctx.beginPath(); ctx.arc(x + fx * 3, y + fy * 3, 2.4, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
-
-    // eyes
-    ctx.fillStyle = "#fff7ed";
-    ctx.beginPath();
-    ctx.arc(x + fx * 6 + px * 4, y + fy * 6 + py * 4, 2, 0, Math.PI * 2);
-    ctx.arc(x + fx * 6 - px * 4, y + fy * 6 - py * 4, 2, 0, Math.PI * 2);
-    ctx.fill();
-
-    // animated weapon / claw: winds back then sweeps forward during the strike
-    const hookAction = k.action?.type === "hook";
-    const hookTarget = hookAction ? game.survivors.find((s) => s.id === k.action.survivorId) : null;
-    const hookProgress = hookAction ? Math.max(0, Math.min(1, k.action.timer / k.action.duration)) : 0;
-    const clawReach = hookAction ? 23 + Math.sin(hookProgress * Math.PI) * 15 : attackWindup ? 19 + Math.max(0, attackPulse) * 13 : 17 + Math.sin(time * 5) * 1.5;
-    const clawSide = hookAction ? Math.sin(hookProgress * Math.PI) * 10 : attackWindup ? attackPulse * 8 : Math.sin(time * 4) * 2;
-    ctx.strokeStyle = hookAction ? "#fda4af" : "#fca5a5";
-    ctx.lineWidth = hookAction ? 3.5 : 2.5;
-    ctx.beginPath();
-    ctx.moveTo(x + fx * 7 + px * 3, y + fy * 7 + py * 3);
-    ctx.lineTo(x + fx * clawReach + px * clawSide, y + fy * clawReach + py * clawSide);
-    ctx.stroke();
-    if (hookAction && hookTarget) {
-      ctx.strokeStyle = "rgba(251,113,133,0.45)"; ctx.lineWidth = 2; ctx.setLineDash([3, 3]);
-      ctx.beginPath(); ctx.moveTo(x + fx * clawReach, y + fy * clawReach); ctx.lineTo(hookTarget.x, hookTarget.y - 12); ctx.stroke(); ctx.setLineDash([]);
+    drawKillerBody(ctx,k,pose);
+    if (pose.kind === "attack_recover" && pose.progress < .20 && k.attack.recoveryKind !== "mobility") {
+      const fade = 1-pose.progress/.20;
+      const dir = Math.atan2(k.attack.dirY,k.attack.dirX);
+      ctx.strokeStyle = `rgba(255,196,146,${fade*.64})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();ctx.arc(x,y,r+12,dir-.8,dir+.8);ctx.stroke();
     }
 
     // attack windup
@@ -1707,7 +1525,7 @@ export class Renderer {
       ctx.beginPath();
       ctx.arc(x, y, r + 10, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.strokeStyle = "#f97316";
+      ctx.strokeStyle = k.action?.type === "hook" ? "#fda4af" : "#f97316";
       ctx.beginPath();
       ctx.arc(x, y, r + 10, -Math.PI / 2, -Math.PI / 2 + p * Math.PI * 2);
       ctx.stroke();
