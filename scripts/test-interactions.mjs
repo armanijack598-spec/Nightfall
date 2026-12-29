@@ -267,11 +267,48 @@ try {
     at(k,pos);at(s,pos,35);s.status="downed";
     k.ai.state="pickup";k.ai.targetId=s.id;k.ai.thinkTimer=0;
     assert.equal(g.canKillerAction(k,"pickup",{survivorId:s.id}),true);
+    s.vx=40; s.vy=10; s.recovering=true;
+    assert.ok(g.getSurvivorMovementSpeed(s,false)>0);
     updateKillerAI(g,k,.033);
     assert.equal(k.action?.type,"pickup","AI must pick up at the same legal range as a player");
+    assert.equal(g.getSurvivorMovementSpeed(s,false),0);
+    assert.equal(s.vx,0); assert.equal(s.vy,0); assert.equal(s.recovering,false);
+    const start={x:s.x,y:s.y};
+    const bystander=g.survivors[1];
+    at(bystander,s,1); // Even collision separation must not displace the pickup target.
+    for(let i=0;i<10;i++){
+      updateSurvivorAI(g,s,1/30);
+      g.moveEntity(s,40,0,1/30);
+      g.resolveActorCollisions();
+      g.updateKiller(1/30);
+      assert.equal(s.x,start.x); assert.equal(s.y,start.y);
+      assert.equal(g.isPickupLocked(s),true);
+    }
     g.updateKiller(1);
     assert.equal(s.status,"carried");
-    console.log("PASS: AI pickup shares legal player interaction range");
+    assert.equal(g.isPickupLocked(s),false);
+    console.log("PASS: AI pickup holds a crawling survivor in place until carrying, including actor collisions");
+  }
+  {
+    const g=make("survivor"),k=g.killer,s=g.playerSurvivor,pos=floor(g);
+    at(k,pos);at(s,pos,35);s.status="downed";
+    g.input.keys.add("d");
+    assert.equal(g.startKillerAction(k,"pickup",{survivorId:s.id}),true);
+    const x=s.x,y=s.y;
+    g.updatePlayerSurvivor(.2);
+    assert.equal(s.x,x);assert.equal(s.y,y);
+    assert.equal(g.playerContext?.label,"Being picked up…");
+    g.stunKiller(1);
+    assert.equal(g.isPickupLocked(s),false);
+    g.updatePlayerSurvivor(.2);
+    assert.ok(s.x>x,"A cancelled pickup must immediately restore crawling");
+    k.status="idle";k.stunTimer=0;at(s,k,35);
+    assert.equal(g.startKillerAction(k,"pickup",{survivorId:s.id}),true);
+    s.status="injured";
+    g.updateKiller(.1);
+    assert.equal(k.action,null,"Revival cancels an in-progress pickup");
+    assert.equal(g.isPickupLocked(s),false);
+    console.log("PASS: player movement lock and immediate release on stun or revival");
   }
   {
     const g=make("killer"), [s,t]=g.survivors, gate=g.gates[0];

@@ -411,7 +411,18 @@ export class Game {
     return this._opts;
   }
 
+  // Derive the pickup lock from the active action so every cancellation releases it.
+  isPickupLocked(s) {
+    const k = this.killer;
+    return !!s && s.kind === "survivor" && k?.action?.type === "pickup" &&
+      k.action.survivorId === s.id && !s.vault && this.canKillerAction(k, "pickup", k.action);
+  }
+
   moveEntity(entity, vx, vy, dt) {
+    if (this.isPickupLocked(entity)) {
+      entity.vx = 0; entity.vy = 0;
+      return;
+    }
     if (entity.vault) return;
     const opts = this.getPathOpts();
     const nx = entity.x + vx * dt;
@@ -428,6 +439,8 @@ export class Game {
       actor && !actor.vault && !actor.inLockerId &&
       !["hooked", "carried", "escaped", "sacrificed", "dormant"].includes(actor.status)
     );
+    const pickupTarget = this.survivors.find(s => this.isPickupLocked(s));
+    const anchored = actor => !!pickupTarget && (actor === pickupTarget || actor === this.killer);
     for (let i = 0; i < actors.length; i++) {
       for (let j = i + 1; j < actors.length; j++) {
         const a=actors[i],b=actors[j];
@@ -440,11 +453,20 @@ export class Game {
         const min = a.radius + b.radius;
         if (d >= min) continue;
         if (d < 0.001) { dx = 1; dy = 0; d = 1; }
-        const push = (min - d) * 0.5;
+        const aLocked = anchored(a), bLocked = anchored(b);
+        if (aLocked && bLocked) continue;
+        const push = min - d;
         const nx = dx / d, ny = dy / d;
-        const ar = resolveCollision(this.map, a.x - nx * push, a.y - ny * push, a.radius, this.getPathOpts());
-        const br = resolveCollision(this.map, b.x + nx * push, b.y + ny * push, b.radius, this.getPathOpts());
-        a.x = ar.x; a.y = ar.y; b.x = br.x; b.y = br.y;
+        if (!aLocked) {
+          const amount = bLocked ? push : push * 0.5;
+          const ar = resolveCollision(this.map, a.x - nx * amount, a.y - ny * amount, a.radius, this.getPathOpts());
+          a.x = ar.x; a.y = ar.y;
+        }
+        if (!bLocked) {
+          const amount = aLocked ? push : push * 0.5;
+          const br = resolveCollision(this.map, b.x + nx * amount, b.y + ny * amount, b.radius, this.getPathOpts());
+          b.x = br.x; b.y = br.y;
+        }
       }
     }
   }
@@ -797,7 +819,7 @@ export class Game {
     if (k.carryingId) return false;
     if (type === "pickup") {
       const s = this.survivors.find(s => s.id === data.survivorId);
-      return near(s,40) && !this.isSurvivorInvincible(s) && !s.inLockerId &&
+      return near(s,40) && !this.isSurvivorInvincible(s) && !s.inLockerId && !s.vault &&
         (s.status === "downed" || (s.status === "injured" && this.time < (s.pinnedUntil || 0)));
     }
     if (type === "kick_gen") {
@@ -842,6 +864,13 @@ export class Game {
     k.action = { type, timer: 0, duration, ...data };
     k.vx = 0;
     k.vy = 0;
+    if (type === "pickup") {
+      const target = this.survivors.find(s => s.id === data.survivorId);
+      I.clearSurvivorWork(target);
+      target.path = null;
+      target.vx = 0; target.vy = 0;
+      target.wasRunning = false;
+    }
     if (type === "place_trap") k.abilityCooldown = this.killerDef.ability.cooldown * (mods.abilityCooldownMult || 1);
     return true;
   }
@@ -939,6 +968,7 @@ export class Game {
   hasStatusEffect(entity, effect) { return (entity?.statusEffects?.[effect] || 0) > 0; }
 
   getSurvivorMovementSpeed(s, running = true, baseOverride = null) {
+    if (this.isPickupLocked(s)) return 0;
     const mods = s.mods || (s.isPlayer ? this.playerMods : this.emptyMods);
     let speed = baseOverride ?? (running ? SURVIVOR_BASE.runSpeed : SURVIVOR_BASE.walkSpeed);
     if (s.status === "downed") return SURVIVOR_BASE.crawlSpeed * (mods.crawlSpeed || 1) * originalFactor(this,s,"crawl");
@@ -1341,6 +1371,13 @@ export class Game {
     let interactPressed = primaryPressed || secondaryPressed;
     const interactHeld = input.isHeld("primary") || input.isHeld("secondary");
     const abilityPressed = input.consumePressed("ability");
+    if (this.isPickupLocked(s)) {
+      I.clearSurvivorWork(s);
+      s.vx = 0; s.vy = 0;
+      s.wasRunning = false;
+      this.playerContext = { type: "pickup", hold: false, label: "Being picked up…" };
+      return;
+    }
     const survivorMods = this.playerMods;
     const perkActions = ["dead_hard", "clairvoyance", "wiretap"];
     const selected = perkActions.filter(id => input.consumePressed("perk_" + id));
@@ -1877,7 +1914,7 @@ export class Game {
         continue;
       }
       if (s.status === "downed") I.clearSurvivorWork(s, true);
-      if (this.time < (s.pinnedUntil || 0)) {
+      if (this.isPickupLocked(s) || this.time < (s.pinnedUntil || 0)) {
         I.clearSurvivorWork(s);
         s.vx = 0;
         s.vy = 0;
@@ -2699,7 +2736,7 @@ export class Game {
   updateEscapes() {
     for (const s of this.survivors) {
       if (s.status === "escaped" || s.status === "sacrificed" || s.status === "carried" || s.status === "hooked") continue;
-      if (s.inLockerId || s.vault || this.time < (s.pinnedUntil || 0)) continue;
+      if (s.inLockerId || s.vault || this.isPickupLocked(s) || this.time < (s.pinnedUntil || 0)) continue;
       for (const g of this.gates) {
         if (!g.open) continue;
         if (I.dist(s.x, s.y, g.x, g.y) < 28) {

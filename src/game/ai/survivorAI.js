@@ -6,6 +6,7 @@ import { findPath, followPath, setPath, hasLOS, pathClear, randomFloorNear } fro
 import { nextSearchPoint, markSearchPoint } from "./objectiveSearch";
 import {
   dist,
+  clearSurvivorWork,
   dropPallet,
   startVault,
   getVaultLanding,
@@ -47,6 +48,14 @@ export function updateSurvivorAI(game, s, dt) {
   const p = s.archetype;
   if (!p) return;
   const ai = s.ai;
+
+  if (game.isPickupLocked(s)) {
+    clearSurvivorWork(s);
+    s.vx = 0; s.vy = 0;
+    s.wasRunning = false;
+    ai.thinkTimer = 0;
+    return;
+  }
 
   if (s.status === "carried" && game.killer?.carryingId === s.id) {
     game.updateCarryEscape(s, dt, true);
