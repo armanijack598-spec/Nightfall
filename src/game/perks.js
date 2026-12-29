@@ -163,7 +163,7 @@ const SURVIVOR_EFFECT_TEXT = {
   botany_knowledge: "Your self-healing speed is increased by 20%.",
   unbreakable: "Your recovery speed while in the Dying State is increased by 35%. Once per Trial, fully recover from the Dying State without help.",
   second_wind: "Your self-healing speed is increased by 15%.",
-  self_medicate: "Your self-healing speed is increased by 25%.",
+  self_medicate: "You can heal yourself without a Med-Kit. Your self-healing speed is increased by 25%.",
   no_mither: "Your movement speed is increased by 4%. The Killer's Aura is revealed to you within 640 units.",
   high_stakes: "Gold Skill Checks grant +3 additional Generator progress. Failed Skill Checks cause 3% more Generator regression.",
   buckle_up: "Your recovery speed while in the Dying State is increased by 20%.",
